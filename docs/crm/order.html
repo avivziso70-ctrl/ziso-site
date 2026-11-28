@@ -178,6 +178,8 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
   body.cx #v-deal{display:block}body.cx.deal header .in,body.cx.deal #bar .in,body.cx.deal main{max-width:980px}
   #v-deal>.adv{grid-column:2;grid-row:2/span 40;position:sticky;top:76px;margin:0;max-height:calc(100vh - 200px);overflow:auto}
 }
+/* a printed copy may reach a customer: part numbers, supplier and cost stay on the screen only */
+@media print{.ln .intl,.ln .lnote,.res,#zoom .zm{display:none!important}}
 </style>
 </head>
 <body>
@@ -896,7 +898,7 @@ function pctCls(l) { var v = pctOf(l); return v === '' ? '' : v < PCT_BAD ? 'bad
 function lineHtml(l, i) {
   var locked = !!l.po_no, q = Number(l.qty) || 0, p = (Number(l.sell) || 0) / VAT - (Number(l.cost) || 0), st = lineState(l), open = openMore === l.lid || caseOpen === l.lid;
   var pic = l.price_id && picPath[l.price_id];
-  var h = '<div class="ln" data-i="' + i + '" data-lid="' + esc(l.lid) + '"><div class="d">' + (pic ? '<button type="button" class="thumb" data-p="' + esc(pic) + '" data-t="' + esc(l.desc) + '" data-m="' + esc([l.sku, l.size, (suppliers[l.supplier_id] || {}).name].filter(Boolean).join(' · ')) + '" aria-label="הגדלת התמונה"><img alt="" loading="lazy"></button>' : '') + '<div class="tx"><b>' + esc(l.desc) + (l.size ? ' ' + esc(l.size) : '') + '</b><span class="mute">' + (l.sku ? '<span class="ltr">' + esc(l.sku) + '</span> · ' : '') + esc((suppliers[l.supplier_id] || {}).name || '') + stockTxt(l.sku) +
+  var h = '<div class="ln" data-i="' + i + '" data-lid="' + esc(l.lid) + '"><div class="d">' + (pic ? '<button type="button" class="thumb" data-p="' + esc(pic) + '" data-t="' + esc(l.desc) + '" data-m="' + esc([l.sku, l.size, (suppliers[l.supplier_id] || {}).name].filter(Boolean).join(' · ')) + '" aria-label="הגדלת התמונה"><img alt="" loading="lazy"></button>' : '') + '<div class="tx"><b>' + esc(l.desc) + (l.size ? ' ' + esc(l.size) : '') + '</b><span class="mute intl">' + (l.sku ? '<span class="ltr">' + esc(l.sku) + '</span> · ' : '') + esc((suppliers[l.supplier_id] || {}).name || '') + stockTxt(l.sku) +
       '<span class="cost"> · ' + (l.cost == null ? 'עלות לא ידועה' : '<label class="pctl">רווח <input type="number" step="any" inputmode="decimal" class="pct ' + pctCls(l) + '" data-f="pct" value="' + pctOf(l) + '" aria-label="אחוז רווח על העלות"' + (l.so ? ' disabled' : '') + '>%</label> <span class="' + (p < 0 ? 'err' : 'ok') + '" data-o="pr">' + money(p * q) + '</span>') + '</span></span>' + (st ? ' ' + st : '') + (l.note ? '<span class="lnote">✎ ' + esc(l.note) + '</span>' : '') + '</div></div>' +
     '<div class="qwrap"><label><span class="lbl">כמות' + (l.unit ? ' (' + esc(l.unit) + ')' : '') + '</span><input type="number" min="0.01" step="any" inputmode="decimal" data-f="qty" value="' + esc(l.qty) + '"' + (locked ? ' disabled' : '') + ' aria-label="כמות"></label>' +
     '<label><span class="lbl">מחיר ליח\' כולל מע"מ</span><input type="number" min="0" step="any" inputmode="decimal" data-f="sell" value="' + esc(l.sell) + '" aria-label="מחיר ליחידה כולל מע&quot;מ"><span class="cost cunit">עלות ' + (l.cost == null ? '?' : money(l.cost)) + ' ליח\' לפני מע"מ</span></label>' +
