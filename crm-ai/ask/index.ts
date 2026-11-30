@@ -984,7 +984,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "visitors") out = await visitors(a || {});
     else if (name === "weekly_brief") out = await weeklyBrief();
     else if (name === "print_document") out = await printDocument(a || {}, who);
-    else if (name === "open_checks") out = await openChecks(input);
+    else if (name === "open_checks") out = await openChecks(a || {});
     else if (name === "print_status") out = await printStatus();
     else if (name === "price_list") out = await priceList(a || {});
     else if (name === "suggest_task") out = suggestTask(R, a || {}, C);
