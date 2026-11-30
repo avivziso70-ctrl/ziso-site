@@ -1821,10 +1821,19 @@ function summarize() {
     if (!j.ok || !j.result || !j.result.ok) return aiFn({ tail9: t9 }, 'crm-summary').then(function (k) { if (!k.ok) throw new Error(k.error || 'שגיאה'); });
   }).then(function () { openCard(t9); }).catch(function (e) { toast('הניתוח נכשל: ' + e.message); $('sumBtn').disabled = false; });
 }
-function aiFn(body, fn) {
+function aiFn(body, fn, ms) {
+  var ctl = window.AbortController ? new AbortController() : null, tm = ctl && ms ? setTimeout(function () { ctl.abort(); }, ms) : 0;
   return sb.auth.getSession().then(function (s) {
-    return fetch(FN + (fn || 'crm-ai-triage'), { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  }).then(function (r) { return r.json(); });
+    return fetch(FN + (fn || 'crm-ai-triage'), { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined });
+  }).then(function (r) { clearTimeout(tm); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
+}
+/* Every failure the staff see is plain Hebrew with the next tap (Aviv 30.11.2026: no dead ends). A technical message
+   (English from the database or the network) is never shown as is. */
+function askFriendly(e) {
+  var m = String((e && e.message) || e || '');
+  if (/^RET: |^DLV|^RC: /.test(m)) m = m.replace(/^[A-Z_]+: /, '');
+  if (!m || !/[\u0590-\u05FF]/.test(m) || /[A-Za-z]{4,}/.test(m.replace(/₪|\d/g, ''))) return 'לא נשמר. לבדוק שיש אינטרנט וללחוץ "לנסות שוב".';
+  return m;
 }
 /* ---------- "תשאלו את קלוד": free questions about the business, and since 27.11.2026 small actions too. crm-ask
    itself only reads and answers; it writes nothing and sends nothing to a customer. When staff ask for an action
@@ -2133,7 +2142,7 @@ function askActAt(k) { var p = String(k || '').split(':'), m = askHist[Number(p[
 function askApprove(k) {
   var a = askActAt(k); if (!a || a.state === 'busy' || a.state === 'done' || a.state === 'off') return;
   a.state = 'busy'; askRender();
-  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; }, function (e) { a.state = 'fail'; a.msg = (e && e.message) || 'שגיאה'; }).then(askRender);
+  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; }, function (e) { a.state = 'fail'; a.msg = askFriendly(e); }).then(askRender);
 }
 /* A supplier's invoice or delivery note, photographed from here: same storage and same reader as receive.html. */
 function askShrink(file) {
@@ -2163,14 +2172,14 @@ function askPhoto(file) {
   var light = pdf ? Promise.resolve() : askShrink(file).then(function (b) { return st.upload(read, b, { contentType: 'image/jpeg', upsert: false }); }).then(function (r) { if (r.error) throw r.error; });
   Promise.all([keep, light]).then(function () {
     askWait = 'קורא את המסמך ובודק מול ההזמנה. זה לוקח עד דקה, לא לסגור.'; askRender();
-    return aiFn({ action: 'read', files: [{ orig: orig, read: read, mime: pdf ? 'application/pdf' : (file.type || 'image/jpeg'), size: file.size }] }, 'crm-receive');
+    return aiFn({ action: 'read', files: [{ orig: orig, read: read, mime: pdf ? 'application/pdf' : (file.type || 'image/jpeg'), size: file.size }] }, 'crm-receive', 150000);
   }).then(function (j) {
     var r = j && j.receipt;
-    if (!r) { askHist.push({ role: 'assistant', content: ((j && j.error) || 'לא הצלחתי לקרוא את המסמך') + '. הצילום נשמר, אפשר לנסות שוב במסך "הגיעה סחורה".', err: true, recv: true }); return; }
+    if (!r) { askHist.push({ role: 'assistant', content: (j && j.error && /[\u0590-\u05FF]/.test(j.error) && !/[A-Za-z]{4,}/.test(j.error) ? j.error : 'לא הצלחתי לקרוא את המסמך') + '. הצילום נשמר, אפשר לנסות שוב במסך "הגיעה סחורה".', err: true, recv: true }); return; }
     var res = r.result || {};
     askHist.push({ role: 'assistant', recv: true, content: (r.supplier_name || 'ספק לא מזוהה') + (res.po_no ? ' · הזמנה ' + res.po_no : '') + '\n' + (r.summary || 'המסמך נקרא.') + '\nנשמר בקליטת סחורה' + (r.rc_no ? ' (' + r.rc_no + ')' : '') + '.' });
   }, function (e) {
-    askHist.push({ role: 'assistant', content: e && e.message === 'img' ? 'לא הצלחתי לפתוח את התמונה. לצלם שוב.' : 'ההעלאה לא הצליחה. לבדוק חיבור לאינטרנט ולנסות שוב.', err: true });
+    askHist.push({ role: 'assistant', content: e && e.message === 'img' ? 'לא הצלחתי לפתוח את התמונה. לצלם שוב.' : e && e.name === 'AbortError' ? 'הקריאה לקחה יותר מדי זמן. הצילום נשמר: אפשר לפתוח אותו במסך "הגיעה סחורה".' : 'ההעלאה לא הצליחה. לבדוק חיבור לאינטרנט ולנסות שוב.', err: true });
   }).then(function () { askBusy = false; askWait = ''; askRender(); });
 }
 function askOpen(voice) { lastFocus = document.activeElement; $('askSheet').classList.remove('hidden'); askRender(); if (voice === true) askListen(); else setTimeout(function () { $('askQ').focus(); }, 50); }
@@ -2181,7 +2190,7 @@ function askRender() {
   log.innerHTML = askHist.length ? askHist.map(function (m, mi) {
     if (m.role === 'user') return '<div class="msg q' + isNew(mi) + '">' + esc(m.content) + '</div>';
     (m.actions || []).forEach(function (a) { a.fresh = mi >= askShown; });
-    return '<div class="msg a' + (m.err ? ' err' : '') + isNew(mi) + '">' + esc(m.content) + (m.people && m.people.length ? '<div class="who">' + m.people.map(function (p) { return '<button class="btn small" type="button" data-t9="' + esc(p.tail9) + '">כרטיס: ' + esc(p.name) + '</button>'; }).join('') + '</div>' : '') + (m.recv ? '<div class="who"><a class="btn small" href="receive.html">לפתוח בקליטת סחורה</a></div>' : '') + '</div>' +
+    return '<div class="msg a' + (m.err ? ' err' : '') + isNew(mi) + '">' + esc(m.content) + (m.err && m.retry && mi === askHist.length - 1 && !askBusy ? '<div class="who"><button class="btn small brass" type="button" data-opt="' + esc(m.retry) + '">לנסות שוב</button></div>' : '') + (m.people && m.people.length ? '<div class="who">' + m.people.map(function (p) { return '<button class="btn small" type="button" data-t9="' + esc(p.tail9) + '">כרטיס: ' + esc(p.name) + '</button>'; }).join('') + '</div>' : '') + (m.recv ? '<div class="who"><a class="btn small" href="receive.html">לפתוח בקליטת סחורה</a></div>' : '') + '</div>' +
       (m.actions || []).map(function (a, ai) { return askActHtml(a, mi, ai); }).join('') +
       (m.choices && m.choices.length && mi === askHist.length - 1 && !askBusy && !(m.actions || []).some(function (a) { return a.kind !== 'go' && (!a.state || a.state === 'new' || a.state === 'busy' || a.state === 'fail'); }) ? '<div class="opts' + (mi >= askShown || m.optsNew ? ' rise' : '') + '" role="group" aria-label="תשובות מוכנות">' + m.choices.map(function (c) { return '<button class="btn" type="button" data-opt="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '');
   }).join('') + (askBusy ? '<div class="msg a wait' + (askWaitOn ? '' : ' rise') + '">' + esc(askWait || 'קלוד בודק במערכת…') + '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>' : '') : '<div class="empty">אפשר לשאול כל דבר על העסק, לבקש משימה, הערה, קישור לתשלום או חשבונית, ולצלם חשבונית או תעודת משלוח של ספק.</div>';
@@ -2198,9 +2207,12 @@ function askSend(q, spoken) {
   var rec = function (m) { return m.content + (m.actions || []).map(function (a) { return '\n[' + (a.state === 'done' ? (ASK_ACT_DONE[a.kind] || 'אושר ובוצע') : 'לא אושר, לא נוצר') + ': ' + a.title + ': ' + (a.lines || []).slice(0, 6).join(' · ') + (a.state === 'done' && a.msg ? ' → ' + String(a.msg).slice(0, 160) : '') + ']'; }).join(''); };
   for (var i = 0; i < askHist.length - 1; i++) if (askHist[i].role === 'user' && askHist[i + 1].role === 'assistant' && !askHist[i + 1].err) hist.push({ role: 'user', content: askHist[i].content }, { role: 'assistant', content: rec(askHist[i + 1]) });
   askHist.push({ role: 'user', content: q }); askBusy = true; askWait = ''; $('askQ').value = ''; askRender();
-  aiFn({ q: q, history: hist.slice(-8) }, 'crm-ask').then(function (j) {
-    askHist.push(j && j.ok ? { role: 'assistant', content: j.answer, people: j.people || [], actions: (j.actions || []).slice(0, 3), choices: (j.choices || []).slice(0, 8) } : { role: 'assistant', content: (j && j.error) || 'לא הצלחתי לענות, נסו שוב', err: true });
-  }).catch(function () { askHist.push({ role: 'assistant', content: 'אין חיבור כרגע, נסו שוב', err: true }); }).then(function () {
+  var slow = setTimeout(function () { if (askBusy) { askWait = 'עוד רגע, אוסף את הנתונים…'; askRender(); } }, 12000);
+  aiFn({ q: q, history: hist.slice(-8) }, 'crm-ask', 75000).then(function (j) {
+    askHist.push(j && j.ok ? { role: 'assistant', content: j.answer, people: j.people || [], actions: (j.actions || []).slice(0, 3), choices: (j.choices || []).slice(0, 8) }
+      : { role: 'assistant', content: j && j.error && /[\u0590-\u05FF]/.test(j.error) && !/[A-Za-z]{4,}/.test(j.error) ? j.error : 'לא הצלחתי לענות הפעם.', err: true, retry: q, optsNew: true });
+  }).catch(function (e) { askHist.push({ role: 'assistant', content: e && e.name === 'AbortError' ? 'זה לקח יותר מדי זמן.' : 'אין חיבור לאינטרנט כרגע.', err: true, retry: q, optsNew: true }); }).then(function () {
+    clearTimeout(slow); askWait = '';
     askBusy = false; askRender();
     if (spoken) askSay(askHist[askHist.length - 1].content); else $('askQ').focus();
   });
