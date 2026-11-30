@@ -152,6 +152,7 @@ function signedIn(session) { if (!me || me.email !== session.user.email) { me = 
 sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
 
 /* ---------- the list ---------- */
+window.crmRefresh = function () { if (me) load(true); };
 function load(keep) {
   return sb.rpc('crm_cheques_board').then(function (r) {
     if (!me) return;
@@ -273,6 +274,6 @@ $('qGo').addEventListener('click', function () {
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

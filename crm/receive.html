@@ -200,6 +200,7 @@ function call(body) {
   return fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) })
     .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'תקלה בשרת' }; }); });
 }
+window.crmRefresh = function () { if (session) loadList(); };
 function loadList() {
   return loadNeed().then(function () { return sb.from('crm_receipts').select('*').order('created_at', { ascending: false }).limit(20); }).then(function (r) {
     var rows = r.data || [];
@@ -735,6 +736,6 @@ sb.auth.getSession().then(function (r) {
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>
