@@ -1775,8 +1775,8 @@ function aiFn(body, fn) {
    the regular screens use. The camera button sends a supplier's invoice or delivery note to crm-receive, exactly as
    the "הגיעה סחורה" screen does. The conversation lives in memory only and is gone on reload or "שיחה חדשה". ---------- */
 var askHist = [], askBusy = false, askWait = '';
-var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח' };
+var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה ההובלות השבוע?', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai;
   var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
@@ -1793,6 +1793,8 @@ function askEnsureCust(d) {
   return sb.from('crm_customers').insert({ tail9: d.tail9, name: d.cust_name || null, priority_cust_no: d.cust_no || null, created_by: me.email, updated_by: me.email }).then(function (r) { if (r.error && r.error.code !== '23505') throw r.error; });
 }
 /* The one place where a prepared action becomes real. Runs only from a press on "אשר". */
+/* the database answers in plain Hebrew after a short code ("DLV_PHONE: ...") */
+function dlvErr(e) { var m = String((e && e.message) || e || ''), i = m.indexOf(': '); return /^DLV/.test(m) && i > 0 ? m.slice(i + 2) : 'לא נשמר. לבדוק חיבור ולנסות שוב'; }
 function askDo(a) {
   var d = a['do'] || {};
   if (a.kind === 'task' || a.kind === 'doc') return askEnsureCust(d).then(function () {
@@ -1834,7 +1836,12 @@ function askDo(a) {
       if (r.error) throw r.error;
       a.href = 'order.html?d=' + r.data.id; a.hrefText = 'לפתוח את ההזמנה ' + r.data.deal_no;
       sb.rpc('crm_log', { p_action: 'bot_order', p_tail9: d.tail9 || null, p_detail: { deal_no: r.data.deal_no, lines: ls.length, total: d.total_sell } });
-      return 'הזמנה ' + r.data.deal_no + ' נפתחה. הצעד הבא: לקבל מקדמה, ואז להזמין מהספקים.';
+      var opened = 'הזמנה ' + r.data.deal_no + ' נפתחה. ';
+      if (!d.delivery) return opened + 'הצעד הבא: לקבוע מי מוביל, לקבל מקדמה, ואז להזמין מהספקים.';
+      var dp = {}; for (var k in d.delivery) dp[k] = d.delivery[k]; dp.deal_id = r.data.id;
+      return sb.rpc('crm_delivery_save', { p: dp }).then(function (q) {
+        return opened + (q.error ? 'האספקה לא נרשמה (' + dlvErr(q.error) + '): לקבוע אותה במסך ההזמנה.' : 'האספקה נרשמה. הצעד הבא: לקבל מקדמה, ואז להזמין מהספקים.');
+      });
     });
   }
   /* A payment taken: the same crm_takings row the till and the order page write. Its trigger opens the receipt task. */
@@ -1851,6 +1858,23 @@ function askDo(a) {
     });
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
     return d.goods_taken ? 'התשלום נרשם. המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'התשלום נרשם. המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
+  });
+  /* Deliveries and installations (Aviv 30.11.2026): the same rows the screen delivery.html writes, through the same rpc. */
+  if (a.kind === 'dlv') return sb.rpc('crm_delivery_save', { p: d.p }).then(function (r) {
+    if (r.error) throw new Error(dlvErr(r.error));
+    var x = r.data || {}; a.href = 'delivery.html?d=' + d.deal_id; a.hrefText = 'למסך ההובלות';
+    return 'נרשם להזמנה ' + (x.deal_no || d.deal_no || '') + '. ' + (x.day ? 'הצעד הבא: ' + (x.carrier ? 'לשלוח פרטים ל' + x.carrier + ' ולהודיע ללקוח.' : 'להודיע ללקוח.') : 'עוד בלי מועד: המערכת תזכיר לתאם כשהסחורה מוכנה.') + ((x.warn || []).length ? ' שימו לב: ' + x.warn.join('. ') + '.' : '');
+  });
+  if (a.kind === 'dlvmsg') return callSend({ phone: '0' + d.tail9, text: d.text }).then(function () {
+    return sb.rpc('crm_delivery_step', { p_id: d.id, p_to: d.to });
+  }).then(function (r) {
+    a.phone = '0' + d.tail9;
+    return r.error ? 'נשלח בוואטסאפ, אבל לא סומן ברשימת ההובלות. לסמן שם.' : 'נשלח בוואטסאפ מהמספר של העסק, וסומן ברשימת ההובלות.';
+  });
+  if (a.kind === 'dlvstep') return sb.rpc('crm_delivery_step', { p_id: d.id, p_to: 'done', p_note: d.note || null, p_all: d.all !== false }).then(function (r) {
+    if (r.error) throw new Error(dlvErr(r.error));
+    var x = r.data || {}; a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (x.deal_no || '');
+    return 'נסגר.' + (x.task_id ? ' המשרד קיבל משימה להוציא מסמך.' : '') + (d.all === false ? ' לסמן בהזמנה מה בדיוק נמסר.' : '') + (Number(x.due) > 1 ? ' נשארה יתרה לגבייה: ₪' + Math.round(Number(x.due)).toLocaleString('he-IL') + '.' : '');
   });
   /* A document to the customer on WhatsApp (Aviv 30.11.2026): the same queue the card uses. The office robot prints the copy
      from Priority and wa-doc-deliver sends it to the card's own number. Nothing leaves before this press. */
@@ -1915,7 +1939,7 @@ function askActAt(k) { var p = String(k || '').split(':'), m = askHist[Number(p[
 function askApprove(k) {
   var a = askActAt(k); if (!a || a.state === 'busy' || a.state === 'done' || a.state === 'off') return;
   a.state = 'busy'; askRender();
-  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg; }, function (e) { a.state = 'fail'; a.msg = (e && e.message) || 'שגיאה'; }).then(askRender);
+  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; }, function (e) { a.state = 'fail'; a.msg = (e && e.message) || 'שגיאה'; }).then(askRender);
 }
 /* A supplier's invoice or delivery note, photographed from here: same storage and same reader as receive.html. */
 function askShrink(file) {
@@ -1973,7 +1997,7 @@ function askSend(q, spoken) {
   var hist = [];
   /* a card that was not approved before the next message is closed, so a corrected card never leaves two live ones */
   askHist.forEach(function (m) { (m.actions || []).forEach(function (a) { if (!a.state || a.state === 'new' || a.state === 'fail') a.state = 'off'; }); });
-  var rec = function (m) { return m.content + (m.actions || []).map(function (a) { return '\n[' + (a.state === 'done' ? (ASK_ACT_DONE[a.kind] || 'אושר ובוצע') : 'לא אושר, לא נוצר') + ': ' + a.title + ': ' + (a.lines || []).slice(0, 6).join(' · ') + ']'; }).join(''); };
+  var rec = function (m) { return m.content + (m.actions || []).map(function (a) { return '\n[' + (a.state === 'done' ? (ASK_ACT_DONE[a.kind] || 'אושר ובוצע') : 'לא אושר, לא נוצר') + ': ' + a.title + ': ' + (a.lines || []).slice(0, 6).join(' · ') + (a.state === 'done' && a.msg ? ' → ' + String(a.msg).slice(0, 160) : '') + ']'; }).join(''); };
   for (var i = 0; i < askHist.length - 1; i++) if (askHist[i].role === 'user' && askHist[i + 1].role === 'assistant' && !askHist[i + 1].err) hist.push({ role: 'user', content: askHist[i].content }, { role: 'assistant', content: rec(askHist[i + 1]) });
   askHist.push({ role: 'user', content: q }); askBusy = true; askWait = ''; $('askQ').value = ''; askRender();
   aiFn({ q: q, history: hist.slice(-8) }, 'crm-ask').then(function (j) {
@@ -2457,7 +2481,7 @@ function loadHome(force) {
 }
 /* open loops (Aviv 17.11.2026): every payment, refund, supplier order and deal must close. crm_open_loops() lists what is still open,
    with its age and owner; the hourly job closes loops by itself when the document shows up and opens one task when one is stuck. */
-var LOOP_GO = { kupa: 'kupa.html', prices: 'prices.html#orders', receive: 'receive.html', invoices: 'receive.html#invoices', deal: 'order.html' };
+var LOOP_GO = { kupa: 'kupa.html', prices: 'prices.html#orders', receive: 'receive.html', invoices: 'receive.html#invoices', deal: 'order.html', delivery: 'delivery.html' };
 function loopsSect(L, row) {
   L = L || []; var st = L.filter(function (l) { return l.stuck; });
   var age = function (t) { var h = Math.max(0, (Date.now() - new Date(t).getTime()) / 3600000); return h < 1 ? 'פחות משעה' : h < 48 ? Math.round(h) + ' שעות' : Math.round(h / 24) + ' ימים'; };
@@ -2619,6 +2643,6 @@ $('pushX').addEventListener('click', function () { $('pushBar').classList.add('h
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
-<script src="nav.js?v=2311b"></script>
+<script src="nav.js?v=3011"></script>
 </body>
 </html>
