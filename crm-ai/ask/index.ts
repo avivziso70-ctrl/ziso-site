@@ -102,7 +102,7 @@ async function findCustomer(R: Refs, q: string) {
     for (const w of wc.data || []) add(w.phone, null, w.name, "וואטסאפ");
   }
   const list = [...out.values()].slice(0, 20);
-  if (!list.length) return "לא נמצא לקוח בשם או במספר הזה. אפשר לנסות חלק מהשם (שם פרטי או משפחה בלבד).";
+  if (!list.length) return "לא נמצא לקוח בשם או במספר הזה. אפשר לנסות חלק מהשם (שם פרטי או משפחה בלבד). אם איש הצוות אומר שזה לקוח חדש: new_customer עם שם וטלפון.";
   return list.map((e) => `${e.ref}: ${cut(e.name, 60) || "(בלי שם)"}${e.city ? " · " + e.city : ""}${e.cust_no ? " · מס' לקוח " + e.cust_no : ""}${e.lead_stage ? " · ליד בשלב " + e.lead_stage : ""} · מקור: ${e.sources.join(", ")}`).join("\n");
 }
 
@@ -626,7 +626,7 @@ async function weeklyBrief() {
 }
 
 // ---------- actions the model may prepare (nothing here writes) ----------
-type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "go" | "wadoc" | "share" | "dlv" | "dlvmsg" | "dlvstep"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
+type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "go" | "wadoc" | "share" | "dlv" | "dlvmsg" | "dlvstep" | "customer"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
 type Ctx = { acts: Act[]; staff: { email: string; name: string }[]; who: string; opts?: string[] };
 const PRICE_LIST = 'בסיס כולל מע"מ', DOC_ISSUER = "אילת", MAX_ACTS = 3;
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -722,6 +722,38 @@ async function dealFor(a: any, p?: Person): Promise<{ deal: any; paid: number; e
   let paid = 0; if (deal) { const { data } = await admin.from("crm_takings").select("amount,method,paid_at,cancelled_at").eq("deal_id", deal.id); for (const t of data || []) if (!t.cancelled_at && !(t.method === "card_link" && !t.paid_at)) paid += Number(t.amount) || 0; }
   return { deal, paid };
 }
+// A new customer from the chat (Aviv 30.11.2026: "שם ומספר טלפון זה המינימום כדי להתקדם"). Only a name and a phone are asked for;
+// anything else is taken only if the staff said it. The phone is checked first against everything we already know, so the
+// same person is never opened twice. The ref is usable at once: the customer's file is written when the staff approve the first
+// card for them (order, payment, task), or the opening card itself when nothing else was asked.
+const telShow = (d: string) => d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3) : d.slice(0, 2) + "-" + d.slice(2);
+async function newCustomer(R: Refs, a: any, C: Ctx) {
+  const name = clean(a.name, 60); let d = String(a.phone ?? "").replace(/\D/g, "");
+  if (d.startsWith("972")) d = "0" + d.slice(3);
+  if (name.length < 2 && !/^0\d{8,9}$/.test(d)) return "כדי לפתוח לקוח חדש צריך שני דברים: שם ומספר טלפון. לבקש אותם מאיש הצוות, ושום דבר מעבר לזה.";
+  if (name.length < 2) return "חסר שם הלקוח. לבקש רק את השם (מספיק שם פרטי ומשפחה).";
+  if (!/^0\d{8,9}$/.test(d)) return "חסר מספר טלפון תקין (למשל 050-1234567). לבקש מאיש הצוות רק את המספר. בלי טלפון לא פותחים לקוח.";
+  const t9 = d.slice(-9), city = clean(a.city, 40) || null;
+  const [pc, cc, ld, wc] = await Promise.all([
+    admin.from("priority_customers").select("cust_no,name,tail9,city").eq("tail9", t9).limit(3),
+    admin.from("crm_customers").select("tail9,name,city,priority_cust_no,deleted_at").eq("tail9", t9).limit(1),
+    admin.from("leads").select("phone_tail9,name,stage").eq("phone_tail9", t9).limit(1),
+    admin.from("wa_contacts").select("phone,name").like("phone", "%" + t9).limit(1),
+  ]);
+  const crm = (cc.data || [])[0] as any, prio = (pc.data || [])[0] as any;
+  if (crm?.deleted_at) return `לקוח עם הטלפון ${telShow(d)} היה במערכת ונמחק ממנה. לא פותחים אותו מחדש מכאן: לומר לאיש הצוות לבדוק עם אביב.`;
+  if (crm || prio) {
+    const ex = cut(crm?.name || prio?.name, 60) || "(בלי שם)", ref = R.get(t9, crm?.priority_cust_no || prio?.cust_no, crm?.name || prio?.name);
+    return `כבר קיים לקוח עם הטלפון ${telShow(d)}: ${ref}: ${ex}${crm?.city || prio?.city ? " · " + (crm?.city || prio?.city) : ""} · מקור: ${[crm ? "CRM" : "", prio ? "פריוריטי" : ""].filter(Boolean).join(", ")}. לא פותחים לקוח חדש: ממשיכים עם ה-ref הזה. לומר לאיש הצוות בשורה אחת שהמספר כבר רשום על ${ex}${ex.replace(/\s+/g, "") !== name.replace(/\s+/g, "") ? ", ואם זה אדם אחר לבדוק איתו את המספר" : ""}.`;
+  }
+  const known = cut(((ld.data || [])[0] as any)?.name || ((wc.data || [])[0] as any)?.name, 40);
+  const ref = R.get(t9, null, name), e = R.look(ref); if (e) e.name = name;
+  if (a.open_now !== true) return `לקוח חדש, עוד לא רשום: ${ref}: ${name} · ${telShow(d)}${known && known !== name ? " (בוואטסאפ או בלידים מופיע בשם " + known + ")" : ""}. אפשר להמשיך איתו מיד עם ה-ref הזה (הזמנה, תשלום, משימה, קישור תשלום): התיק שלו נפתח כשאיש הצוות מאשר את הכרטיס. לא לבקש כתובת, עיר, מייל או ת.ז.`;
+  const lines = ["טלפון: " + telShow(d)]; if (city) lines.push("עיר: " + city);
+  if (known && known !== name) lines.push("מוכר לנו מהוואטסאפ או מהלידים בשם " + known);
+  lines.push("אחרי האישור נפתח תיק לקוח. שאר הפרטים נשאלים רק כשצריך אותם.");
+  return addAct(C, { kind: "customer", title: "לקוח חדש: " + name, lines, do: { tail9: t9, cust_name: name, city } }) + ` ה-ref של הלקוח: ${ref}.`;
+}
 async function suggestPay(R: Refs, a: any, C: Ctx) {
   const p = R.look(a.ref); if (!p) return "חסר לקוח. קודם find_customer ואז להעביר את ה-ref.";
   if (!p.tail9) return "ללקוח הזה אין מספר טלפון במערכת, אז אי אפשר להכין לו קישור מכאן. עושים את זה במסך הקופה.";
@@ -803,7 +835,7 @@ async function catalogSearch(a: any) {
     (data as any)?.partial ? "אין פריט עם כל המילים; אלה הקרובים ביותר. לוודא עם איש הצוות." : ""].filter(Boolean).join("\n");
 }
 async function suggestOrder(R: Refs, a: any, C: Ctx) {
-  const p = R.look(a.ref); if (!p) return "חסר לקוח. קודם find_customer ואז להעביר את ה-ref. אם הלקוח חדש, לבקש שם וטלפון ולפתוח אותו במסך ההזמנה.";
+  const p = R.look(a.ref); if (!p) return "חסר לקוח. קודם find_customer ואז להעביר את ה-ref. אם הלקוח חדש: new_customer עם שם וטלפון, ואז להמשיך עם ה-ref שחוזר.";
   const raw: any[] = Array.isArray(a.lines) ? a.lines.slice(0, 20) : []; if (!raw.length) return "חסרים פריטים וכמויות.";
   const ids = raw.map((l) => Number(l?.item_id)).filter((n) => n > 0), cat = new Map<number, any>();
   if (ids.length) { const { data, error } = await admin.from("sp_prices").select("id,supplier_id,supplier_code,description,size,unit,price,vat_included,status,upload_id").in("id", ids); if (error) throw error; for (const r of data || []) cat.set(Number(r.id), r); }
@@ -1173,6 +1205,7 @@ const TOOLS = [
   { name: "suggest_task", description: "להכין משימה או תזכורת לאישור של איש הצוות. לא יוצר כלום עד שלוחצים אשר. להשתמש כשמבקשים 'תזכיר לי', 'תרשום משימה', 'שמישהו יתקשר ל'.", input_schema: { type: "object", properties: { text: str("מה צריך לעשות, במשפט קצר וברור"), due: str("מתי להזכיר, בצורה YYYY-MM-DD HH:MM לפי לוח הימים. בלי שעה = 09:00. להשאיר ריק אם לא נאמר מתי"), ref: str("ref של הלקוח שהמשימה נוגעת אליו, אם יש"), for: str("שם איש הצוות שהמשימה בשבילו, אם נאמר. בלי זה, המשימה של מי שביקש") }, required: ["text"] } },
   { name: "suggest_note", description: "להכין הערה בתיק של לקוח, לאישור של איש הצוות. לא נשמר עד שלוחצים אשר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), text: str("ההערה, כפי שאיש הצוות אמר אותה") }, required: ["ref", "text"] } },
   { name: "suggest_pay_link", description: "להכין חיוב באשראי דרך המסוף שלנו בטרנזילה, לאישור של איש הצוות: אחרי האישור נפתח בתוך הצ׳אט טופס מאובטח להקלדת הכרטיס (לא דף חיצוני), ולמי שלא נמצא יש כפתור שמכין קישור בוואטסאפ (איש הצוות שולח בעצמו). נקשר להזמנה של הלקוח אם יש. הסכום רק כפי שאיש הצוות אמר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ" }, description: str("עבור מה התשלום, בכמה מילים"), payments: { type: "integer", description: "מספר תשלומים, 1 עד 12 (ברירת מחדל 1)" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), goods_taken: { type: "boolean", description: "רק כשהלקוח באולם: האם לקח סחורה היום" }, taken: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, qty: { type: "number" } }, required: ["n", "qty"] } }, goods: str("סחורה שנלקחה, במילים") }, required: ["ref", "amount"] } },
+  { name: "new_customer", description: "לפתוח לקוח חדש: מספיקים שם וטלפון, ושום פרט אחר לא נדרש. הכלי בודק קודם לפי הטלפון אם הלקוח כבר קיים (ואז מחזיר את ה-ref שלו במקום לפתוח חדש), ומחזיר ref שאפשר להמשיך איתו מיד להזמנה, תשלום או משימה. open_now=true רק כשאיש הצוות ביקש לפתוח לקוח ותו לא: אז מוכן כרטיס פתיחה לאישור.", input_schema: { type: "object", properties: { name: str("שם הלקוח כפי שאיש הצוות אמר"), phone: str("מספר טלפון"), city: str("עיר, רק אם איש הצוות אמר מעצמו"), open_now: { type: "boolean", description: "true = להכין כרטיס פתיחת לקוח (כשלא התבקשה פעולה נוספת)" } }, required: ["name", "phone"] } },
   { name: "suggest_customer_doc", description: "להכין חשבונית מס או הצעת מחיר ללקוח: לקוח, פריטים, כמויות ומחירים, לאישור של איש הצוות. אחרי האישור נוצרת משימה לאילת שמפיקה את המסמך בפריוריטי. הכלי לא מפיק מסמך. קודם find_customer ללקוח ו-price_list לכל פריט.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), kind: { type: "string", enum: ["invoice", "quote"], description: "invoice = חשבונית מס, quote = הצעת מחיר" }, lines: { type: "array", description: "שורות המסמך, עד 12", items: { type: "object", properties: { part_no: str("מק״ט מהמחירון, אם נמצא"), desc: str("תיאור הפריט"), qty: { type: "number", description: "כמות" }, unit_price: { type: "number", description: "מחיר ליחידה כולל מע״מ, רק אם איש הצוות אמר מחיר. להשאיר ריק כדי לקחת מהמחירון" } }, required: ["desc", "qty"] } }, note: str("הערה קצרה לאילת, אם נאמרה (למשל הנחה שסוכמה או אמצעי תשלום)") }, required: ["ref", "kind", "lines"] } },
 ];
 
@@ -1221,6 +1254,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "suggest_task") out = suggestTask(R, a || {}, C);
     else if (name === "suggest_note") out = suggestNote(R, a || {}, C);
     else if (name === "suggest_pay_link") out = await suggestPay(R, a || {}, C);
+    else if (name === "new_customer") out = await newCustomer(R, a || {}, C);
     else if (name === "suggest_customer_doc") out = await suggestDoc(R, a || {}, C);
     else if (name === "catalog_search") out = await catalogSearch(a || {});
     else if (name === "suggest_order") out = await suggestOrder(R, a || {}, C);
@@ -1265,6 +1299,7 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - הובלה והתקנה: בסוף כל הזמנה חדשה חייבים לדעת מי מוביל. אם איש הצוות כבר אמר, להעביר ב-delivery של suggest_order. אם לא אמר, להכין את ההזמנה ולסיים בשאלה אחת: "מי מוביל? הלקוח אוסף, מוביל, או ישר מהספק? ויש התקנה?". כשהוא עונה (אחרי שאישר את ההזמנה) = suggest_delivery, והתקנה = suggest_delivery נוסף עם kind install. מוביל או מתקין שהכלי לא מכיר: לבקש את הנייד שלו. לא לנחש תאריך, כתובת או מחיר הובלה; מה שלא נאמר נשאר ריק. "מה ההובלות השבוע", "מה יוצא מחר" = deliveries (על הזמנות בפריוריטי: open_orders). "תשלח למוביל את הפרטים", "תודיע ללקוח על ההובלה" = delivery_message. "נמסר", "הלקוח אסף", "ההתקנה בוצעה" = delivery_done.
 - צ׳ק (קיבלנו צ׳ק מלקוח, נתנו צ׳ק לספק, "לרשום צ׳ק") = cheque_photo, ולא suggest_payment: את הצ׳ק מצלמים והפרטים נקראים ממנו. מה קורה עם צ׳קים שכבר צולמו (מה להפקיד, מה חזר, מה במגירה) = cheques.
 - תשלום שהתקבל: אם נאמרו ממי, כמה ובאיזה אמצעי, להכין מיד את suggest_payment (find_customer ואז הכלי), בלי לפתוח את התיק ובלי לחקור. "עבור מה" = מה שאיש הצוות אמר (למשל "מקדמה על ברזים"); הזמנה פתוחה לא חובה. לשאול רק אם חסר סכום, אמצעי תשלום או ממי, ותמיד את השאלה הזו אם לא נאמר: "הלקוח לקח סחורה היום? מה בדיוק?". לא לקח = קבלה מיד. לקח = חשבונית מס בדיוק על מה שנלקח, גם אם שילם יותר (עסקה גדולה שנמסרת בחלקים: היתר נשאר כמקדמה בהזמנה ומקבל חשבונית כשיסופק). לא להניח שלקח או שלא לקח.
+- לקוח חדש ("לקוח חדש", "תפתח לקוח", או ש-find_customer לא מצא ואיש הצוות אומר שהוא חדש) = new_customer. המינימום הוא שם וטלפון: אם אחד מהם חסר לשאול רק עליו, ולא לבקש כתובת, עיר, מייל, ת.ז. או כל פרט אחר. אם הכלי מחזיר שהלקוח כבר קיים, ממשיכים עם הקיים ואומרים זאת בשורה אחת. כשהתבקשה גם פעולה (הזמנה, תשלום, משימה) ממשיכים אליה מיד עם ה-ref, בלי כרטיס פתיחה נפרד; כשהתבקש רק לפתוח לקוח: open_now=true.
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בטופס הכרטיס שנפתח בתוך הצ׳אט אחרי "אשר". לא שולחים את איש הצוות לדף חיצוני או למסך אחר כדי לחייב: הכל קורה בצ׳אט. כשהחיוב מסומן "שולם" הוא כבר נרשם והמשרד קיבל משימת קבלה, אז לא מכינים אותו שוב. החזר כספי או זיכוי לא מכינים מכאן: מפנים למסך הקופה.
 - כמה שפחות הקלדה: אנשי הצוות לא אוהבים להקליד. לשאול שאלה אחת בכל פעם, ולפני כל שאלה שיש לה תשובות אפשריות ידועות לקרוא ל-offer_choices (2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה) כדי שיענו בלחיצה. כשיש כמה לקוחות, מוצרים או מסמכים שמתאימים: להציע אותם ככפתורים ולא לבקש להקליד שם. גם את הצעד הבא להציע ככפתור ("כן, לרשום מקדמה"). לא לשאול מה שאפשר למצוא בכלים.
 - אחרי שהכנת פעולה, להוסיף שורה אחת עם הצעד הבא ההגיוני (למשל אחרי הזמנה: "מי מוביל?"; אחרי שנקבעה הובלה: "לרשום מקדמה?"; אחרי תשלום: "להזמין מהספקים?"). לא לבצע אותו לפני שמבקשים.
