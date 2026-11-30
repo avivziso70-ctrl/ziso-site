@@ -6,10 +6,16 @@
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('cheques', 'cheques', false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
-drop policy if exists cheques_ins on storage.objects;
-drop policy if exists cheques_read on storage.objects;
-create policy cheques_ins on storage.objects for insert with check (bucket_id = 'cheques' and crm_me() is not null);
-create policy cheques_read on storage.objects for select using (bucket_id = 'cheques' and crm_me() is not null);
+-- no DROP anywhere in this file: a destructive statement raises a confirmation that never reaches Aviv
+do $pol$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'cheques_ins') then
+    create policy cheques_ins on storage.objects for insert with check (bucket_id = 'cheques' and crm_me() is not null);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'cheques_read') then
+    create policy cheques_read on storage.objects for select using (bucket_id = 'cheques' and crm_me() is not null);
+  end if;
+end $pol$;
 -- no update / delete policy: a photographed cheque is never changed or erased from the page
 
 create table if not exists public.crm_cheques (
@@ -31,15 +37,24 @@ create table if not exists public.crm_cheques (
   read jsonb,                    -- what the reader returned, kept beside what the person confirmed
   fixed text[] not null default '{}',   -- the fields the person changed after the read
   status text not null default 'open' check (status in ('open', 'deposited', 'cleared', 'returned', 'cancelled')),
-  status_at timestamptz, status_by text, status_note text
+  status_at timestamptz, status_by text, status_note text,
+  -- for the books (ledger thread, 30.11.2026): a status change keeps its own date, amounts never change after save
+  issue_date date, pays_ref text,
+  deposited_at timestamptz, cleared_at timestamptz, returned_at timestamptz, cancelled_at timestamptz,
+  updated_at timestamptz not null default now()
 );
 create unique index if not exists crm_cheques_once on public.crm_cheques (direction, cheque_no, coalesce(bank, ''), coalesce(account, '')) where status <> 'cancelled';
 create index if not exists crm_cheques_due on public.crm_cheques (due_date) where status = 'open';
 alter table public.crm_cheques enable row level security;
-drop policy if exists crm_cheques_read on public.crm_cheques;
-drop policy if exists crm_cheques_upd on public.crm_cheques;
-create policy crm_cheques_read on public.crm_cheques for select to authenticated using (crm_me() is not null);
-create policy crm_cheques_upd on public.crm_cheques for update to authenticated using (crm_me() is not null) with check (crm_me() is not null);
+do $pol$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_cheques' and policyname = 'crm_cheques_read') then
+    create policy crm_cheques_read on public.crm_cheques for select to authenticated using (crm_me() is not null);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_cheques' and policyname = 'crm_cheques_upd') then
+    create policy crm_cheques_upd on public.crm_cheques for update to authenticated using (crm_me() is not null) with check (crm_me() is not null);
+  end if;
+end $pol$;
 grant select, update on public.crm_cheques to authenticated;
 -- rows are added only through crm_cheques_save, so a customer cheque can never exist without its payment row
 
