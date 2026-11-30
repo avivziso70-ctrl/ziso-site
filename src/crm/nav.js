@@ -30,8 +30,8 @@
       { t: 'הזמנה חדשה', h: 'order.html?new=1', i: 'plus' },
       { t: 'הובלות והתקנות', h: 'delivery.html', i: 'truck' },
       { t: 'קופה', h: 'kupa.html', i: 'cash' },
-      { t: 'צילום צ׳ק', h: 'cheque.html', i: 'cash' },
-      { t: 'לשאול את קלוד', h: 'index.html#ask', i: 'spark' }
+      { t: 'צ׳קים', h: 'cheques.html', i: 'cash' },
+      { t: 'הצ׳אט עם קלוד', h: 'index.html#ask', i: 'spark' }
     ] },
     { g: 'רכש וסחורה', items: [
       { t: 'מחירון ספקים ורכש', h: 'prices.html', i: 'list' },
