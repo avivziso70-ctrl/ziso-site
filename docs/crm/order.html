@@ -346,6 +346,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
       <div class="pays" id="pPays"></div>
     </div>
     <p class="mute small" id="pHint" style="margin:10px 0 0"></p>
+    <a class="btn hidden" id="pChq" href="cheque.html" style="margin-top:10px;min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none">לצלם את הצ׳ק, והמערכת תמלא לבד</a>
     <label class="chk"><input type="checkbox" id="pGoods"> הלקוח לוקח סחורה עכשיו</label>
     <p class="err" id="pErr" role="alert" style="margin:6px 0 0"></p>
     <button class="btn brass" id="pSave" type="button" style="width:100%;min-height:52px;font-size:18px;margin-top:8px">רישום התשלום</button>
@@ -1149,7 +1150,7 @@ function pHint() {
   if (pm === 'transfer') h = 'לרשום רק אחרי שרואים את הכסף או אישור העברה.';
   $('pHint').textContent = h;
 }
-document.querySelectorAll('[data-m]').forEach(function (b) { b.addEventListener('click', function () { pm = b.dataset.m; press('[data-m]', 'data-m', pm); $('pCard').classList.toggle('hidden', pm !== 'card'); $('pErr').textContent = ''; pHint(); }); });
+document.querySelectorAll('[data-m]').forEach(function (b) { b.addEventListener('click', function () { pm = b.dataset.m; press('[data-m]', 'data-m', pm); $('pCard').classList.toggle('hidden', pm !== 'card'); $('pChq').classList.toggle('hidden', pm !== 'cheque'); $('pErr').textContent = ''; pHint(); }); });
 document.querySelectorAll('[data-c]').forEach(function (b) { b.addEventListener('click', function () { pc = b.dataset.c; press('[data-c]', 'data-c', pc); pHint(); }); });
 $('pPays').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (!b) return; pp = Number(b.dataset.p); press('[data-p]', 'data-p', String(pp)); });
 $('pAmt').addEventListener('input', function () { this.value = this.value.replace(/[^\d.,]/g, ''); $('pErr').textContent = ''; pHint(); });
@@ -1159,7 +1160,7 @@ function openPay() {
   $('pForm').classList.remove('hidden'); $('pAfter').classList.add('hidden'); $('pErr').textContent = '';
   $('pFor').textContent = (deal.customer_name ? deal.customer_name + ' · ' : '') + 'הזמנה ' + deal.deal_no + (due > 0 ? ' · נשאר ' + money(due) : '');
   $('pAmt').value = due > 0 ? String(due) : ''; pm = null; press('[data-m]', 'data-m', ''); $('pCard').classList.add('hidden'); $('pGoods').checked = false; pHint();
-  $('paySheet').classList.remove('hidden'); $('pAmt').focus();
+  $('pChq').href = 'cheque.html?d=' + deal.id; $('pChq').classList.add('hidden'); $('paySheet').classList.remove('hidden'); $('pAmt').focus();
 }
 function closePay() { $('paySheet').classList.add('hidden'); clearInterval(pPoll); $('payBtn').focus(); }
 $('payBtn').addEventListener('click', openPay);

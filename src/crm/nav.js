@@ -29,6 +29,7 @@
       { t: 'הזמנות', h: 'order.html', i: 'deal' },
       { t: 'הזמנה חדשה', h: 'order.html?new=1', i: 'plus' },
       { t: 'קופה', h: 'kupa.html', i: 'cash' },
+      { t: 'צילום צ׳ק', h: 'cheque.html', i: 'cash' },
       { t: 'לשאול את קלוד', h: 'index.html#ask', i: 'spark' }
     ] },
     { g: 'רכש וסחורה', items: [

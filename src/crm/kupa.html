@@ -112,6 +112,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
       <button type="button" class="opt" data-method="cheque" aria-pressed="false">צ׳ק</button>
       <button type="button" class="opt" data-method="transfer" aria-pressed="false">העברה / ביט</button>
     </div>
+    <a class="go line hidden" id="chqLink" href="cheque.html" style="margin-top:10px">לצלם את הצ׳ק, והמערכת תמלא לבד</a>
     <div id="cardHow" class="hidden" style="margin-top:12px">
       <div class="grid2" role="group" aria-label="איך מחייבים את הכרטיס">
         <button type="button" class="opt" data-card="card_link" aria-pressed="true" style="font-size:17px">לחייב עכשיו בטלפון</button>
@@ -304,7 +305,7 @@ function press(sel, attr, val) { document.querySelectorAll(sel).forEach(function
 function phoneRule() { $('phoneOpt').textContent = method === 'card' && cardHow === 'card_link' ? '(חובה, ללינק התשלום)' : '(אם יש)'; }
 document.querySelectorAll('[data-method]').forEach(function (b) { b.addEventListener('click', function () {
   method = b.dataset.method; press('[data-method]', 'data-method', method);
-  $('cardHow').classList.toggle('hidden', method !== 'card'); phoneRule(); clearErr('Method');
+  $('cardHow').classList.toggle('hidden', method !== 'card'); $('chqLink').classList.toggle('hidden', method !== 'cheque'); phoneRule(); clearErr('Method');
 }); });
 document.querySelectorAll('[data-card]').forEach(function (b) { b.addEventListener('click', function () { cardHow = b.dataset.card; press('[data-card]', 'data-card', cardHow); phoneRule(); }); });
 document.querySelectorAll('[data-pays]').forEach(function (b) { b.addEventListener('click', function () { pays = Number(b.dataset.pays); press('[data-pays]', 'data-pays', String(pays)); }); });

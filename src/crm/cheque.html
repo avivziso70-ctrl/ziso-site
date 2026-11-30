@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>צילום צ׳ק · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* "צילום צ׳ק" (Aviv 30.11.2026): photograph a cheque, the system reads it, and a person confirms every field against the
+   cheque before anything is saved. One column, one main button per step. Same tokens as the till page (kupa.html). */
+/* "קופה": the phone page for taking money at the showroom. Same tokens as the staff page (index.html).
+   Built for one thumb and no patience: big type, big targets, one column, nothing to configure. */
+:root{
+  --wall:#0f1113;--surface:#1d2024;--graphite:#22262a;--line:#3a3f45;
+  --ink:#f2efe8;--mute:#b9b3a7;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --red:#e07a6a;--red-soft:#3a1f1b;--green:#8fc9a0;--green-soft:#1d2e22;--amber:#e3b86a;--amber-soft:#3a2f17;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+/* Light is the look of the whole system since 19.11.2026 (home.html); it no longer follows the device. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid #47734a}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header .who{margin-inline-start:auto;font-size:16px;color:var(--mute)}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.f.unc input{border-color:var(--amber);background:var(--amber-soft)}
+.f .why{font-size:16px;font-weight:700;color:var(--amber);margin-top:4px}.f .why:empty{display:none}
+#fAmount{font-size:36px;font-weight:700;text-align:center;direction:ltr}
+.ltr{direction:ltr;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.opt{font:inherit;font-weight:700;font-size:19px;min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;padding:8px}
+.opt[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go[disabled]{opacity:.6}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.shot{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#000;cursor:zoom-in}
+.shot.big{position:fixed;inset:0;z-index:50;width:100vw;height:100vh;object-fit:contain;border-radius:0;cursor:zoom-out}
+.row{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.row:last-child{border-bottom:0}
+.row b{font-size:20px}.row .grow{flex:1}.row button{font:inherit;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+.done{text-align:center}.done .big{font-size:64px;line-height:1}
+.spin{text-align:center;font-weight:700;font-size:22px;padding:28px 0}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>צילום צ׳ק</h1><span class="who" id="who"></span><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2>כניסה</h2>
+    <p class="muted small" style="margin-bottom:12px">פעם אחת בלבד. אחר כך הטלפון זוכר.</p>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw" style="margin-top:12px">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit" style="margin-top:16px">כניסה</button>
+  </form>
+</main>
+
+<!-- step 1: photograph -->
+<main id="shoot" class="hidden">
+  <div class="box">
+    <p id="forLine" class="muted"></p>
+    <p>מצלמים את הצ׳ק ישר ומלמעלה, כולו בתמונה, בלי אצבעות על המספרים.</p>
+    <label class="go" style="display:flex;align-items:center;justify-content:center;cursor:pointer" for="cam" id="camBtn">לצלם צ׳ק</label>
+    <input id="cam" class="sr" type="file" accept="image/*" capture="environment">
+    <div class="err" id="shootErr" role="alert"></div>
+  </div>
+  <div class="box hidden" id="listBoxA"></div>
+</main>
+
+<main id="reading" class="hidden"><div class="box"><p class="spin">קורא את הצ׳ק…</p><p class="muted" style="text-align:center">כמה שניות. אחר כך בודקים יחד כל שדה.</p></div></main>
+
+<!-- step 2: a person confirms every field against the cheque -->
+<main id="check" class="hidden">
+  <div class="box">
+    <h2>בודקים מול הצ׳ק</h2>
+    <img class="shot" id="shot" alt="צילום הצ׳ק. נגיעה מגדילה">
+    <p class="warn" id="remark" role="status"></p>
+    <div><span style="font-weight:600;display:block;margin-bottom:6px" id="dirL">של מי הצ׳ק</span>
+      <div class="grid2" role="group" aria-labelledby="dirL"><button type="button" class="opt" data-dir="in" aria-pressed="false">קיבלנו מלקוח</button><button type="button" class="opt" data-dir="out" aria-pressed="false">שלנו, לספק</button></div></div>
+    <div class="f" data-f="amount"><label for="fAmount">סכום בשקלים</label><input id="fAmount" inputmode="decimal" autocomplete="off"><p class="why"></p></div>
+    <div class="f" data-f="due_date"><label for="fDate">תאריך הפירעון שכתוב על הצ׳ק</label><input id="fDate" type="date"><p class="why"></p></div>
+    <div class="f" data-f="cheque_no"><label for="fNo">מספר הצ׳ק</label><input id="fNo" class="ltr" inputmode="numeric" autocomplete="off"><p class="why"></p></div>
+    <div class="grid3">
+      <div class="f" data-f="bank"><label for="fBank">בנק</label><input id="fBank" class="ltr" inputmode="numeric" autocomplete="off"></div>
+      <div class="f" data-f="branch"><label for="fBranch">סניף</label><input id="fBranch" class="ltr" inputmode="numeric" autocomplete="off"></div>
+      <div class="f" data-f="account"><label for="fAcc">חשבון</label><input id="fAcc" class="ltr" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <p class="warn" id="rule" role="status"></p>
+    <div class="err" id="checkErr" role="alert"></div>
+    <button class="go" type="button" id="okBtn">בדקתי מול הצ׳ק, הכול נכון</button>
+    <button class="go line" type="button" id="againBtn">לצלם שוב</button>
+  </div>
+</main>
+
+<!-- step 3: who it is from / to, and save -->
+<main id="wrap" class="hidden">
+  <div class="box" id="listBoxB"></div>
+  <div class="box">
+    <div id="inBox"><label for="pName">מי הלקוח</label><input id="pName" autocomplete="off"><p class="muted small" id="dealLine" style="margin-top:6px"></p>
+      <span style="font-weight:600;display:block;margin:12px 0 6px" id="gL">הלקוח לקח סחורה היום?</span>
+      <div class="grid2" role="group" aria-labelledby="gL"><button type="button" class="opt" data-g="no" aria-pressed="false">לא לקח</button><button type="button" class="opt" data-g="yes" aria-pressed="false">כן, לקח</button></div>
+      <div id="gBox" class="hidden" style="margin-top:10px"><label for="gText">מה בדיוק לקח</label><input id="gText" autocomplete="off" placeholder="למשל: 2 ברזים וכיור"></div></div>
+    <div id="outBox" class="hidden"><label for="pSup">לאיזה ספק</label><select id="pSup"></select></div>
+    <div class="err" id="saveErr" role="alert"></div>
+    <button class="go" type="button" id="saveBtn">לשמור</button>
+    <button class="go line" type="button" id="moreBtn">יש עוד צ׳ק בתשלום הזה</button>
+  </div>
+</main>
+
+<main id="after" class="hidden"><div class="box done"><p class="big" aria-hidden="true">✓</p><h2 id="doneT"></h2><p id="doneP" class="muted"></p><a class="go hidden" id="doneDeal" href="#">חזרה להזמנה</a><button class="go line" type="button" id="newBtn">צ׳ק חדש</button></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
+var dmy = function (d) { return String(d).split('-').reverse().join('/'); };
+var me = null, deal = null, suppliers = [], list = [], cur = null, dir = null, busy = false;
+var VIEWS = ['login', 'shoot', 'reading', 'check', 'wrap', 'after'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
+var say = function (t) { $('live').textContent = ''; setTimeout(function () { $('live').textContent = t; }, 50); };
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    if (r.error) { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(start, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
+function start() {
+  var did = Number(new URLSearchParams(location.search).get('d')) || 0;
+  Promise.all([
+    sb.from('crm_staff').select('email,name'),
+    sb.from('sp_suppliers').select('id,name,kind,active').eq('active', true).order('name').limit(1000),
+    did ? sb.from('crm_deals').select('id,deal_no,customer_name,customer_tail9').eq('id', did).maybeSingle() : Promise.resolve({ data: null })
+  ]).then(function (rs) {
+    if (!me) return;
+    var mine = ((rs[0].data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0]);
+    if (rs[0].error || !mine) { loginBusy(false); sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
+    loginBusy(false); $('who').textContent = mine.name;
+    suppliers = (rs[1].data || []).filter(function (s) { return s.kind !== 'wa_inbox'; });
+    deal = rs[2].data || null;
+    $('pSup').innerHTML = '<option value="">לבחור ספק…</option>' + suppliers.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join('');
+    reset();
+  });
+}
+function reset() {
+  list = []; cur = null; dir = deal ? 'in' : null; $('pSup').value = ''; took = null; $('gText').value = ''; $('gBox').classList.add('hidden'); document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+  $('forLine').textContent = deal ? 'תשלום על הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : '') : '';
+  $('pName').value = deal && deal.customer_name ? deal.customer_name : ''; $('shootErr').textContent = ''; drawList(); show('shoot');
+}
+
+/* ---------- photograph, upload a lighter copy to the private bucket, read ---------- */
+function shrink(file) {
+  return new Promise(function (ok, bad) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function (b) { b ? ok(b) : bad(new Error('img')); }, 'image/jpeg', 0.9);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+    img.src = url;
+  });
+}
+function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
+$('cam').addEventListener('change', function () {
+  var file = this.files && this.files[0]; this.value = ''; if (!file || busy) return;
+  busy = true; $('shootErr').textContent = ''; show('reading'); say('קורא את הצ׳ק');
+  var path = new Date().toISOString().slice(0, 7) + '/' + uid() + '.jpg', blob = null;
+  shrink(file).then(function (b) { blob = b; return sb.storage.from('cheques').upload(path, b, { contentType: 'image/jpeg', upsert: false }); })
+    .then(function (r) { if (r.error) throw new Error('ההעלאה נכשלה. לבדוק חיבור ולצלם שוב.'); return sb.auth.getSession(); })
+    .then(function (s) { return fetch(SB_URL + '/functions/v1/crm-cheque', { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read', path: path }) }); })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j.ok) throw new Error(j.error || 'הקריאה נכשלה');
+      if (!j.cheque.is_cheque) throw new Error('זה לא נראה כמו צ׳ק. לצלם שוב, את הצ׳ק כולו.');
+      openCheck({ path: path, url: URL.createObjectURL(blob), read: j.cheque });
+    })
+    .catch(function (e) { show('shoot'); $('shootErr').textContent = (e && e.message) || 'לא הצליח. לנסות שוב.'; })
+    .then(function () { busy = false; });
+});
+
+/* ---------- the check page: every field is confirmed by a person; an unclear field is empty and marked ---------- */
+var FIELD = { amount: 'fAmount', due_date: 'fDate', cheque_no: 'fNo', bank: 'fBank', branch: 'fBranch', account: 'fAcc' };
+function setDir(d) { dir = d; document.querySelectorAll('[data-dir]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.dir === d)); }); rules(); }
+document.querySelectorAll('[data-dir]').forEach(function (b) { b.addEventListener('click', function () { if (list.length && list[0].dir !== b.dataset.dir) { $('checkErr').textContent = 'בתשלום אחד כל הצ׳קים מאותו סוג. לשמור קודם את מה שצולם.'; return; } setDir(b.dataset.dir); }); });
+function openCheck(c) {
+  cur = c; var r = c.read, un = r.unclear || [];
+  $('shot').src = c.url; $('shot').classList.remove('big'); $('checkErr').textContent = '';
+  Object.keys(FIELD).forEach(function (f) {
+    var el = $(FIELD[f]), w = el.closest('.f'), bad = un.indexOf(f) > -1 || r[f] == null || r[f] === '';
+    el.value = bad ? '' : String(r[f]); w.classList.toggle('unc', bad && f !== 'bank' && f !== 'branch' && f !== 'account' || un.indexOf(f) > -1);
+    var why = w.querySelector('.why'); if (why) why.textContent = bad ? 'לא הצלחתי לקרוא בוודאות. להקליד מהצ׳ק.' : '';
+  });
+  $('remark').textContent = r.remark || '';
+  setDir(list.length ? list[0].dir : deal ? 'in' : r.ours ? 'out' : 'in');
+  show('check'); say('הצ׳ק נקרא. לבדוק כל שדה מול הצ׳ק');
+}
+$('shot').addEventListener('click', function () { this.classList.toggle('big'); });
+function vals() {
+  return { amount: Math.round(Number(String($('fAmount').value).replace(/[,₪\s]/g, '')) * 100) / 100, due_date: $('fDate').value, cheque_no: $('fNo').value.replace(/\D/g, ''),
+    bank: $('fBank').value.replace(/\D/g, ''), branch: $('fBranch').value.replace(/\D/g, ''), account: $('fAcc').value.replace(/\D/g, '') };
+}
+function rules() {
+  var v = vals(), w = [], today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }));
+  if (v.due_date) {
+    var days = Math.round((new Date(v.due_date) - today) / 864e5);
+    if (dir === 'in' && days > 30) w.push('הצ׳ק דחוי ב-' + days + ' ימים. לפי הנוהל מקבלים מלקוח צ׳קים עד 30 יום. לבדוק עם אילת לפני שמקבלים.');
+    if (dir === 'out' && Number(v.due_date.slice(8)) > 10) w.push('צ׳קים לספקים נכתבים לתאריכים 1 עד 10 בחודש. לבדוק לפני שמוסרים.');
+    if (days < -150) w.push('התאריך על הצ׳ק ישן מאוד. צ׳ק תקף חצי שנה. לבדוק את השנה.');
+  }
+  $('rule').textContent = w.join(' ');
+}
+['fAmount', 'fDate'].forEach(function (id) { $(id).addEventListener('input', rules); });
+Object.keys(FIELD).forEach(function (f) { $(FIELD[f]).addEventListener('input', function () { var w = this.closest('.f'); w.classList.remove('unc'); var y = w.querySelector('.why'); if (y) y.textContent = ''; $('checkErr').textContent = ''; }); });
+$('okBtn').addEventListener('click', function () {
+  var v = vals(), e = '';
+  if (!dir) e = 'לבחור של מי הצ׳ק.';
+  else if (!(v.amount > 0 && v.amount <= 1000000)) e = 'לכתוב את הסכום שעל הצ׳ק.';
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(v.due_date)) e = 'לבחור את תאריך הפירעון שעל הצ׳ק.';
+  else if (v.cheque_no.length < 3) e = 'לכתוב את מספר הצ׳ק.';
+  else if (list.some(function (x) { return x.cheque_no === v.cheque_no && x.account === v.account; })) e = 'הצ׳ק הזה כבר ברשימה.';
+  if (e) { $('checkErr').textContent = e; return; }
+  var r = cur.read, fixed = Object.keys(FIELD).filter(function (f) { return String(r[f] == null ? '' : r[f]) !== String(v[f]); });
+  v.image_path = cur.path; v.read = r; v.fixed = fixed; v.dir = dir; list.push(v);
+  if (!deal && dir === 'in' && !$('pName').value && r.drawer_name) $('pName').value = r.drawer_name;
+  if (dir === 'out' && r.payee) { var p = String(r.payee).replace(/בע.?מ/g, '').trim().split(/\s+/)[0] || ''; var hit = p.length > 1 ? suppliers.filter(function (s) { return s.name.indexOf(p) > -1; }) : []; if (hit.length === 1) $('pSup').value = hit[0].id; }
+  cur = null; drawList(); openWrap();
+});
+$('againBtn').addEventListener('click', function () { cur = null; show('shoot'); });
+function drawList() {
+  var tot = list.reduce(function (s, x) { return s + x.amount; }, 0);
+  var h = list.length ? '<h2>' + (list.length === 1 ? 'צ׳ק אחד' : list.length + ' צ׳קים') + ' · ' + money(tot) + '</h2>' + list.map(function (x, i) { return '<div class="row"><span class="grow"><b>' + money(x.amount) + '</b><br><span class="muted small">לתאריך ' + dmy(x.due_date) + ' · צ׳ק ' + esc(x.cheque_no) + '</span></span><button type="button" data-rm="' + i + '">להוריד</button></div>'; }).join('') : '';
+  ['listBoxA', 'listBoxB'].forEach(function (id) { $(id).innerHTML = h; $(id).classList.toggle('hidden', !list.length); });
+}
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; list.splice(Number(b.dataset.rm), 1); drawList(); if (!list.length) show('shoot'); });
+function openWrap() {
+  var out = list[0].dir === 'out';
+  $('inBox').classList.toggle('hidden', out); $('outBox').classList.toggle('hidden', !out); $('saveErr').textContent = '';
+  $('dealLine').textContent = deal ? 'נרשם על הזמנה ' + deal.deal_no : '';
+  $('saveBtn').textContent = list.length === 1 ? 'לשמור את הצ׳ק' : 'לשמור ' + list.length + ' צ׳קים';
+  show('wrap');
+}
+$('moreBtn').addEventListener('click', function () { show('shoot'); });
+var took = null;
+document.querySelectorAll('[data-g]').forEach(function (b) { b.addEventListener('click', function () { took = b.dataset.g === 'yes'; document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('gBox').classList.toggle('hidden', !took); $('saveErr').textContent = ''; if (took) $('gText').focus(); }); });
+$('saveBtn').addEventListener('click', function () {
+  if (busy || !list.length) return;
+  var out = list[0].dir === 'out', name = out ? (suppliers.filter(function (s) { return s.id === $('pSup').value; })[0] || {}).name || '' : $('pName').value.trim();
+  if (name.length < 2) { $('saveErr').textContent = out ? 'לבחור ספק.' : 'לכתוב את שם הלקוח.'; return; }
+  if (!out && took === null) { $('saveErr').textContent = 'לסמן אם הלקוח לקח סחורה היום.'; return; }
+  if (!out && took && $('gText').value.trim().length < 3) { $('saveErr').textContent = 'לכתוב מה הלקוח לקח.'; return; }
+  busy = true; $('saveBtn').disabled = true; $('saveBtn').textContent = 'שומר…';
+  var body = { direction: list[0].dir, party_name: name, supplier_id: out ? $('pSup').value : '', deal_id: !out && deal ? deal.id : '', tail9: !out && deal && deal.customer_tail9 ? deal.customer_tail9 : '', goods_taken: !out && !!took, goods: !out && took ? $('gText').value.trim() : '',
+    cheques: list.map(function (x) { return { amount: x.amount, due_date: x.due_date, cheque_no: x.cheque_no, bank: x.bank, branch: x.branch, account: x.account, image_path: x.image_path, read: x.read, fixed: x.fixed }; }) };
+  sb.rpc('crm_cheques_save', { p: body }).then(function (r) {
+    if (r.error) throw new Error(r.error.message || 'שגיאה');
+    $('doneT').textContent = (r.data.count === 1 ? 'הצ׳ק נרשם' : r.data.count + ' צ׳קים נרשמו') + ' · ' + money(r.data.total);
+    $('doneP').textContent = out ? 'הצ׳ק רשום עם תאריך הפירעון שלו.' : took ? 'המשרד קיבל משימה: קבלה על הצ׳קים וחשבונית מס על הסחורה שנלקחה.' : 'המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
+    $('doneDeal').classList.toggle('hidden', !deal || out); if (deal) $('doneDeal').href = 'order.html?d=' + deal.id;
+    list = []; drawList(); show('after'); say('נשמר');
+  }).catch(function (e) { $('saveErr').textContent = 'לא נשמר: ' + (e.message || e); })
+    .then(function () { busy = false; $('saveBtn').disabled = false; if (list.length) $('saveBtn').textContent = list.length === 1 ? 'לשמור את הצ׳ק' : 'לשמור ' + list.length + ' צ׳קים'; });
+});
+$('newBtn').addEventListener('click', reset);
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=2311b"></script>
+</body>
+</html>
