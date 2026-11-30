@@ -627,7 +627,7 @@ async function weeklyBrief() {
 
 // ---------- actions the model may prepare (nothing here writes) ----------
 type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "go" | "wadoc" | "share" | "dlv" | "dlvmsg" | "dlvstep"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
-type Ctx = { acts: Act[]; staff: { email: string; name: string }[]; who: string };
+type Ctx = { acts: Act[]; staff: { email: string; name: string }[]; who: string; opts?: string[] };
 const PRICE_LIST = 'בסיס כולל מע"מ', DOC_ISSUER = "אילת", MAX_ACTS = 3;
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const nis2 = (n: unknown) => "₪" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -642,6 +642,27 @@ export const ilToISO = (s: string) => {
   if (isNaN(guess)) return null;
   return new Date(guess - ilOffsetMin(guess) * 60000).toISOString();
 };
+// Aviv 30.11.2026: "שהמשתמש יצטרך להקליד כמה שפחות, שתפתח כרטיסים לחיצים כבר עם האופציות שלך". Every question to the staff
+// member that has known answers goes out with tappable answers (answer.choices); a tap sends the label as the next message.
+// The answers come from two places: the model (offer_choices), and here, from the questions the tools themselves raise.
+const optsClean = (l: unknown[]) => [...new Set((l || []).map((x) => cut(clean(x, 60), 44)).filter(Boolean))].slice(0, 8);
+async function optsFor(out: string): Promise<string[] | null> {
+  if (/חסר אמצעי תשלום/.test(out)) return ["מזומן", "צ׳ק", "העברה או ביט", "אשראי במסוף"];
+  if (/לשאול את איש הצוות אם הלקוח לקח סחורה/.test(out)) return /עוד לא נמסרו/.test(out) ? ["לא לקח סחורה", "לקח את כל מה שנשאר", "לקח חלק"] : ["לא לקח סחורה", "כן, לקח סחורה"];
+  if (/חסר איך הסחורה מגיעה ללקוח/.test(out)) return ["הלקוח אוסף", "מוביל", "ישר מהספק"];
+  const who = /^(מי מתקין|מי מוביל)\?/.exec(out);
+  if (who) {
+    const { data } = await admin.from("crm_carriers").select("name,last_used").eq("active", true).in("kind", who[1] === "מי מתקין" ? ["installer"] : ["carrier"])
+      .order("last_used", { ascending: false, nullsFirst: false }).order("name").limit(7);
+    return optsClean([...(data || []).map((x: any) => x.name), "מישהו חדש"]);
+  }
+  const many = /יש כמה (?:ספקים )?שמתאימים ל"[^"]*": (.+?)\. לשאול/.exec(out);
+  if (many) return optsClean(many[1].split(", "));
+  if (/יש כמה הובלות או התקנות פתוחות/.test(out)) return ["ההובלה", "ההתקנה"];
+  if (/ההזמנה בשביל לקוח \(מי\?\) או למלאי שלנו/.test(out)) return ["למלאי שלנו", "בשביל לקוח"];
+  if (/^איזה מסמך לשלוח ל/.test(out)) return optsClean(out.split("\n").slice(1).map((l) => l.replace(/^- /, "").split(" · ")[0]));
+  return null;
+}
 function addAct(C: Ctx, a: Omit<Act, "id">) {
   if (C.acts.length >= MAX_ACTS) return `אפשר להכין עד ${MAX_ACTS} פעולות בבקשה אחת. לבקש את השאר בנפרד.`;
   C.acts.push({ id: "a" + (C.acts.length + 1), ...a });
@@ -1140,6 +1161,7 @@ const TOOLS = [
   { name: "suggest_order", description: "להכין הזמנה חדשה ללקוח (תיק הזמנה), לאישור של איש הצוות. כל שורה: item_id מ-catalog_search, או new_item למוצר שלא קיים במחירון (ספק, מק״ט, עלות לפני מע״מ, ומחיר מכירה שאיש הצוות אמר). לא לנחש מחיר או מק״ט. אחרי האישור נפתח תיק הזמנה רגיל במסך ההזמנות.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), lines: { type: "array", description: "שורות, עד 20", items: { type: "object", properties: { item_id: { type: "integer", description: "המספר (#) מ-catalog_search" }, qty: { type: "number", description: "כמות" }, sell: { type: "number", description: "מחיר מכירה ליחידה כולל מע״מ, רק אם איש הצוות אמר. בלי זה: עלות + 40%" }, stock: { type: "boolean", description: "true אם נאמר שזה מהמלאי שלנו" }, desc: str("תיאור, רק למוצר חדש"), new_item: { type: "object", description: "רק למוצר שלא נמצא ב-catalog_search", properties: { supplier: str("שם הספק"), code: str("המק״ט אצל הספק"), desc: str("תיאור המוצר"), size: str("מידה, אם יש"), cost: { type: "number", description: "העלות שלנו ליחידה לפני מע״מ, כפי שאיש הצוות אמר" } }, required: ["supplier", "code", "desc", "cost"] } }, required: ["qty"] } }, note: str("הערה פנימית, אם נאמרה"), delivery: { type: "object", description: "איך הסחורה מגיעה ללקוח, רק אם איש הצוות כבר אמר", properties: { how: { type: "string", enum: ["pickup", "carrier", "supplier"], description: "pickup הלקוח אוסף, carrier מוביל, supplier ישר מהספק ללקוח" }, carrier: str("שם המוביל"), carrier_phone: str("הנייד של המוביל, רק אם הוא חדש אצלנו"), day: str("YYYY-MM-DD, רק אם נאמר"), hours: str("בין אילו שעות, אם נאמר"), address: str("כתובת הלקוח, אם נאמרה"), fee: { type: "number", description: "מחיר ההובלה, אם נאמר" }, pay: { type: "string", enum: ["direct", "us"], description: "direct הלקוח משלם למוביל, us דרכנו" } }, required: ["how"] } }, required: ["ref", "lines"] } },
   { name: "suggest_payment", description: "לרשום תשלום שהתקבל מלקוח (מזומן, צ׳ק, העברה/ביט, או אשראי שכבר חויב במסוף בחנות), לאישור של איש הצוות. אחרי האישור אילת מקבלת משימה להוציא קבלה. לחיוב אשראי מרחוק = suggest_pay_link.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), deal_no: str("מספר הזמנה D0000, אם נאמר"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ, כפי שנאמר" }, method: { type: "string", enum: ["cash", "cheque", "transfer", "card_terminal"], description: "cash מזומן, cheque צ׳ק, transfer העברה או ביט, card_terminal אשראי במסוף" }, payments: { type: "integer", description: "תשלומים באשראי במסוף, 1 עד 12" }, reason: str("עבור מה, אם אין מספר הזמנה"), goods_taken: { type: "boolean", description: "האם הלקוח לקח סחורה היום. חובה לדעת: אם איש הצוות לא אמר, לא למלא ולשאול אותו" }, taken: { type: "array", description: "מה נלקח מתוך שורות ההזמנה, לפי המספר ברשימה שהכלי מחזיר", items: { type: "object", properties: { n: { type: "integer", description: "מספר השורה בהזמנה" }, qty: { type: "number" } }, required: ["n", "qty"] } }, goods: str("סחורה שנלקחה ואינה בשורות ההזמנה, במילים") }, required: ["amount", "method"] } },
   { name: "suggest_supplier_order", description: "להכין הזמנת רכש לספק, לאישור של איש הצוות. שתי דרכים: deal_no = כל מה שעוד לא הוזמן בהזמנת לקוח (מתחלק לבד לפי ספק); או lines עם מוצרים מ-catalog_search וכמויות, בשביל לקוח (ref) או למלאי (stock). ההזמנה נשלחת לספק רק אחרי לחיצה על אשר, בערוץ של הספק (וואטסאפ או מייל).", input_schema: { type: "object", properties: { deal_no: str("מספר הזמנת לקוח D0000"), lines: { type: "array", items: { type: "object", properties: { item_id: { type: "integer", description: "המספר (#) מ-catalog_search" }, qty: { type: "number" } }, required: ["item_id", "qty"] } }, ref: str("ref של הלקוח שבשבילו מזמינים, אם אין מספר הזמנה"), stock: { type: "boolean", description: "true רק אם איש הצוות אמר שזה למלאי" }, note: str("הערה לספק, אם נאמרה") } } },
+  { name: "offer_choices", description: "להציג לאיש הצוות כפתורי תשובה לשאלה שאתה עומד לשאול, כדי שיענה בלחיצה ולא יקליד. לקרוא לזה לפני כל שאלה שיש לה תשובות אפשריות ידועות: כן/לא, איזה לקוח מכמה שנמצאו (שם ועיר), איזה מוצר מכמה דומים, איזה מוביל, אמצעי תשלום, לאיזה יום, והצעד הבא ('כן, לרשום מקדמה', 'לא עכשיו'). 2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה. לחיצה שולחת את הטקסט של הכפתור כהודעה הבאה, אז כל תשובה צריכה להיות מובנת לבד.", input_schema: { type: "object", properties: { options: { type: "array", items: { type: "string" }, description: "2 עד 6 תשובות, כל אחת עד 40 תווים" } }, required: ["options"] } },
   { name: "cheque_photo", description: "כשרוצים לרשום צ׳ק (שהתקבל מלקוח, או צ׳ק שלנו לספק): מציג לאיש הצוות כפתור למסך צילום הצ׳ק. פרטי צ׳ק לא מקלידים בצ׳אט.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח, אם נאמר"), deal_no: str("מספר הזמנה D0000, אם נאמר") } } },
   { name: "send_document", description: "לשלוח ללקוח בוואטסאפ העתק של קבלה או חשבונית מס מפריוריטי, לאישור של איש הצוות. ref = הלקוח (חובה). doc = מספר המסמך אם נאמר; בלי מספר: kind (receipt או invoice) שולח את האחרון מהסוג הזה. נשלח רק למספר שבכרטיס של אותו לקוח. כשמבקשים להדפיס ולא לשלוח: print_document.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), doc: str("מספר מסמך, למשל RC269001075"), kind: { type: "string", enum: ["receipt", "invoice"] } }, required: ["ref"] } },
   { name: "send_order", description: "לשלוח ללקוח בוואטסאפ את ההזמנה שלו (קישור לדף האישי של ההזמנה: מוצרים, מועדים, תשלומים), לאישור של איש הצוות. deal_no = מספר ההזמנה, או ref של לקוח עם הזמנה פתוחה אחת.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה, למשל D0012") } } },
@@ -1202,7 +1224,9 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "suggest_payment") out = await suggestPayment(R, a || {}, C);
     else if (name === "suggest_supplier_order") out = await suggestPo(R, a || {}, C);
     else if (name === "cheque_photo") out = await chequeScreen(R, a || {}, C);
+    else if (name === "offer_choices") { const o = optsClean(Array.isArray(a?.options) ? a.options : []); if (o.length < 2) return "צריך 2 עד 6 תשובות קצרות."; C.opts = o.slice(0, 6); return "התשובות יוצגו לאיש הצוות ככפתורים מתחת לתשובה שלך. עכשיו לשאול את השאלה בשורה אחת, בלי לחזור על רשימת התשובות."; }
     else out = "כלי לא מוכר.";
+    const o = await optsFor(out); if (o && o.length > 1) C.opts = o;
     return out.length > TOOL_CHARS ? out.slice(0, TOOL_CHARS) + "\n…(נחתך, אפשר לצמצם את הבקשה)" : out;
   } catch (e) { return "שגיאה בקריאת הנתונים: " + String((e as any)?.message || e).slice(0, 160); }
 }
@@ -1239,6 +1263,7 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - צ׳ק (קיבלנו צ׳ק מלקוח, נתנו צ׳ק לספק, "לרשום צ׳ק") = cheque_photo, ולא suggest_payment: את הצ׳ק מצלמים והפרטים נקראים ממנו. מה קורה עם צ׳קים שכבר צולמו (מה להפקיד, מה חזר, מה במגירה) = cheques.
 - תשלום שהתקבל: אם נאמרו ממי, כמה ובאיזה אמצעי, להכין מיד את suggest_payment (find_customer ואז הכלי), בלי לפתוח את התיק ובלי לחקור. "עבור מה" = מה שאיש הצוות אמר (למשל "מקדמה על ברזים"); הזמנה פתוחה לא חובה. לשאול רק אם חסר סכום, אמצעי תשלום או ממי, ותמיד את השאלה הזו אם לא נאמר: "הלקוח לקח סחורה היום? מה בדיוק?". לא לקח = קבלה מיד. לקח = חשבונית מס בדיוק על מה שנלקח, גם אם שילם יותר (עסקה גדולה שנמסרת בחלקים: היתר נשאר כמקדמה בהזמנה ומקבל חשבונית כשיסופק). לא להניח שלקח או שלא לקח.
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בדף התשלום. החזר כספי או זיכוי לא מכינים מכאן: מפנים למסך הקופה.
+- כמה שפחות הקלדה: אנשי הצוות לא אוהבים להקליד. לשאול שאלה אחת בכל פעם, ולפני כל שאלה שיש לה תשובות אפשריות ידועות לקרוא ל-offer_choices (2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה) כדי שיענו בלחיצה. כשיש כמה לקוחות, מוצרים או מסמכים שמתאימים: להציע אותם ככפתורים ולא לבקש להקליד שם. גם את הצעד הבא להציע ככפתור ("כן, לרשום מקדמה"). לא לשאול מה שאפשר למצוא בכלים.
 - אחרי שהכנת פעולה, להוסיף שורה אחת עם הצעד הבא ההגיוני (למשל אחרי הזמנה: "מי מוביל?"; אחרי שנקבעה הובלה: "לרשום מקדמה?"; אחרי תשלום: "להזמין מהספקים?"). לא לבצע אותו לפני שמבקשים.
 - חשבונית והצעת מחיר: המסמך עצמו מופק בפריוריטי על ידי אילת אחרי האישור. לא לומר שהחשבונית הופקה או נשלחה. לומר: הכנתי, ואחרי "אשר" זה עובר לאילת להפקה.
 - מק״טים הם פנימיים: הצעת מחיר ללקוח יוצאת בלי מק״טים, ובכל נוסח שמיועד ללקוח (הצעה, הודעה, טקסט לוואטסאפ) לא כותבים מק״ט, רק שם הפריט, כמות ומחיר. לצוות אפשר להציג מק״ט.
@@ -1294,7 +1319,7 @@ Deno.serve(async (req: Request) => {
     // Where the runtime lets the function read its own file, the whole source is fingerprinted as well.
     let src: string | null = null;
     try { const raw = await Deno.readFile(new URL(import.meta.url)); src = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].map((x) => x.toString(16).padStart(2, "0")).join(""); } catch (_) { src = null; }
-    return json(req, { ok: true, sha256: [...dg].map((x) => x.toString(16).padStart(2, "0")).join(""), src_sha256: src, outs, actions: C.acts.map((a) => ({ ...a, do: { ...a.do, tail9: a.do.tail9 ? "(יש)" : null, assigned_to: a.do.assigned_to ? "(יש)" : null } })) });
+    return json(req, { ok: true, sha256: [...dg].map((x) => x.toString(16).padStart(2, "0")).join(""), src_sha256: src, outs, choices: C.opts || [], actions: C.acts.map((a) => ({ ...a, do: { ...a.do, tail9: a.do.tail9 ? "(יש)" : null, assigned_to: a.do.assigned_to ? "(יש)" : null } })) });
   }
   // A phone number typed in the question becomes a customer ref, so the number itself never reaches the model.
   const withRefs = (s: unknown) => String(s ?? "").replace(PHONE, (m) => "[לקוח " + R.get(m.replace(/\D/g, "").slice(-9), null, null) + "]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[אימייל]");
@@ -1326,7 +1351,7 @@ Deno.serve(async (req: Request) => {
       tin += res.usage?.input_tokens || 0; tout += res.usage?.output_tokens || 0; stop = res.stop_reason;
       if (res.stop_reason === "tool_use") {
         messages.push({ role: "assistant", content: res.content });
-        const calls = res.content.filter((b: any) => b.type === "tool_use");
+        const calls = res.content.filter((b: any) => b.type === "tool_use"); C.opts = [];
         const results = await Promise.all(calls.map(async (c: any) => { used.push(c.name); const content = await runTool(R, c.name, c.input || {}, who, C); for (const w of content.match(LATIN) || []) known.add(w.toLowerCase()); return { type: "tool_result", tool_use_id: c.id, content }; }));
         messages.push({ role: "user", content: [...results, { type: "text", text: HE }] });
         continue;
@@ -1356,7 +1381,9 @@ Deno.serve(async (req: Request) => {
     if (stop === "refusal" || !answer) return json(req, { ok: false, error: "לא הצלחתי לענות על זה, נסו לנסח אחרת" }, 502);
     // Refs are internal: strip any that slipped into the text.
     answer = scrub(answer).replace(/\s*[\[(]?\bL\d{1,3}\b[\])]?:?/g, "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
-    return json(req, { ok: true, answer, people: R.people().slice(0, 6), actions: C.acts });
+    // the question every new order ends with, when the model asked it in words only
+    if (!(C.opts || []).length && /מי מוביל\?/.test(answer)) C.opts = ["הלקוח אוסף", "מוביל", "ישר מהספק"];
+    return json(req, { ok: true, answer, people: R.people().slice(0, 6), actions: C.acts, choices: /\?/.test(answer) ? (C.opts || []) : [] });
   } catch (e) {
     return json(req, { ok: false, error: "שגיאת מודל: " + String((e as any)?.message || e).slice(0, 200) }, 502);
   }
