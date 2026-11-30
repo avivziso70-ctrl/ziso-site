@@ -676,7 +676,7 @@ function needRows() {
   add(D.shop.length, '', 'הזמנה מהחנות מחכה לטיפול', 'הזמנות מהחנות מחכות לטיפול', 'שולמו באתר ועוד לא יצאו ללקוח', 'shop.html', 70);
   if (isOwner()) add(D.supinv.length, '', 'חשבונית ספק מחכה לאישור', 'חשבוניות ספק מחכות לאישור', 'רק אחרי אישור היא נכנסת לספרים', 'receive.html#invoices', 65);
   var stuck = D.loops.filter(function (l) { return l.stuck; });
-  add(stuck.length, 'late', 'דבר תקוע שצריך לסגור', 'דברים תקועים שצריך לסגור', stuck.length ? stuck[0].title : '', 'index.html#home', 85);
+  add(stuck.length, 'late', 'דבר תקוע שצריך לסגור', 'דברים תקועים שצריך לסגור', stuck.length ? stuck[0].title : '', 'status.html', 85);
   if (r === 'moshe' && D.money && D.money.cheques) {
     var soon = D.money.cheques.filter(function (c) { var a = new Date(); a.setHours(0, 0, 0, 0); return (new Date(c.due) - a) / 86400000 <= 1; });
     add(soon.length, 'late', 'צ׳ק לספק יורד היום או מחר', 'צ׳קים לספקים יורדים היום ומחר', 'הפירוט במסך כסף ובנק', '#money', 95);
@@ -1208,6 +1208,6 @@ document.addEventListener('visibilitychange', function () {
 });
 })();
 </script>
-<script src="nav.js?v=3012"></script>
+<script src="nav.js?v=3013"></script>
 </body>
 </html>
