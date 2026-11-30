@@ -1826,8 +1826,8 @@ function aiFn(body, fn) {
    the "הגיעה סחורה" screen does. The conversation lives in memory only and is gone on reload or "שיחה חדשה". ---------- */
 var askHist = [], askBusy = false, askWait = '';
 var askShown = 0, askWaitOn = false; // what the log already showed, so only new messages and cards move in
-var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה ההובלות השבוע?', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
+var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'לקוח חדש: ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה ההובלות השבוע?', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', customer: 'אושר, הלקוח נפתח', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai, wait = st === 'done' && a.pay && a.pay.status !== 'paid', pop = a.pop; delete a.pop;
   var h = '<div class="act ' + (wait ? '' : st === 'done' ? 'done' : st === 'off' ? 'off' : '') + (pop ? ' did' : '') + (a.fresh ? ' rise' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
@@ -1838,6 +1838,7 @@ function askActHtml(a, mi, ai) {
   else if (wait) h += '<p class="paywait"><i></i>' + esc(a.msg || 'ממתין לתשלום.') + '</p><div class="acts">' +
     (a.pay.token && window.ZisoPay ? '<button class="btn brass" type="button" data-pay="' + k + '">להקליד את הכרטיס</button>' : '<a class="btn brass" href="' + esc(a.link || '#') + '" target="_blank" rel="noopener">לפתוח את דף התשלום</a>') +
     '<button class="btn" type="button" data-paywa="' + k + '">לשלוח קישור ללקוח</button></div>';
+  else if (st === 'done' && a.card) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'בוצע.') + '</span></p><div class="acts"><button class="btn" type="button" data-t9="' + esc(a.card) + '">לפתוח את התיק שלו</button></div>';
   else if (st === 'done' && a.pay) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'שולם.') + '</span></p>';
   else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
   else if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p><div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
@@ -1912,7 +1913,7 @@ function askPayWa(a) {
 }
 function askEnsureCust(d) {
   if (!d.tail9) return Promise.resolve();
-  return sb.from('crm_customers').insert({ tail9: d.tail9, name: d.cust_name || null, priority_cust_no: d.cust_no || null, created_by: me.email, updated_by: me.email }).then(function (r) { if (r.error && r.error.code !== '23505') throw r.error; });
+  return sb.from('crm_customers').insert({ tail9: d.tail9, name: d.cust_name || d.payer_name || null, city: d.city || null, priority_cust_no: d.cust_no || null, created_by: me.email, updated_by: me.email }).then(function (r) { if (r.error && r.error.code !== '23505') throw r.error; });
 }
 /* The one place where a prepared action becomes real. Runs only from a press on "אשר". */
 /* the database answers in plain Hebrew after a short code ("DLV_PHONE: ...") */
@@ -1929,10 +1930,19 @@ function askDo(a) {
   if (a.kind === 'note') return askEnsureCust(d).then(function () {
     return sb.from('crm_notes').insert({ tail9: d.tail9, text: d.text, by: me.email });
   }).then(function (r) { if (r.error) throw r.error; sb.rpc('crm_log', { p_action: 'bot_note', p_tail9: d.tail9, p_detail: {} }); return 'ההערה נשמרה בתיק.'; });
+  /* A new customer (Aviv 30.11.2026: a name and a phone are enough). The same crm_customers row every screen writes. */
+  if (a.kind === 'customer') return sb.from('crm_customers').insert({ tail9: d.tail9, name: d.cust_name, city: d.city || null, created_by: me.email, updated_by: me.email }).then(function (r) {
+    if (r.error && r.error.code !== '23505') throw r.error;
+    sb.rpc('crm_log', { p_action: 'bot_customer', p_tail9: d.tail9, p_detail: {} });
+    a.card = d.tail9;
+    var m = askHist.filter(function (x) { return (x.actions || []).indexOf(a) >= 0; })[0];
+    if (m) { m.optsNew = true; m.choices = ['הזמנה חדשה ל' + d.cust_name, 'קיבלתי תשלום מ' + d.cust_name, 'תזכיר לי מחר לחזור ל' + d.cust_name]; }
+    return r.error ? 'הלקוח כבר רשום אצלנו. אפשר להמשיך איתו.' : 'הלקוח נפתח. מה עושים איתו עכשיו?';
+  });
   /* A card charge (Aviv 30.11.2026: everything happens inside the chat box, never an outside page). The request is made,
      tied to the money records exactly as the till does, and the card form opens here. The row counts as paid only after
      Tranzila confirms; its trigger then opens the receipt task. A customer who is not here gets the link, by one button. */
-  if (a.kind === 'pay') return payFn({ action: 'create', tail9: d.tail9, amount: d.amount, description: d.description || undefined, payments: d.payments || 1 }).then(function (j) {
+  if (a.kind === 'pay') return askEnsureCust(d).then(function () { return payFn({ action: 'create', tail9: d.tail9, amount: d.amount, description: d.description || undefined, payments: d.payments || 1 }); }).then(function (j) {
     if (!j || !j.ok) throw new Error((j && j.error) || 'החיוב לא נפתח');
     var link = j.page_link || j.pr_link, got = Number(j.payments) || 1;
     a.pay = { token: j.pay_token || '', pr_id: String(j.pr_id || ''), amount: j.amount || d.amount, status: 'wait' };
@@ -2172,11 +2182,14 @@ $('askMic').addEventListener('click', askListen);
 $('voiceBar').addEventListener('click', function () { askOpen(true); });
 /* The opening chips. A chip that needs a person ("קיבלתי תשלום מ…") opens the people who wrote to us last, so the name is a
    tap and not typing (Aviv 30.11.2026: as little typing as possible). The phone goes along, so Claude knows exactly who. */
-var ASK_WHO = { 'הזמנה חדשה ל': 1, 'קיבלתי תשלום מ': 1, 'מה קבענו עם ': 1, 'תשלח קבלה בוואטסאפ ל': 1 }, askPre = '', askPpl = [];
+var ASK_WHO = { 'הזמנה חדשה ל': 1, 'קיבלתי תשלום מ': 1, 'לקוח חדש: ': 1, 'מה קבענו עם ': 1, 'תשלח קבלה בוואטסאפ ל': 1 }, askPre = '', askPpl = [];
 function askChipsDraw() {
   if (!askPre) { $('askChips').innerHTML = ASK_EX.map(function (t, i) { return '<button class="btn small" type="button" data-ex="' + i + '">' + esc(t) + (/\?$/.test(t) ? '' : '…') + '</button>'; }).join(''); return; }
   askPpl = convs.filter(function (c) { return !c.nc && c.name && c.tail9; }).sort(function (a, b) { return new Date(b.last_ts || 0) - new Date(a.last_ts || 0); }).slice(0, 12);
-  $('askChips').innerHTML = askPpl.map(function (c, i) { return '<button class="btn small brass" type="button" data-pp="' + i + '">' + esc(c.name) + '</button>'; }).join('') + '<button class="btn small" type="button" data-pp="x">מישהו אחר…</button>';
+  /* a new customer is most often someone who is not in the WhatsApp list, so typing comes first there */
+  var isNew = askPre === 'לקוח חדש: ', other = '<button class="btn small' + (isNew ? ' brass' : '') + '" type="button" data-pp="x">' + (isNew ? 'להקליד שם וטלפון' : 'מישהו אחר…') + '</button>';
+  var ppl = askPpl.map(function (c, i) { return '<button class="btn small' + (isNew ? '' : ' brass') + '" type="button" data-pp="' + i + '">' + esc(c.name) + '</button>'; }).join('');
+  $('askChips').innerHTML = isNew ? other + ppl : ppl + other;
   $('askChips').scrollLeft = 0;
 }
 askChipsDraw();
