@@ -288,14 +288,27 @@ Deno.serve(async (req: Request) => {
     const tid = Number(body.taking_id), reason = String(body.reason || "").trim().slice(0, 300);
     if (!Number.isInteger(tid) || tid <= 0) return json(req, { ok: false, error: "תשלום לא תקין" }, 400);
     if (reason.length < 3) return json(req, { ok: false, error: "צריך לבחור למה מחזירים" }, 400);
-    const { data: tk } = await admin.from("crm_takings").select("id, amount, method, payer_name, tail9, deal_id, pay_pr_id, paid_at, closed_at, doc_no, goods_taken, cancelled_at").eq("id", tid).maybeSingle();
+    const { data: tk } = await admin.from("crm_takings").select("id, at, amount, method, payer_name, tail9, deal_id, pay_pr_id, paid_at, closed_at, doc_no, goods_taken, cancelled_at, cancel_note").eq("id", tid).maybeSingle();
     if (!tk) return json(req, { ok: false, error: "התשלום לא נמצא" }, 404);
-    if (tk.cancelled_at) return json(req, { ok: false, error: "התשלום הזה כבר בוטל" }, 409);
-    if (tk.method !== "card_link" || !tk.pay_pr_id) return json(req, { ok: false, error: "זה לא חיוב שעבר בטופס הכרטיס שלנו. מבטלים את הרישום, ואת הכסף מחזירים במסוף" }, 400);
-    const { data: pr } = await admin.from("crm_pay_requests").select("id, status, paid_code, paid_sum, paid_at").eq("pr_id", tk.pay_pr_id).maybeSingle();
-    const paid = r2(Number(pr?.paid_sum));
-    if (!pr || pr.status !== "paid" || !pr.paid_at || !String(pr.paid_code || "").trim() || !(paid > 0)) return json(req, { ok: false, error: "הלקוח עוד לא שילם על החיוב הזה, אז אין מה להחזיר. מבטלים רק את הבקשה" }, 400);
-    const f = await chargeOf(pr, paid);
+    const term = tk.method === "card_terminal";
+    // a charge on the shop's card machine whose record was already cancelled ("נרשם בטעות") can still get its money back
+    if (tk.cancelled_at && (!term || /^הוחזר לכרטיס/.test(String(tk.cancel_note || "")))) return json(req, { ok: false, error: /^הוחזר לכרטיס/.test(String(tk.cancel_note || "")) ? "הכסף על התשלום הזה כבר הוחזר לכרטיס" : "התשלום הזה כבר בוטל" }, 409);
+    let f: { t: Tx; day: string } | { err: string; code: number; none?: boolean };
+    if (term) {
+      // the shop's card machine is the same Tranzila terminal: the charge is found by amount and time around the record
+      f = await terminalCharge(String(tk.at), Number(tk.amount));
+      if ("none" in f && f.none) {
+        const msg = `אצל טרנזילה אין חיוב של ₪${Number(tk.amount).toLocaleString("he-IL")} בכרטיס סביב השעה שבה זה נרשם, כלומר לא ירד כסף מהכרטיס של הלקוח ואין מה להחזיר.` + (tk.cancelled_at ? " הרישום כבר בוטל, אז הכול סגור." : " אם זה נרשם בטעות: לבחור \"נרשם בטעות, לא חויב\" ולאשר.");
+        await admin.from("crm_audit").insert({ who: email, action: "taking_refund_none", tail9: tk.tail9, detail: { taking_id: tk.id, amount: tk.amount } });
+        return json(req, { ok: false, none: true, closed: !!tk.cancelled_at, error: msg }, tk.cancelled_at ? 200 : 404);
+      }
+    } else {
+      if (tk.method !== "card_link" || !tk.pay_pr_id) return json(req, { ok: false, error: "זה לא חיוב בכרטיס. מבטלים את הרישום, ואת הכסף מחזירים ביד" }, 400);
+      const { data: pr } = await admin.from("crm_pay_requests").select("id, status, paid_code, paid_sum, paid_at").eq("pr_id", tk.pay_pr_id).maybeSingle();
+      const paid = r2(Number(pr?.paid_sum));
+      if (!pr || pr.status !== "paid" || !pr.paid_at || !String(pr.paid_code || "").trim() || !(paid > 0)) return json(req, { ok: false, error: "הלקוח עוד לא שילם על החיוב הזה, אז אין מה להחזיר. מבטלים רק את הבקשה" }, 400);
+      f = await chargeOf(pr, paid);
+    }
     if ("err" in f) return json(req, { ok: false, error: f.err.replace(" של ההזמנה", "") }, f.code);
     const { t, day } = f, index = String(t.index), orig = shekels(t), so = await refundedSoFar(index);
     if (so.open) return json(req, { ok: false, error: "יש כבר זיכוי פתוח על העסקה הזו. לבדוק אותו קודם במסך הקופה" }, 409);
@@ -314,7 +327,8 @@ Deno.serve(async (req: Request) => {
     }
     // the money went back: the payment row is cancelled (its trigger closes the open receipt task) and the rest is written down
     const note = "הוחזר לכרטיס: " + reason;
-    await admin.from("crm_takings").update({ cancelled_at: new Date().toISOString(), cancelled_by: email, cancel_note: note }).eq("id", tk.id).is("cancelled_at", null);
+    if (tk.cancelled_at) await admin.from("crm_takings").update({ cancel_note: note + " (הרישום בוטל קודם: " + String(tk.cancel_note || "").slice(0, 120) + ")" }).eq("id", tk.id);
+    else await admin.from("crm_takings").update({ cancelled_at: new Date().toISOString(), cancelled_by: email, cancel_note: note }).eq("id", tk.id).is("cancelled_at", null);
     let task: number | null = null;
     if (tk.closed_at) {
       const { data: tt } = await admin.from("crm_tasks").insert({ tail9: tk.tail9, text: "לבטל בפריוריטי את קבלה " + (tk.doc_no || "") + " על ₪" + Number(tk.amount).toLocaleString("he-IL") + " מ" + (tk.payer_name || "") + ": הכסף הוחזר לכרטיס (" + (staff.name || email) + ": " + reason + ").", due: new Date().toISOString(), by: email }).select("id").single();
@@ -328,6 +342,33 @@ Deno.serve(async (req: Request) => {
   }
   return json(req, { ok: false, error: "action לא מוכר" }, 400);
 });
+
+// A charge made on the shop's card machine (the same Tranzila terminal) for a payment recorded in the CRM: the same amount,
+// from four hours before the record to half an hour after it, not refunded yet. The closest one in time is taken only
+// when no other is within ten minutes of it; otherwise it is never guessed and the till is used.
+const ilNaive = (d: Date) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute); };
+async function terminalCharge(at: string, amount: number): Promise<{ t: Tx; day: string } | { err: string; code: number; none?: boolean }> {
+  const rec = ilNaive(new Date(at)), day0 = ilDay(new Date(at));
+  if ((Date.now() - new Date(at).getTime()) / 864e5 > 60) return { err: "אפשר להחזיר רק על עסקה מ-60 הימים האחרונים", code: 400 };
+  const hits: { t: Tx; day: string; gap: number }[] = [];
+  for (const d of [day0, shiftDay(day0, -1)]) {
+    const l = await dayList(d);
+    if (!l) { if (d === day0) return { err: "טרנזילה לא ענתה. לא בוצע זיכוי. לנסות שוב בעוד דקה", code: 502 }; continue; }
+    for (const x of l) {
+      if (!isCharge(x) || Math.abs(shekels(x) - amount) >= 0.005) continue;
+      const dd = txDay(x, d), tm = String(x.transaction_time || "").match(/^(\d{1,2}):(\d{2})/);
+      if (!tm) continue;
+      const gap = (Date.UTC(+dd.slice(0, 4), +dd.slice(5, 7) - 1, +dd.slice(8, 10), +tm[1], +tm[2]) - rec) / 6e4;
+      if (gap < -240 || gap > 30) continue;
+      if ((await refundedSoFar(String(x.index))).sum >= shekels(x) - 0.005) continue;
+      hits.push({ t: x, day: dd, gap: Math.abs(gap) });
+    }
+  }
+  if (!hits.length) return { err: "", code: 404, none: true };
+  hits.sort((a, b) => a.gap - b.gap);
+  if (hits.length > 1 && hits[1].gap - hits[0].gap < 10) return { err: "יש אצל טרנזילה כמה חיובים באותו סכום ובאותה שעה, אז לא מנחשים. להחזיר במסך הקופה", code: 409 };
+  return { t: hits[0].t, day: hits[0].day };
+}
 
 // The one card charge that paid a request: the paid day in Tranzila's list, and the days next to it in case the clocks
 // disagree around midnight, matched by approval number and amount. More than one match is never guessed.

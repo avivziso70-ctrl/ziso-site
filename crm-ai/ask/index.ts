@@ -1191,6 +1191,8 @@ async function suggestReturn(R: Refs, a: any, C: Ctx) {
     do: { href: "returns.html" + (deal ? "?d=" + deal.id + (RSN.includes(a.reason) ? "&r=" + a.reason : "") : ""), label: "לפתוח את ההחזרה" } });
   return (deal ? `הוכן כפתור להחזרה על הזמנה ${deal.deal_no}.` : "לא נמצאה הזמנה אחת ברורה; הוכן כפתור למסך ההחזרות, שם בוחרים את ההזמנה בלחיצה.") + " לומר בשורה אחת ללחוץ עליו. לא לשאול כאן על כמויות או סכום: זה נבחר במסך בלחיצות.";
 }
+// A request to cancel or give money back that ended with no tool that prepares a card gets one more round (seen 30.11: "נו תחזיר לו תכסף" answered with text only).
+const ASKS_ACT = /(תבטל|לבטל|בטל את|ביטול|תחזיר|להחזיר|החזר כסף|תזכה|לזכות|זיכוי)/;
 const str = (d: string) => ({ type: "string", description: d });
 // Cancel from the chat (Aviv 30.11.2026: "שיהיה אפשר גם לבטל"). The tool only prepares ONE card; nothing changes before the
 // staff press it, and the reason is picked from taps on the card. A payment: a card request nobody paid is stopped; cash,
@@ -1213,7 +1215,7 @@ async function suggestCancel(R: Refs, a: any, C: Ctx) {
   return "what צריך להיות payment, order, delivery או po.";
 }
 async function cancelPayment(p: Person | undefined, a: any, C: Ctx) {
-  const cols = "id,at,by,amount,method,payer_name,tail9,deal_id,pay_pr_id,paid_at,closed_at,doc_no,goods_taken,goods,cancelled_at";
+  const cols = "id,at,by,amount,method,payer_name,tail9,deal_id,pay_pr_id,paid_at,closed_at,doc_no,goods_taken,goods,cancelled_at,cancel_note";
   let rows: any[] = [];
   if (Number(a.taking_id) > 0) { const { data } = await admin.from("crm_takings").select(cols).eq("id", Number(a.taking_id)).maybeSingle(); if (!data) return "התשלום לא נמצא."; rows = [data]; }
   else {
@@ -1228,10 +1230,18 @@ async function cancelPayment(p: Person | undefined, a: any, C: Ctx) {
       rows = any3 || [];
     }
   }
+  // "תחזיר לו את הכסף" after the record was already cancelled: a card-machine charge whose money did not go back yet
+  if (!rows.length && !(Number(a.taking_id) > 0)) {
+    let q2 = admin.from("crm_takings").select(cols).eq("method", "card_terminal").not("cancelled_at", "is", null).gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).order("cancelled_at", { ascending: false }).limit(4);
+    q2 = p?.tail9 ? q2.eq("tail9", p.tail9) : q2.ilike("by", C.who);
+    if (Number(a.amount) > 0) q2 = q2.eq("amount", Number(a.amount));
+    const { data: cx } = await q2; const c = (cx || []).filter((t: any) => !/^הוחזר לכרטיס/.test(String(t.cancel_note || "")));
+    if (c.length === 1 || (c.length && a.latest === true)) rows = [{ ...c[0], _recancel: true }];
+  }
   if (!rows.length) return p ? `לא נמצא תשלום פתוח של הלקוח הזה מ-60 הימים האחרונים${Number(a.amount) > 0 ? " על " + nis2(a.amount) : ""}. לשאול את איש הצוות איזה תשלום.` : "לא נמצא תשלום פתוח שאיש הצוות רשם ב-60 הימים האחרונים. לשאול של איזה לקוח.";
   if (rows.length > 1 && a.latest !== true) return ["יש כמה תשלומים פתוחים שמתאימים:", ...rows.map((t) => `- taking_id ${t.id}: ${fmt(t.at)} · ${nis2(t.amount)} ${MTH[t.method] || t.method} · ${cut(t.payer_name, 40)}`), "לשאול את איש הצוות איזה לבטל, עם כפתור לכל אחד (סכום ושם), ואז שוב suggest_cancel עם taking_id."].join("\n");
   const t = rows[0];
-  if (t.cancelled_at) return "התשלום הזה כבר בוטל.";
+  if (t.cancelled_at && !(t.method === "card_terminal" && !/^הוחזר לכרטיס/.test(String(t.cancel_note || "")))) return "התשלום הזה כבר בוטל" + (/^הוחזר לכרטיס/.test(String(t.cancel_note || "")) ? " והכסף כבר הוחזר לכרטיס." : ".");
   let paid = !!t.paid_at;
   if (t.method === "card_link" && !paid && t.pay_pr_id) { const { data: pr } = await admin.from("crm_pay_requests").select("status").eq("pr_id", t.pay_pr_id).maybeSingle(); paid = pr?.status === "paid"; }
   let deal_no: string | null = null; if (t.deal_id) { const { data } = await admin.from("crm_deals").select("deal_no").eq("id", t.deal_id).maybeSingle(); deal_no = data?.deal_no || null; }
@@ -1242,14 +1252,24 @@ async function cancelPayment(p: Person | undefined, a: any, C: Ctx) {
   const base = { what: "taking", id: t.id, cust_name: name, tail9: t.tail9, amount: Number(t.amount), deal_no };
   if (t.method === "card_link" && !paid) return addAct(C, { kind: "cancel", title: `לבטל את בקשת התשלום של ${amt}`, lines: [head, "הלקוח עוד לא שילם, אף אחד לא חויב", "טופס הכרטיס בתוך המערכת נסגר לתשלום", dl].filter(Boolean),
     do: { ...base, mode: "cancel", ok: "לבטל את הבקשה", reasons: [{ why: "mistake", label: "נפתח בטעות" }, { why: "mistake", label: "הלקוח ישלם בדרך אחרת" }, { why: "mistake", label: "הלקוח ביטל" }] } });
+  // The shop's card machine is the same Tranzila terminal (seen in the till's list), so its charge goes back to the card from
+  // here too: crm-refund finds it by amount and time. When nothing was really charged, "נרשם בטעות" cancels only the record.
+  if (t.method === "card_terminal") {
+    const { data: st } = await admin.from("crm_settings").select("refunds_on").eq("id", 1).maybeSingle();
+    const again = !!t.cancelled_at;
+    if (!st?.refunds_on && !again) return addAct(C, { kind: "cancel", title: `לבטל את התשלום של ${amt}`, lines: [head, "החזר לכרטיס עוד לא פתוח לצוות: כאן מתבטל הרישום, ואת הכסף מחזירים במסך הקופה", rcp, dl, goods].filter(Boolean),
+      do: { ...base, mode: "cancel", ok: "לבטל את התשלום", reasons: [{ why: "mistake", label: "נרשם בטעות" }, { why: "returned", label: "הכסף יוחזר בקופה" }] } });
+    return addAct(C, { kind: "cancel", title: `להחזיר ${amt} לכרטיס של ${name}`, lines: [head, again ? "הרישום כבר בוטל. עכשיו הכסף עצמו חוזר לכרטיס" : "", "הכסף חוזר לכרטיס של הלקוח דרך טרנזילה, כמו החזר במסך הקופה. אם לא ירד כסף מהכרטיס, זה ייאמר כאן ושום דבר לא יוחזר", again ? "" : rcp, again ? "" : dl, goods].filter(Boolean),
+      warn: "זה החזר כסף אמיתי. אחרי האישור אי אפשר לבטל אותו.", do: { ...base, mode: "refund", ok: `להחזיר ${amt} לכרטיס`, reasons: [{ label: "הלקוח ביטל את העסקה" }, { label: "חויב בטעות" }, ...(again ? [] : [{ why: "mistake", label: "נרשם בטעות, לא חויב", only: true, ok: "לבטל רק את הרישום" }])] } });
+  }
   if (t.method === "card_link") {
     const { data: st } = await admin.from("crm_settings").select("refunds_on").eq("id", 1).maybeSingle();
     if (!st?.refunds_on) return "החזר לכרטיס עוד לא פתוח לצוות (רק אביב יכול כרגע). לומר בשורה אחת.";
     return addAct(C, { kind: "cancel", title: `להחזיר ${amt} לכרטיס של ${name}`, lines: [head, "הכסף חוזר לכרטיס של הלקוח דרך טרנזילה, כמו החזר במסך הקופה", rcp, dl, goods].filter(Boolean),
       warn: "זה החזר כסף אמיתי. אחרי האישור אי אפשר לבטל אותו.", do: { ...base, mode: "refund", ok: `להחזיר ${amt} לכרטיס`, reasons: [{ label: "הלקוח ביטל את העסקה" }, { label: "חויב בטעות" }, { label: "סכום שגוי, מחייבים מחדש" }] } });
   }
-  const back = t.method === "card_terminal" ? "זיכיתי במסוף" : t.method === "cash" ? "החזרתי את המזומן" : t.method === "cheque" ? "החזרתי את הצ׳ק" : "הכסף הוחזר בהעברה";
-  const how = t.method === "card_terminal" ? "את הכסף עצמו מחזירים במסוף הסליקה בחנות. כאן מתבטל הרישום" : t.method === "cheque" ? "כאן מתבטל הרישום. צ׳ק שצולם מסמנים גם במסך הצ׳קים" : "כאן מתבטל הרישום. את הכסף עצמו מחזירים ביד";
+  const back = t.method === "cash" ? "החזרתי את המזומן" : t.method === "cheque" ? "החזרתי את הצ׳ק" : "הכסף הוחזר בהעברה";
+  const how = t.method === "cheque" ? "כאן מתבטל הרישום. צ׳ק שצולם מסמנים גם במסך הצ׳קים" : "כאן מתבטל הרישום. את הכסף עצמו מחזירים ביד";
   return addAct(C, { kind: "cancel", title: `לבטל את התשלום של ${amt}`, lines: [head, how, rcp, dl, goods].filter(Boolean),
     do: { ...base, mode: "cancel", ok: "לבטל את התשלום", reasons: [{ why: "mistake", label: "נרשם בטעות" }, { why: "returned", label: back }] } });
 }
@@ -1439,6 +1459,7 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בטופס הכרטיס שנפתח בתוך הצ׳אט אחרי "אשר". לא שולחים את איש הצוות לדף חיצוני או למסך אחר כדי לחייב: הכל קורה בצ׳אט. כשהחיוב מסומן "שולם" הוא כבר נרשם והמשרד קיבל משימת קבלה, אז לא מכינים אותו שוב.
 - מספר בצורת D0046 הוא הזמנת לקוח במערכת שלנו, לא בפריוריטי (בפריוריטי ההזמנות הן SO...). עליה עובדים עם deal_no ישירות בכלים suggest_pay_link, suggest_payment, suggest_delivery, delivery_message, delivery_done, suggest_supplier_order, send_order ו-suggest_cancel, בלי לחפש אותה קודם ב-open_orders (שם רק פריוריטי). אם כלי אומר שההזמנה לא נמצאה, רק אז לשאול. "ההובלה של D0046: מוביל ביום חמישי" = suggest_delivery מיד עם deal_no, how ו-day (היום הקרוב בשם הזה לפי לוח הימים); אם חסר מוביל, הכלי עצמו מחזיר את רשימת המובילים ככפתורים.
 - לקוח מחזיר סחורה או צריך זיכוי ("הלקוח החזיר", "חזר פגום", "זיכוי על D0046") = suggest_return מיד (עם deal_no אם נאמר, או ref). לא שואלים כאן כמויות, מצב או סכום: הכול נבחר במסך ההחזרות בלחיצות. זה לא ביטול: ביטול הזמנה שלמה שלא סופקה = suggest_cancel.
+- "תחזיר לו את הכסף" על תשלום באשראי (גם במסוף בחנות, גם אחרי שהרישום כבר בוטל) = suggest_cancel עם latest=true והסכום. הכסף חוזר לכרטיס מכאן, דרך טרנזילה. לא שולחים לבדוק במסך הקופה ולא אומרים "להחזיר במסוף".
 - לבטל ("תבטל", "בטל את התשלום", "הלקוח ביטל את ההזמנה", "לבטל את ההובלה", "להחזיר לו את הכסף לכרטיס") = suggest_cancel. מיד אחרי תשלום שנרשם בשיחה: latest=true עם הסכום. לא שולחים את איש הצוות למסך אחר כדי לבטל: הכרטיס נפתח כאן, והסיבה נבחרת בו בלחיצה. החזר חלקי לכרטיס בלבד נעשה במסך הקופה.
 - כמה שפחות הקלדה: אנשי הצוות לא אוהבים להקליד. לשאול שאלה אחת בכל פעם, ולפני כל שאלה שיש לה תשובות אפשריות ידועות לקרוא ל-offer_choices (2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה) כדי שיענו בלחיצה. כשיש כמה לקוחות, מוצרים או מסמכים שמתאימים: להציע אותם ככפתורים ולא לבקש להקליד שם. גם את הצעד הבא להציע ככפתור ("כן, לרשום מקדמה"). לא לשאול מה שאפשר למצוא בכלים.
 - אחרי שהכנת פעולה, להוסיף שורה אחת עם הצעד הבא ההגיוני (למשל אחרי הזמנה: "מי מוביל?"; אחרי שנקבעה הובלה: "לרשום מקדמה?"; אחרי תשלום: "להזמין מהספקים?"). לא לבצע אותו לפני שמבקשים.
@@ -1536,7 +1557,7 @@ Deno.serve(async (req: Request) => {
       answer = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
       // An answer that says something was prepared while no card exists is a dead end for the staff (they look for a button
       // that is not there). Once, the model is told so and gets its tools back to really prepare it.
-      if (!C.acts.length && !last && !used.includes("_nocard") && /(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer)) {
+      if (!C.acts.length && !last && !used.includes("_nocard") && (/(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer) || (ASKS_ACT.test(q) && !used.some((u) => /^(suggest_|send_|delivery_|new_customer|offer_choices)/.test(u))))) {
         used.push("_nocard");
         messages.push({ role: "assistant", content: answer }, { role: "user", content: "לא נוצר שום כרטיס: לא קראת לאף כלי שמכין פעולה, אז לאיש הצוות אין על מה ללחוץ. אם התבקשה פעולה, לקרוא עכשיו לכלי המתאים (למשל suggest_cancel עם latest=true והסכום שבשיחה, suggest_delivery עם deal_no). אם אי אפשר, לשאול שאלה אחת עם offer_choices, בלי לומר שהוכן משהו.\n\n(" + HE + ")" });
         continue;

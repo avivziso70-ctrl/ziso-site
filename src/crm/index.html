@@ -1854,7 +1854,7 @@ function askActHtml(a, mi, ai) {
     h = h.replace('<div class="act ', '<div class="act cx ');
     if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p>';
     return h + '<p class="hint">למה מבטלים?</p><div class="rsn">' + rs.map(function (r, i) { return '<button type="button" data-rsn="' + k + ':' + i + '" aria-pressed="' + (i === ri) + '">' + esc(r.label) + '</button>'; }).join('') + '</div>' +
-      '<div class="acts"><button class="btn danger" type="button" data-ok="' + k + '">' + esc(st === 'fail' ? 'לנסות שוב' : cd.ok || 'לבטל') + '</button><button class="btn" type="button" data-no="' + k + '">לא לבטל</button></div></div>';
+      '<div class="acts"><button class="btn danger" type="button" data-ok="' + k + '">' + esc(st === 'fail' ? 'לנסות שוב' : (rs[ri] && rs[ri].ok) || cd.ok || 'לבטל') + '</button><button class="btn" type="button" data-no="' + k + '">לא לבטל</button></div></div>';
   }
   if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
@@ -1980,7 +1980,9 @@ function askDo(a) {
   if (a.kind === 'cancel') {
     var why = (d.reasons || [])[a.rsn || 0] || {}, lbl = why.label || 'בוטל מהצ׳אט';
     var after = function (res) { askCancelled(d); return res; };
-    if (d.what === 'taking' && d.mode === 'refund') return refundFn({ action: 'refund_taking', taking_id: d.id, reason: lbl }).then(function (j) {
+    if (d.what === 'taking' && d.mode === 'refund' && !why.only) return refundFn({ action: 'refund_taking', taking_id: d.id, reason: lbl }).then(function (j) {
+      /* nothing was really charged on the card and the record is already cancelled: that is the answer, not a failure */
+      if (j && j.none && j.closed) return after(j.error);
       if (!j || !j.ok) throw new Error((j && j.error) || 'ההחזר לא בוצע');
       return after((j.already ? 'הכסף כבר הוחזר לכרטיס קודם. ' : money(j.amount) + ' הוחזרו לכרטיס של ' + (d.cust_name || 'הלקוח') + '. ') + (j.receipt ? 'המשרד קיבל משימה לבטל את הקבלה בפריוריטי.' : 'התשלום בוטל ומשימת הקבלה נסגרה.'));
     });
