@@ -266,6 +266,9 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
     </section>
 
     <details class="sec" id="secDv"><summary>אספקה <span class="mute small" id="dvSum"></span></summary><div class="bd">
+      <p id="dvState" class="small" style="margin:0 0 8px"></p>
+      <p style="margin:0 0 12px"><a class="btn brass" id="dvGo" href="delivery.html">הובלה והתקנה: לקבוע ולעקוב</a></p>
+      <p class="mute small" style="margin:0 0 6px">לאן הספק מביא את הסחורה:</p>
       <label class="chk"><input type="radio" name="dv" value="business" checked> לבית העסק (טירת כרמל)</label>
       <label class="chk"><input type="radio" name="dv" value="customer"> ישירות לבית הלקוח</label>
       <div id="dvBox" class="hidden form" style="margin-top:6px">
@@ -396,7 +399,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
 var PO_FN = SB_URL + '/functions/v1/crm-po', PAY_FN = SB_URL + '/functions/v1/crm-pay', VAT = 1.18, CASH_MAX = 6000;
-var session = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [];
+var session = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
@@ -484,13 +487,13 @@ $('newDeal').addEventListener('click', function () {
 });
 function openDeal(id) { sb.from('crm_deals').select('*').eq('id', id).single().then(function (r) { if (r.data) setDeal(r.data); else showList(); }); }
 function setDeal(d) {
-  deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = [];
+  deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
   $('v-list').classList.add('hidden'); $('needDb').classList.add('hidden'); $('v-deal').classList.remove('hidden'); $('bar').classList.remove('hidden'); document.body.classList.add('deal');
   history.replaceState(null, '', '?d=' + d.id);
   $('title').textContent = 'הזמנה ' + d.deal_no;
   $('mk').value = d.markup == null ? 40 : d.markup; $('q').value = ''; last = []; sres = null; fsup = null; sKey = ''; drawResults();
-  loadCust(); drawDv(); drawNotes(); draw(); loadPicPaths(); loadPos(); drawShare(); loadNotes(); loadCases(); loadPa(); loadPays(); loadDocs(); loadStock(deal.lines.map(function (l) { return l.sku; }));
+  loadCust(); drawDv(); drawNotes(); draw(); loadPicPaths(); loadPos(); drawShare(); loadNotes(); loadCases(); loadPa(); loadPays(); loadDlv(); loadDocs(); loadStock(deal.lines.map(function (l) { return l.sku; }));
   advReset(); advLoad(); advSoon(); drawCx();
 }
 
@@ -945,9 +948,11 @@ function drawNext() {
   else if (!deal.lines.length) s = ['להוסיף מוצרים להזמנה', 'לחיפוש מוצר', 'q'];
   else if (waitPay) s = ['מחכים שהלקוח ישלם בקישור. יסומן כאן לבד'];
   else if (paid <= 0 && t.sell > 0) s = ['לקבל מקדמה מהלקוח', 'קבלת תשלום', 'pay'];
+  else if (!dlvs.some(function (x) { return x.kind === 'delivery'; }) && new Date(deal.created_at) >= new Date(DLV_FROM) && deal.lines.some(function (l) { return !l.delivered_at; })) s = ['מי מוביל? לקבוע איך הסחורה מגיעה ללקוח', 'הובלה והתקנה', 'dlv'];
   else if (auto) s = ['להזמין מהספקים: ' + auto + (auto === 1 ? ' ספק מוכן' : ' ספקים מוכנים'), 'להזמנה מהספקים', 'po'];
   else if (manual) s = ['להזמין ידנית: ' + manual + (manual === 1 ? ' ספק' : ' ספקים') + ' בלי איש קשר במערכת', 'לפרטים', 'po'];
   else if (waitGoods) s = ['מחכים לסחורה מהספק (' + waitGoods + ' מוצרים). כשהיא מגיעה מצלמים במסך "הגיעה סחורה"'];
+  else if (dlvs.some(function (x) { return x.status === 'todo'; })) s = ['הסחורה כאן: לתאם מועד עם הלקוח', 'הובלה והתקנה', 'dlv'];
   else if (due > 0) s = ['לגבות את היתרה: ' + money(due), 'קבלת תשלום', 'pay'];
   else if (waitRc) s = ['המשרד מוציא קבלה. ייסגר כאן לבד כשהקבלה תופיע'];
   else s = ['הכול סגור: שולם, הוזמן וסופק', null, null, 1];
@@ -959,6 +964,7 @@ $('nx').addEventListener('click', function (e) {
   if (k === 'pay') openPay();
   else if (k === 'q') { $('q').scrollIntoView({ block: 'center' }); $('q').focus(); }
   else if (k === 'cu') { $('cuQ').scrollIntoView({ block: 'center' }); $('cuQ').focus(); }
+  else if (k === 'dlv') { flush().then(function () { location.href = 'delivery.html?d=' + deal.id; }); }
   else if (k === 'po') { $('secPo').open = true; $('secPo').scrollIntoView({ block: 'start' }); }
 });
 function paidSum() { return r2(takings.reduce(function (s, t) { return s + (t.cancelled_at || (t.method === 'card_link' && !t.paid_at) ? 0 : Number(t.amount) || 0); }, 0)); }
@@ -1101,6 +1107,21 @@ function loadPos() {
 
 /* ---------- payments (same route as the kupa: crm_takings, receipt task for the office, Tranzila link) ---------- */
 var METHOD = { card_link: 'אשראי (טרנזילה)', card_terminal: 'אשראי (מסוף)', cash: 'מזומן', cheque: 'צ׳ק', transfer: 'העברה / ביט' };
+/* deliveries and installations of this order (Aviv 30.11.2026): set and followed in delivery.html, shown here in one line */
+var DLV_FROM = '2026-11-29T22:00:00Z';
+function loadDlv() {
+  if (!deal) return; var id = deal.id; $('dvGo').href = 'delivery.html?d=' + id;
+  sb.from('crm_deliveries').select('id,kind,how,day,status').eq('deal_id', id).neq('status', 'cancelled').then(function (r) {
+    if (!deal || deal.id !== id || r.error) return;
+    dlvs = r.data || []; drawDlv(); drawNext();
+  });
+}
+function drawDlv() {
+  var HOW = { pickup: 'הלקוח אוסף', carrier: 'הובלה', supplier: 'ישר מהספק' };
+  $('dvState').textContent = dlvs.map(function (x) {
+    return (x.kind === 'install' ? 'התקנה' : HOW[x.how] || 'הובלה') + ': ' + (x.status === 'done' ? 'בוצע' : x.day ? String(x.day).split('-').reverse().slice(0, 2).join('/') : 'עוד בלי מועד');
+  }).join(' · ');
+}
 function loadPays() {
   if (!deal) return; var id = deal.id;
   sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,cancel_note,pay_pr_id,paid_at,by').eq('deal_id', id).order('at', { ascending: true }).then(function (r) {
@@ -1572,6 +1593,6 @@ sb.auth.getSession().then(function (r) {
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=2311b"></script>
+<script src="nav.js?v=3011"></script>
 </body>
 </html>
