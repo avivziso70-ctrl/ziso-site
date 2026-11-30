@@ -6,6 +6,7 @@
 --   inv_over     three-way: the supplier invoiced more units than the delivery notes of that order show
 --   supinv_check a supplier invoice waiting for approval that has no order, a wrong order, more money than the order, or a gap
 --   po_check     an order to a supplier whose line has no item code, or a price that is not the price-list price
+--   doc_send     a receipt / invoice sent to a customer on WhatsApp from the chat that did not go out
 --   deal_check   a customer order (from 30.11.2026 on) with a line without an item code, a cost that is not the price-list cost,
 --                a sale under the floor, more money taken than the order, or goods taken beyond what was paid
 -- Read only. Staff only. No DROP. The ledger thread owns acc_*: it calls crm_supinv_check(id) before an approval.
@@ -133,6 +134,22 @@ language sql stable security definer set search_path to 'public' as $$
                     from jsonb_array_elements(d.lines) e), 0) taken) m) q
     where d.status in ('open', 'ordered') and d.cancelled_at is null and jsonb_typeof(d.lines) = 'array'
       and d.created_at >= timestamptz '2026-11-29 22:00:00+00' and cardinality(q.p) > 0
+    union all
+    -- a document a staff member sent to a customer on WhatsApp from the chat that did not go out (last 3 days)
+    select 'doc_send', 'מסמך ללקוח ← נשלח בוואטסאפ', 'docsend:' || q.id,
+           case q.kind when 'receipt' then 'קבלה ' else 'חשבונית ' end || q.doc || ' לא נשלחה ללקוח: ' ||
+             case when q.status = 'skipped' then 'עוד לא הודפסה בפריוריטי. להדפיס שם ולשלוח מכרטיס הלקוח'
+                  when q.status = 'failed' then 'הרובוט לא הצליח להפיק העתק' || coalesce(' (' || left(q.note, 80) || ')', '')
+                  when q.status = 'queued' then 'הרובוט במשרד עוד לא הפיק את ההעתק'
+                  when q.delivery_error = 'window_expired' or q.delivery_error ilike '%re-engage%' then 'הלקוח לא כתב לנו ב-24 השעות האחרונות, וואטסאפ חסם את השליחה'
+                  else 'השליחה נכשלה (' || left(coalesce(q.delivery_error, '?'), 80) || ')' end,
+           null::numeric, coalesce((select s.name from crm_staff s where lower(s.email) = lower(q.requested_by) limit 1), 'משרד'),
+           q.requested_at, q.requested_at + interval '30 minutes', true, q.tail9, null::text
+    from crm_doc_requests q
+    where q.channel = 'wa-bot' and q.requested_by not like 'bot:%' and q.requested_by not like 'agent%' and q.delivered_at is null
+      and q.requested_at > now() - interval '3 days'
+      and (q.status in ('skipped', 'failed') or (q.status = 'queued' and q.requested_at < now() - interval '30 minutes') or (q.status = 'done' and coalesce(q.delivery_error, 'sending') <> 'sending'))
+      and not exists (select 1 from crm_doc_requests z where z.doc = q.doc and z.id > q.id and (z.delivered_at is not null or z.status = 'queued'))
   ) x(kind, label, ref, title, amount, owner, opened_at, due_at, stuck, tail9, link)
   where public.crm_me() is not null or session_user = 'postgres' or coalesce(auth.role(), '') = 'service_role'  -- the chat function reads with the service key
 $$;
