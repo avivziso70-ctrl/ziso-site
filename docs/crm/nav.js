@@ -40,6 +40,14 @@
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   })();
 
+  /* the chat on every screen: one small button that opens it over the screen (askdock.js, 30.11.2026) */
+  (function () {
+    var f = location.pathname.split('/').pop() || '', w = '';
+    try { w = localStorage.getItem('zisoWho') || ''; } catch (e) {}
+    if (f === 'books.html' && !w) return; /* the bookkeeper's console stays as it is */
+    var s = document.createElement('script'); s.src = (/\/dashboard\//.test(location.pathname) ? '../crm/' : '') + 'askdock.js?v=1'; s.defer = true; document.head.appendChild(s);
+  })();
+
   var slots = document.querySelectorAll('[data-zn]');
   if (!slots.length) return;
   var who = '', station = false;

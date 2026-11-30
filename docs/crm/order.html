@@ -497,6 +497,9 @@ $('newDeal').addEventListener('click', function () {
   });
 });
 function openDeal(id) { sb.from('crm_deals').select('*').eq('id', id).single().then(function (r) { if (r.data) setDeal(r.data); else showList(); }); }
+/* the chat on this screen (askdock.js) knows which order is open, and reloads it when a press in the chat changed it */
+Object.defineProperty(window, 'crmCtx', { configurable: true, get: function () { return deal && !$('v-deal').classList.contains('hidden') ? { screen: 'הזמנה', label: 'הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : ''), deal_id: deal.id, deal_no: deal.deal_no, tail9: deal.customer_tail9 || null, cust_name: deal.customer_name || null } : { screen: 'רשימת ההזמנות' }; } });
+window.crmRefresh = function () { if (deal && !$('v-deal').classList.contains('hidden')) { if (!dirty) openDeal(deal.id); } else if (deal == null) showList(); };
 function setDeal(d) {
   deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
@@ -1720,6 +1723,6 @@ sb.auth.getSession().then(function (r) {
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

@@ -212,6 +212,7 @@ document.addEventListener('click', function (e) {
 });
 
 /* ---------- the list ---------- */
+window.crmRefresh = function () { if (me) load(true); };
 function load(keep) {
   return sb.rpc('crm_delivery_board', { p_deal: DID || null }).then(function (r) {
     if (!me) return;
@@ -426,6 +427,6 @@ $('fPart').addEventListener('click', function () { fin(false); });
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

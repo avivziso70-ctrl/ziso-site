@@ -146,6 +146,7 @@ sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) 
 
 /* ---------- the picture ---------- */
 function fail(t) { $('board').innerHTML = '<div class="box"><p class="err">' + t + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); }
+window.crmRefresh = function () { if (me) load(); };
 function load() {
   return sb.rpc('crm_daily_status').then(function (r) {
     if (!me) return;
@@ -202,6 +203,6 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

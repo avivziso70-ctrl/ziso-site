@@ -495,6 +495,10 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
   input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:22px;height:22px;cursor:pointer;
     background:var(--mute);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/18px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/18px no-repeat}
 }
+/* The chat inside another screen (askdock.js opens index.html?embed=1#ask in a panel over it): only the chat, edge to edge */
+html.embed body>*{display:none!important}html.embed body>#askSheet,html.embed body>#login,html.embed body>svg,html.embed body>.toast,html.embed body>#toast{display:revert!important}
+html.embed #askSheet{display:flex!important;position:fixed;inset:0;padding:0;background:var(--wall)}html.embed .askbox{width:100%;max-width:none;height:100dvh;border:0;border-radius:0;box-shadow:none}
+.askbox{display:flex;flex-direction:column}.askbox>*{flex:none}.askbox>.asklog{flex:1 1 auto;min-height:0}.askctx{flex:none;height:auto;display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:8px 12px;border-radius:12px;background:var(--brass-soft,#f3ece0);color:var(--ink);font-size:15px}.askctx b{font-weight:700}.askctx span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.askctx button{min-height:36px;min-width:36px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);cursor:pointer;font-size:15px}
 </style>
 </head>
 <body>
@@ -555,6 +559,7 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
 <div id="askSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="askTitle">
   <div class="askbox">
     <div class="askhead"><h2 id="askTitle">הצ׳אט עם קלוד</h2><button class="btn small" type="button" id="askNew">שיחה חדשה</button><button class="btn small" type="button" id="askClose">סגירה</button></div>
+    <div class="askctx hidden" id="askCtx"><span></span><button type="button" id="askCtxX" aria-label="לשאול על משהו אחר">✕</button></div>
     <div class="asklog" id="askLog" aria-live="polite"></div>
     <div class="askchips" id="askChips"></div>
     <div id="askHear" class="hidden" role="status"></div>
@@ -719,7 +724,10 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
    address (#chats, #chat/..., #today...). Since 23.11.2026 the main office PC (?wall=1) also opens on the home page, in the same light look;
    its window keeps a flag (zisoStation) so this page stays in wall mode there (money covered, the waiting bar) when opened from the home. */
 var STATION_FLAG = false;
-try { if (/[?&]wall=1/.test(location.search)) localStorage.setItem('zisoStation', '1'); STATION_FLAG = localStorage.getItem('zisoStation') === '1'; } catch (e) {}
+/* inside another screen's chat panel (askdock.js): only the chat runs here, links open in the screen itself */
+var EMBED = /[?&]embed=1/.test(location.search) && window.parent !== window;
+if (EMBED) { document.documentElement.classList.add('embed'); var bt = document.createElement('base'); bt.target = '_top'; document.head.appendChild(bt); }
+try { if (/[?&]wall=1/.test(location.search)) localStorage.setItem('zisoStation', '1'); STATION_FLAG = !EMBED && localStorage.getItem('zisoStation') === '1'; } catch (e) {}
 if (!location.hash) { location.replace(STATION_FLAG ? 'home.html?wall=1' : 'home.html'); return; }
 var SELF_SRC = document.currentScript ? document.currentScript.textContent : '';
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
@@ -817,7 +825,10 @@ function start() {
     // the till button: on every phone, and big on any screen for whoever takes money at the showroom
     $('kupaBar').classList.toggle('hidden', WALL); $('voiceBar').classList.toggle('hidden', WALL);
     $('quickBars').classList.toggle('big', /^zisomosh/i.test(me.email));
-    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('login').classList.add('hidden');
+    if (EMBED) { loadConvs(); askHistLoad(); askOpen(); askTell({ crm: 'ask-ready' }); return; }
+    $('app').classList.remove('hidden');
+    askHistLoad();
     sb.rpc('crm_log', { p_action: 'login' });
     route(); loadConvs(); loadSync(); pushCheck(); loadAiMap(); stationLoad(); feedLoad(); taskAlertLoad(); takeLoad(); musicLoad();
     if (!(me.user_metadata && me.user_metadata.pw_changed_at)) openPw(true);
@@ -853,7 +864,7 @@ function setView(v) {
   /* wide screen: chats, chat and card share one screen */
   document.querySelectorAll('header.top [data-nav]').forEach(function (b) { b.setAttribute('aria-current', b.dataset.nav === v || (b.dataset.nav === 'chats' && (v === 'chat' || v === 'card')) ? 'page' : 'false'); });
 }
-function go(v, arg) { location.hash = v + (arg ? '/' + arg : ''); }
+function go(v, arg) { if (EMBED) { window.top.location.href = 'index.html#' + v + (arg ? '/' + arg : ''); return; } location.hash = v + (arg ? '/' + arg : ''); }
 function route() {
   var h = location.hash.replace(/^#/, '').split('/'), v = h[0] || (!WALL && innerWidth < 1024 ? 'home' : 'chats'), arg = h[1];
   if (v === 'home' && WALL) v = 'chats';
@@ -902,7 +913,7 @@ function updateBadge() {
 /* ---------- wall screen: open the page as /crm/?wall=1 on the office monitor ----------
    Top bar: green when nobody waits, amber when someone waits, blinking red plus a beep every minute
    once a customer has waited 15 working minutes (the SLA). Sound only in opening hours. */
-var WALL = /[?&]wall=1/.test(location.search) || STATION_FLAG, selfReload = false, wallCtx = null, wallLastBeep = 0, wallTop = null;
+var WALL = !EMBED && (/[?&]wall=1/.test(location.search) || STATION_FLAG), selfReload = false, wallCtx = null, wallLastBeep = 0, wallTop = null;
 function wallOpenNow() {
   var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
   var m = Number(p.hour) * 60 + Number(p.minute);
@@ -2144,7 +2155,7 @@ function askActAt(k) { var p = String(k || '').split(':'), m = askHist[Number(p[
 function askApprove(k) {
   var a = askActAt(k); if (!a || a.state === 'busy' || a.state === 'done' || a.state === 'off') return;
   a.state = 'busy'; askRender();
-  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; }, function (e) { a.state = 'fail'; a.msg = askFriendly(e); }).then(askRender);
+  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; askTell({ crm: 'changed', kind: a.kind }); }, function (e) { a.state = 'fail'; a.msg = askFriendly(e); }).then(askRender);
 }
 /* A supplier's invoice or delivery note, photographed from here: same storage and same reader as receive.html. */
 function askShrink(file) {
@@ -2184,8 +2195,58 @@ function askPhoto(file) {
     askHist.push({ role: 'assistant', content: e && e.message === 'img' ? 'לא הצלחתי לפתוח את התמונה. לצלם שוב.' : e && e.name === 'AbortError' ? 'הקריאה לקחה יותר מדי זמן. הצילום נשמר: אפשר לפתוח אותו במסך "הגיעה סחורה".' : 'ההעלאה לא הצליחה. לבדוק חיבור לאינטרנט ולנסות שוב.', err: true });
   }).then(function () { askBusy = false; askWait = ''; askRender(); });
 }
-function askOpen(voice) { lastFocus = document.activeElement; $('askSheet').classList.remove('hidden'); askRender(); if (voice === true) askListen(); else setTimeout(function () { $('askQ').focus(); }, 50); }
-function askClose() { askQuiet(); $('askSheet').classList.add('hidden'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+function askOpen(voice) { lastFocus = document.activeElement; if (!EMBED) askCtxSet(askCtxHere()); $('askSheet').classList.remove('hidden'); askRender(); if (voice === true) askListen(); else setTimeout(function () { $('askQ').focus(); }, 50); }
+function askClose() { askQuiet(); if (EMBED) { askTell({ crm: 'ask-close' }); return; } $('askSheet').classList.add('hidden'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+/* ---------- the chat everywhere (Aviv 30.11.2026: "the main idea of the whole system - on chat. every user has history and memory") ----------
+   The screen underneath tells the chat what is open (askdock.js posts it); here, the open customer card or WhatsApp chat.
+   One conversation per person, kept on the server (crm_ask_hist): the same talk on every screen and every device. */
+var askCtx = null;
+function askTell(m) { if (EMBED) try { window.parent.postMessage(m, location.origin); } catch (e) {} }
+function askCtxHere() {
+  var v = document.querySelector('main') && document.querySelector('main').dataset.view;
+  if (v === 'card' && card) { var nm = (card.crm && card.crm.name) || (card.contact && card.contact.name) || ''; return { screen: 'כרטיס לקוח', label: nm, tail9: card.tail9 || curTail, cust_name: nm }; }
+  if (v === 'chat' && cur) { var c = convs.filter(function (x) { return x.phone === cur; })[0], t9 = String(cur).replace(/\D/g, '').slice(-9); return { screen: 'שיחת וואטסאפ', label: (c && c.name) || '', tail9: t9, cust_name: (c && c.name) || '' }; }
+  return null;
+}
+function askCtxSet(c) {
+  var was = askCtx ? JSON.stringify(askCtx) : '', now = c && (c.label || c.deal_no || c.tail9 || c.screen) ? c : null;
+  askCtx = now; if (was !== (now ? JSON.stringify(now) : '')) { askPre = ''; askChipsDraw(); }
+  var el = $('askCtx'); if (!el) return;
+  el.classList.toggle('hidden', !askCtx);
+  if (askCtx) var lb = askCtx.label || askCtx.deal_no || ''; el.querySelector('span').innerHTML = '<b>על המסך:</b> ' + esc(lb && askCtx.screen && lb.indexOf(askCtx.screen) === 0 ? lb : [askCtx.screen, lb].filter(Boolean).join(' · '));
+}
+/* what to ask about the open item, as taps (least typing) */
+function askCtxChips() {
+  if (!askCtx) return [];
+  if (askCtx.deal_no || askCtx.deal_id) return ['מה פתוח פה?', 'קיבלתי תשלום על ההזמנה', 'לקבוע הובלה', 'לשלוח ללקוח את ההזמנה', 'לבטל'];
+  if (askCtx.tail9) return ['מה פתוח אצל הלקוח?', 'הזמנה חדשה ללקוח', 'קיבלתי תשלום מהלקוח', 'תזכיר לי לחזור אליו מחר'];
+  return ['מה פתוח פה?', 'מה צריך לעשות כאן?'];
+}
+var askSaveT = null, askLoaded = false;
+function askHistClean() {
+  return askHist.slice(-60).map(function (m) {
+    var o = { role: m.role, content: String(m.content || '').slice(0, 4000) };
+    ['err', 'retry', 'people', 'choices', 'recv'].forEach(function (k) { if (m[k]) o[k] = m[k]; });
+    if (m.actions) o.actions = m.actions.map(function (a) { var x = {}; Object.keys(a).forEach(function (k) { if (k !== 'fresh' && typeof a[k] !== 'function') x[k] = a[k]; }); if (x.state === 'busy') x.state = 'fail', x.msg = 'לא ברור אם הסתיים. לבדוק לפני שמנסים שוב.'; return x; });
+    return o;
+  });
+}
+function askHistSave() { if (!askLoaded) return; clearTimeout(askSaveT); askSaveT = setTimeout(function () { sb.rpc('crm_ask_hist_put', { p: askHistClean() }).then(function () {}, function () {}); }, 600); }
+function askHistLoad() {
+  sb.rpc('crm_ask_hist_get').then(function (r) {
+    askLoaded = true;
+    var h = r && r.data && Array.isArray(r.data.hist) ? r.data.hist : [];
+    if (askHist.length || !h.length) return;
+    askHist = h; askShown = askHist.length; askRender();
+  }, function () { askLoaded = true; });
+}
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
+  if (e.data.crm === 'ask-ctx') { askCtxSet(e.data.ctx || null); askRender(); setTimeout(function () { $('askQ').focus(); }, 60); }
+  if (e.data.crm === 'ask-sync') askHistLoadFresh();
+});
+/* another screen of this person changed the conversation (it was opened elsewhere): take the newer one when idle */
+function askHistLoadFresh() { if (askBusy) return; sb.rpc('crm_ask_hist_get').then(function (r) { var h = r && r.data && Array.isArray(r.data.hist) ? r.data.hist : null; if (h && JSON.stringify(h) !== JSON.stringify(askHistClean())) { askHist = h; askShown = askHist.length; askRender(); } }, function () {}); }
 function askRender() {
   var log = $('askLog');
   var isNew = function (mi) { return mi >= askShown ? ' rise' : ''; };
@@ -2198,7 +2259,8 @@ function askRender() {
   }).join('') + (askBusy ? '<div class="msg a wait' + (askWaitOn ? '' : ' rise') + '">' + esc(askWait || 'קלוד בודק במערכת…') + '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>' : '') : '<div class="empty">אפשר לשאול כל דבר על העסק, לבקש משימה, הערה, קישור לתשלום או חשבונית, ולצלם חשבונית או תעודת משלוח של ספק.</div>';
   askShown = askHist.length; askWaitOn = askBusy; askHist.forEach(function (m) { delete m.optsNew; });
   log.scrollTop = log.scrollHeight;
-  $('askChips').classList.toggle('hidden', askHist.length > 0);
+  $('askChips').classList.toggle('hidden', askHist.length > 0 && !askCtx || askBusy);
+  askHistSave();
   $('askSend').disabled = askBusy; $('askCam').disabled = askBusy;
 }
 function askSend(q, spoken) {
@@ -2210,7 +2272,7 @@ function askSend(q, spoken) {
   for (var i = 0; i < askHist.length - 1; i++) if (askHist[i].role === 'user' && askHist[i + 1].role === 'assistant' && !askHist[i + 1].err) hist.push({ role: 'user', content: askHist[i].content }, { role: 'assistant', content: rec(askHist[i + 1]) });
   askHist.push({ role: 'user', content: q }); askBusy = true; askWait = ''; $('askQ').value = ''; askRender();
   var slow = setTimeout(function () { if (askBusy) { askWait = 'עוד רגע, אוסף את הנתונים…'; askRender(); } }, 12000);
-  aiFn({ q: q, history: hist.slice(-8) }, 'crm-ask', 75000).then(function (j) {
+  aiFn({ q: q, history: hist.slice(-8), ctx: askCtx || undefined }, 'crm-ask', 75000).then(function (j) {
     askHist.push(j && j.ok ? { role: 'assistant', content: j.answer, people: j.people || [], actions: (j.actions || []).slice(0, 3), choices: (j.choices || []).slice(0, 8) }
       : { role: 'assistant', content: j && j.error && /[\u0590-\u05FF]/.test(j.error) && !/[A-Za-z]{4,}/.test(j.error) ? j.error : 'לא הצלחתי לענות הפעם.', err: true, retry: q, optsNew: true });
   }).catch(function (e) { askHist.push({ role: 'assistant', content: e && e.name === 'AbortError' ? 'זה לקח יותר מדי זמן.' : 'אין חיבור לאינטרנט כרגע.', err: true, retry: q, optsNew: true }); }).then(function () {
@@ -2259,6 +2321,7 @@ $('voiceBar').addEventListener('click', function () { askOpen(true); });
    tap and not typing (Aviv 30.11.2026: as little typing as possible). The phone goes along, so Claude knows exactly who. */
 var ASK_WHO = { 'הזמנה חדשה ל': 1, 'קיבלתי תשלום מ': 1, 'לקוח חדש: ': 1, 'מה קבענו עם ': 1, 'תשלח קבלה בוואטסאפ ל': 1 }, askPre = '', askPpl = [];
 function askChipsDraw() {
+  if (!askPre && askCtx) { $('askChips').innerHTML = askCtxChips().map(function (t) { return '<button class="btn small" type="button" data-cxq="' + esc(t) + '">' + esc(t) + '</button>'; }).join(''); return; }
   if (!askPre) { $('askChips').innerHTML = ASK_EX.map(function (t, i) { return '<button class="btn small" type="button" data-ex="' + i + '">' + esc(t) + (/\?$/.test(t) ? '' : '…') + '</button>'; }).join(''); return; }
   askPpl = convs.filter(function (c) { return !c.nc && c.name && c.tail9; }).sort(function (a, b) { return new Date(b.last_ts || 0) - new Date(a.last_ts || 0); }).slice(0, 12);
   /* a new customer is most often someone who is not in the WhatsApp list, so typing comes first there */
@@ -2270,6 +2333,7 @@ function askChipsDraw() {
 askChipsDraw();
 $('askChips').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cxq) { askSend(b.dataset.cxq); return; }
   if (b.dataset.pp != null) {
     var pre = askPre, c = askPpl[Number(b.dataset.pp)]; askPre = ''; askChipsDraw();
     if (c) askSend(pre + c.name + ' (' + localPhone(c.phone || '0' + c.tail9) + ')'); else { $('askQ').value = pre; $('askQ').focus(); }
@@ -2300,6 +2364,7 @@ $('askForm').addEventListener('submit', function (e) { e.preventDefault(); askSe
 $('askQ').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && deskKeys()) { e.preventDefault(); askSend($('askQ').value); } });
 $('askNew').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askShown = 0; askPre = ''; askChipsDraw(); askRender(); $('askQ').focus(); });
 $('askClose').addEventListener('click', askClose);
+$('askCtxX').addEventListener('click', function () { askCtxSet(null); askRender(); askTell({ crm: 'ask-ctx-off' }); $('askQ').focus(); });
 $('askSheet').addEventListener('click', function (e) { if (e.target === $('askSheet')) askClose(); });
 $('deskAsk').addEventListener('click', function () { askOpen(); });
 $('tabAsk').addEventListener('click', function () { askOpen(); });
@@ -2881,6 +2946,6 @@ $('pushX').addEventListener('click', function () { $('pushBar').classList.add('h
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>
