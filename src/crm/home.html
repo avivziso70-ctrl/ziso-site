@@ -337,11 +337,16 @@ body.station .quick{display:block;margin:0 0 28px}
 .qa:active{transform:scale(.98);background:#eaeeef}
 .qa:focus-visible{outline-offset:2px;border-radius:var(--r)}
 .qa .glaze{width:52px;height:52px}
-.qa.ask2{background:var(--band);border-color:var(--band);color:var(--band-ink)}
-.qa.ask2 .glaze{background:var(--brass);color:var(--brass-ink)}
-.qa.ask2:hover{background:var(--band-2)}
+/* Aviv 30.11.2026: "איפה הצ׳אט הכללי?" One big entry at the top of the home screen, on the phone and on the station,
+   instead of the small pill in the header and the last quick tile. */
+.claude{display:flex;align-items:center;gap:14px;min-height:92px;padding:14px 18px;margin:0 0 22px;border-radius:var(--r);background:var(--band);color:var(--band-ink);border:2px solid var(--brass);transition:background .16s}
+.claude:hover{background:var(--band-2)}
+.claude .glaze{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--brass);color:var(--brass-ink)}
+.claude .tx{flex:1;display:grid;gap:2px;min-width:0}
+.claude b{font-size:24px;line-height:1.15}
+.claude .tx span{font-size:16px;line-height:1.3;color:var(--band-mute)}
+.claude .go{flex:none;color:var(--brass)}
 body.station .acctb{display:none}
-body.station .find .ask{display:none}
 @media (min-width:700px){body.station .find{grid-template-columns:1fr}}
 /* cover: customers in the room ("יש לקוחות", hold a second to come back) or the screensaver after 5 quiet minutes (a touch brings it back) */
 #cover{position:fixed;inset:0;z-index:90;background:var(--band);color:var(--band-ink);display:grid;place-items:center;text-align:center;padding:24px;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -362,7 +367,7 @@ body.station .find .ask{display:none}
 @media (min-width:1024px){
   body.station .band{padding-bottom:22px}
   body.station main.wrap{padding-top:26px}
-  .qgrid{grid-template-columns:repeat(6,1fr)}
+  .qgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
   .qa{flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:118px;padding:14px 16px}
 }
 @media (prefers-reduced-motion:reduce){body.station .wbar.late{animation:none}#cover .feed{transition:none}}
@@ -425,7 +430,6 @@ body.station .find .ask{display:none}
           <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
           <input type="search" id="q" placeholder="לחפש לקוח, ספק או הזמנה" enterkeyhint="search" aria-controls="results">
         </div>
-        <a class="ask" href="index.html#ask"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>לשאול את קלוד</a>
       </form>
     </div>
   </div>
@@ -441,6 +445,11 @@ body.station .find .ask{display:none}
 
   <div id="app" class="hidden">
     <div id="homeView">
+    <a class="claude" id="claudeBox" href="index.html#ask">
+      <span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>
+      <span class="tx"><b>הצ׳אט עם קלוד</b><span>כותבים, מדברים או מצלמים, וקלוד עושה: הזמנה, תשלום, הובלה, כל שאלה</span></span>
+      <svg class="ic go" aria-hidden="true"><use href="#i-go"/></svg>
+    </a>
     <section id="results" class="hidden" aria-live="polite">
       <div class="h"><h2>תוצאות</h2><span class="n" id="resN"></span></div>
       <div class="slab" id="resList"></div>
@@ -454,7 +463,6 @@ body.station .find .ask{display:none}
         <a class="qa" href="prices.html"><span class="glaze" style="--g:var(--g-price)"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>מחירון ספקים</a>
         <a class="qa" href="receive.html"><span class="glaze" style="--g:var(--g-recv)"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg></span>הגיעה סחורה</a>
         <a class="qa" href="index.html?wall=1#chats"><span class="glaze" style="--g:var(--g-crm)"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span>וואטסאפ ולקוחות</a>
-        <a class="qa ask2" href="index.html?wall=1#ask"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>לשאול את קלוד</a>
       </nav>
     </section>
 
@@ -575,10 +583,10 @@ var me = null, mine = null, D = null, rec = 'deals', timer = null;
 var STATION = /[?&]wall=1/.test(location.search);
 try { if (/[?&]wall=0/.test(location.search)) localStorage.removeItem('zisoStation'); else if (STATION) localStorage.setItem('zisoStation', '1'); else STATION = localStorage.getItem('zisoStation') === '1'; } catch (e) {}
 var SELF = document.currentScript ? document.currentScript.textContent : '';
-if (STATION) document.body.classList.add('station');
+if (STATION) { document.body.classList.add('station'); var cbx = document.getElementById('claudeBox'); if (cbx) cbx.href = 'index.html?wall=1#ask'; }
 var NOMONEY = { money: 1, acct: 1, books: 1 };
 /* Aviv 23.11.2026: the staff are technophobes, as few buttons as possible. On the station the quick actions already open the till,
-   the price list, goods and the chats, so the screen tiles below show only what is not up there, and "לשאול את קלוד" appears once. */
+   the price list, goods and the chats, so the screen tiles below show only what is not up there, and the chat with Claude appears once (the big box on top). */
 var INQUICK = { kupa: 1, price: 1, recv: 1, crm: 1 };
 
 /* every screen of the system: one name, one glaze colour, one line that says what happens there */
@@ -1200,6 +1208,6 @@ document.addEventListener('visibilitychange', function () {
 });
 })();
 </script>
-<script src="nav.js?v=3011"></script>
+<script src="nav.js?v=3012"></script>
 </body>
 </html>

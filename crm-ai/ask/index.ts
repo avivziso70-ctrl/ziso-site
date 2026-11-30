@@ -1054,6 +1054,25 @@ async function deliveriesList(R: Refs, a: any) {
     rest.length ? "## מתוכנן\n" + rest.map((r) => "- " + dlvLine(r)).join("\n") : "",
     miss.length && !who && !a.from && !a.to ? "## הזמנות שעוד לא נקבע איך מגיעות ללקוח\n" + miss.map((m) => `- ${m.customer_name || "לקוח"} · הזמנה ${m.deal_no}${m.by_name ? " · פתח: " + m.by_name : ""}`).join("\n") : ""].filter(Boolean).join("\n");
 }
+// Every photographed cheque until its end (crm_cheque_loop.sql, Aviv 30.11.2026). Read only: the steps (deposited, returned,
+// handled) are pressed by a person in crm/cheques.html, so the answer carries one button to that screen.
+const CHQ_GRP: [string, string][] = [["returned", "חזרו ועוד לא טופלו"], ["bank", "הבנק מראה שיק חוזר באותו סכום, לבדוק"], ["deposit", "להפקיד עכשיו (התאריך הגיע)"],
+  ["banked", "הופקדו, מחכים לבנק"], ["wait", "במגירה, מחכים לתאריך"], ["ours", "צ׳קים שלנו אצל ספקים, עוד לא ירדו בבנק"]];
+async function chequesList(R: Refs, a: any, C: Ctx) {
+  const { data, error } = await admin.rpc("crm_cheques_board"); if (error) throw error;
+  const B = data as any, who = a.ref ? R.look(a.ref) : undefined;
+  let rows = ((B?.rows || []) as any[]).filter((r) => r.grp !== "closed");
+  if (who?.tail9) rows = rows.filter((r) => r.tail9 === who.tail9);
+  if (a.direction === "in" || a.direction === "out") rows = rows.filter((r) => r.direction === a.direction);
+  if (!rows.length) return "אין צ׳קים פתוחים" + (who?.tail9 ? " ללקוח הזה" : "") + ". במעקב נמצא רק צ׳ק שצולם במסך צילום הצ׳ק." + (a.direction === "in" ? "" : " לצ׳קים של העסק לספקים לפי הבנק ופריוריטי = supplier_cheques.");
+  const line = (r: any) => `- ${nis2(r.amount)} · ${r.direction === "in" ? "מ" : "ל"}${cut(r.party_name || "", 40)} · לפירעון ${day(r.due_date)} · צ׳ק ${r.cheque_no}${r.deal_no ? " · הזמנה " + r.deal_no : ""}${r.late ? " · עבר שבוע מהתאריך" : ""}${r.grp === "returned" && r.status_note ? " · " + cut(r.status_note, 80) : ""}`;
+  const out = [`צ׳קים פתוחים במעקב: ${rows.length}.`];
+  for (const [g, title] of CHQ_GRP) { const l = rows.filter((r) => r.grp === g); if (l.length) out.push(`## ${title}: ${l.length}, ${nis2(l.reduce((s, r) => s + Number(r.amount), 0))}`, ...l.slice(0, 15).map(line)); }
+  if (B?.bank_until) out.push(`נתוני הבנק מעודכנים עד ${day(B.bank_until)}.`);
+  if (rows.some((r) => ["returned", "bank", "deposit"].includes(r.grp)) && C.acts.length < MAX_ACTS)
+    C.acts.push({ id: "a" + (C.acts.length + 1), kind: "go", title: "מעקב צ׳קים", lines: ["מסמנים שם: הפקדתי, חזר, טופל."], do: { href: "cheques.html", label: "למסך הצ׳קים" } });
+  return out.join("\n");
+}
 async function deliveryMessage(R: Refs, a: any, C: Ctx) {
   const who = a.ref ? R.look(a.ref) : undefined;
   const { deal, err } = await dealFor(a, who); if (err) return err; if (!deal) return NO_DEAL;
@@ -1126,6 +1145,7 @@ const TOOLS = [
   { name: "send_order", description: "לשלוח ללקוח בוואטסאפ את ההזמנה שלו (קישור לדף האישי של ההזמנה: מוצרים, מועדים, תשלומים), לאישור של איש הצוות. deal_no = מספר ההזמנה, או ref של לקוח עם הזמנה פתוחה אחת.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה, למשל D0012") } } },
   { name: "suggest_delivery", description: "לקבוע או לשנות איך הסחורה של הזמנה מגיעה ללקוח (הלקוח אוסף, מוביל, או ישר מהספק), או התקנה (kind install), לאישור של איש הצוות. מוביל או מתקין: שם מהרשימה שלנו; אם הוא חדש, גם הנייד שלו והוא יישמר. לא לנחש תאריך, כתובת או מחיר. לשינוי (למשל רק תאריך חדש) מספיק מה שהשתנה.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה D0000, אם נאמר"), kind: { type: "string", enum: ["delivery", "install"], description: "delivery אספקת הסחורה (ברירת מחדל), install התקנה" }, how: { type: "string", enum: ["pickup", "carrier", "supplier"], description: "pickup הלקוח אוסף מאיתנו, carrier מוביל, supplier ישר מהספק ללקוח. לא ל-install" }, carrier: str("שם המוביל, הנהג או המתקין"), carrier_phone: str("הנייד שלו, רק אם הוא חדש אצלנו ואיש הצוות נתן"), day: str("YYYY-MM-DD לפי לוח הימים, רק אם נאמר"), hours: str("בין אילו שעות, אם נאמר"), address: str("כתובת הלקוח, אם נאמרה"), fee: { type: "number", description: "מחיר ההובלה או ההתקנה, אם נאמר" }, pay: { type: "string", enum: ["direct", "us"], description: "direct = הלקוח משלם ישירות למוביל או למתקין, us = דרכנו" }, coordinator: str("שם איש הצוות שמתאם עם הלקוח, אם נאמר"), note: str("הערה למוביל, אם נאמרה") } } },
   { name: "deliveries", description: "הובלות, איסופים והתקנות פתוחים של הזמנות שלנו: מה נקבע ולמתי, מי מוביל, מה חסר (המוביל לא קיבל פרטים, הלקוח לא קיבל הודעה, עבר התאריך), ואילו הזמנות עוד בלי החלטה. לשאלות כמו 'מה ההובלות השבוע', 'מה יוצא מחר', 'מתי ההתקנה של'.", input_schema: { type: "object", properties: { ref: str("ref של לקוח, לא חובה"), from: str("YYYY-MM-DD"), to: str("YYYY-MM-DD") } } },
+  { name: "cheques", description: "מעקב אחרי צ׳קים שצולמו במערכת עד שהם נסגרים: צ׳קים של לקוחות (במגירה, מה להפקיד עכשיו, מה הופקד, מה חזר ועוד לא נגבה מחדש) וצ׳קים שלנו לספקים שעוד לא ירדו בבנק. לשאלות כמו 'מה להפקיד היום', 'איזה צ׳קים במגירה', 'חזר צ׳ק?', 'מה עם הצ׳ק של'. את הסימון עצמו (הופקד, חזר, טופל) עושים במסך הצ׳קים.", input_schema: { type: "object", properties: { ref: str("ref של לקוח, לא חובה"), direction: { type: "string", enum: ["in", "out"], description: "in = של לקוחות, out = שלנו לספקים" } } } },
   { name: "delivery_message", description: "לשלוח בוואטסאפ את פרטי ההובלה או ההתקנה למוביל / למתקין (to carrier: יום, כתובת, מה מובילים, מי משלם), או להודיע ללקוח על המועד (to customer), לאישור של איש הצוות. הנוסח מוכן מהמערכת.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה D0000"), to: { type: "string", enum: ["carrier", "customer"] }, kind: { type: "string", enum: ["delivery", "install"] } }, required: ["to"] } },
   { name: "delivery_done", description: "לסמן שהובלה נמסרה, שהלקוח אסף, או שהתקנה בוצעה, לאישור של איש הצוות. partial = נמסר רק חלק.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה D0000"), kind: { type: "string", enum: ["delivery", "install"] }, partial: { type: "boolean" }, note: str("הערה, אם נאמרה") } } },
   { name: "suggest_task", description: "להכין משימה או תזכורת לאישור של איש הצוות. לא יוצר כלום עד שלוחצים אשר. להשתמש כשמבקשים 'תזכיר לי', 'תרשום משימה', 'שמישהו יתקשר ל'.", input_schema: { type: "object", properties: { text: str("מה צריך לעשות, במשפט קצר וברור"), due: str("מתי להזכיר, בצורה YYYY-MM-DD HH:MM לפי לוח הימים. בלי שעה = 09:00. להשאיר ריק אם לא נאמר מתי"), ref: str("ref של הלקוח שהמשימה נוגעת אליו, אם יש"), for: str("שם איש הצוות שהמשימה בשבילו, אם נאמר. בלי זה, המשימה של מי שביקש") }, required: ["text"] } },
@@ -1170,6 +1190,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "send_order") out = await suggestSendOrder(R, a || {}, C);
     else if (name === "suggest_delivery") out = await suggestDelivery(R, a || {}, C);
     else if (name === "deliveries") out = await deliveriesList(R, a || {});
+    else if (name === "cheques") out = await chequesList(R, a || {}, C);
     else if (name === "delivery_message") out = await deliveryMessage(R, a || {}, C);
     else if (name === "delivery_done") out = await deliveryDone(R, a || {}, C);
     else if (name === "suggest_task") out = suggestTask(R, a || {}, C);
@@ -1215,7 +1236,7 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - מסמך ללקוח ("תשלח לו את הקבלה", "תשלח את החשבונית בוואטסאפ") = send_document; "תשלח לו את ההזמנה" = send_order. וואטסאפ עדיף על כל ערוץ אחר. "תדפיס" = print_document (המדפסת במשרד הראשי). שום דבר לא נשלח ללקוח בלי לחיצה של איש הצוות על "אשר". הצעת מחיר נשלחת בלי מק״טים.
 - "מה פתוח", "מה תקוע", "מה לא מסתדר", "מה מחכה לי" = open_checks.
 - הובלה והתקנה: בסוף כל הזמנה חדשה חייבים לדעת מי מוביל. אם איש הצוות כבר אמר, להעביר ב-delivery של suggest_order. אם לא אמר, להכין את ההזמנה ולסיים בשאלה אחת: "מי מוביל? הלקוח אוסף, מוביל, או ישר מהספק? ויש התקנה?". כשהוא עונה (אחרי שאישר את ההזמנה) = suggest_delivery, והתקנה = suggest_delivery נוסף עם kind install. מוביל או מתקין שהכלי לא מכיר: לבקש את הנייד שלו. לא לנחש תאריך, כתובת או מחיר הובלה; מה שלא נאמר נשאר ריק. "מה ההובלות השבוע", "מה יוצא מחר" = deliveries (על הזמנות בפריוריטי: open_orders). "תשלח למוביל את הפרטים", "תודיע ללקוח על ההובלה" = delivery_message. "נמסר", "הלקוח אסף", "ההתקנה בוצעה" = delivery_done.
-- צ׳ק (קיבלנו צ׳ק מלקוח, נתנו צ׳ק לספק, "לרשום צ׳ק") = cheque_photo, ולא suggest_payment: את הצ׳ק מצלמים והפרטים נקראים ממנו.
+- צ׳ק (קיבלנו צ׳ק מלקוח, נתנו צ׳ק לספק, "לרשום צ׳ק") = cheque_photo, ולא suggest_payment: את הצ׳ק מצלמים והפרטים נקראים ממנו. מה קורה עם צ׳קים שכבר צולמו (מה להפקיד, מה חזר, מה במגירה) = cheques.
 - תשלום שהתקבל: אם נאמרו ממי, כמה ובאיזה אמצעי, להכין מיד את suggest_payment (find_customer ואז הכלי), בלי לפתוח את התיק ובלי לחקור. "עבור מה" = מה שאיש הצוות אמר (למשל "מקדמה על ברזים"); הזמנה פתוחה לא חובה. לשאול רק אם חסר סכום, אמצעי תשלום או ממי, ותמיד את השאלה הזו אם לא נאמר: "הלקוח לקח סחורה היום? מה בדיוק?". לא לקח = קבלה מיד. לקח = חשבונית מס בדיוק על מה שנלקח, גם אם שילם יותר (עסקה גדולה שנמסרת בחלקים: היתר נשאר כמקדמה בהזמנה ומקבל חשבונית כשיסופק). לא להניח שלקח או שלא לקח.
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בדף התשלום. החזר כספי או זיכוי לא מכינים מכאן: מפנים למסך הקופה.
 - אחרי שהכנת פעולה, להוסיף שורה אחת עם הצעד הבא ההגיוני (למשל אחרי הזמנה: "מי מוביל?"; אחרי שנקבעה הובלה: "לרשום מקדמה?"; אחרי תשלום: "להזמין מהספקים?"). לא לבצע אותו לפני שמבקשים.

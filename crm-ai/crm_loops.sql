@@ -103,6 +103,7 @@ language sql stable security definer set search_path to 'public' as $$
     from crm_deals d where d.status = 'ordered'
       and not exists (select 1 from priority_invoices i where i.cust_no = d.cust_no and i.date >= (d.created_at at time zone 'Asia/Jerusalem')::date)
     union all select v.* from public.crm_delivery_loops() v  -- crm_delivery.sql (30.11.2026)
+    union all select q.* from public.crm_cheque_loops() q  -- crm_cheque_loop.sql (30.11.2026)
     union all select c.* from public.crm_cross_checks() c  -- crm_cross_check.sql (30.11.2026); create that file's two functions first
   ) x(kind, label, ref, title, amount, owner, opened_at, due_at, stuck, tail9, link)
   where public.crm_me() is not null or session_user = 'postgres' or coalesce(auth.role(), '') = 'service_role'  -- cron runs as postgres; the chat function reads with the service key

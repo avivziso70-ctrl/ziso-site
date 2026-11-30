@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>מעקב צ׳קים · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* "מעקב צ׳קים" (Aviv 30.11.2026: the system closes every loop): every photographed cheque until its end. A customer's
+   cheque: in the drawer -> deposited -> cleared by itself when the bank shows no return. Ours to a supplier: closes by itself
+   when the bank shows it. One main button per card, only where a person has to do something. Same tokens as cheque.html. */
+:root{
+  --wall:#0f1113;--surface:#1d2024;--graphite:#22262a;--line:#3a3f45;
+  --ink:#f2efe8;--mute:#b9b3a7;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --red:#e07a6a;--red-soft:#3a1f1b;--green:#8fc9a0;--green-soft:#1d2e22;--amber:#e3b86a;--amber-soft:#3a2f17;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+/* Light is the look of the whole system since 19.11.2026 (home.html); it no longer follows the device. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid #47734a}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header .who{margin-inline-start:auto;font-size:16px;color:var(--mute)}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.f.unc input{border-color:var(--amber);background:var(--amber-soft)}
+.f .why{font-size:16px;font-weight:700;color:var(--amber);margin-top:4px}.f .why:empty{display:none}
+#fAmount{font-size:36px;font-weight:700;text-align:center;direction:ltr}
+.ltr{direction:ltr;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.opt{font:inherit;font-weight:700;font-size:19px;min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;padding:8px}
+.opt[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go[disabled]{opacity:.6}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.shot{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#000;cursor:zoom-in}
+.shot.big{position:fixed;inset:0;z-index:50;width:100vw;height:100vh;object-fit:contain;border-radius:0;cursor:zoom-out}
+.row{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.row:last-child{border-bottom:0}
+.row b{font-size:20px}.row .grow{flex:1}.row button{font:inherit;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:96px;resize:vertical}
+.grp{display:grid;gap:10px}
+.grp>h2{margin:8px 0 0;font-size:20px;display:flex;align-items:baseline;gap:8px}.grp>h2 .n{font-size:16px;color:var(--mute);font-weight:600}
+.grp.late>h2{color:var(--red)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:8px}
+.card.late{border:2px solid var(--red)}
+.card .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.card .top b{font-size:21px}
+.chip{font-size:15px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--brass-soft);color:var(--brass)}
+.when{font-size:20px;font-weight:700}.when.none{color:var(--amber)}
+.ticks{font-size:16px;color:var(--green);font-weight:600}.ticks:empty{display:none}
+.card .go{font-size:21px;min-height:62px}
+.more{display:flex;gap:6px;flex-wrap:wrap}
+.lnk{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.pre{white-space:pre-wrap;background:var(--wall);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;line-height:1.5}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--brass);text-decoration:none;font-size:18px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.empty{text-align:center;color:var(--mute);padding:20px 8px}
+.done{text-align:center}.done .big{font-size:64px;line-height:1;color:var(--green)}
+.spin{text-align:center;font-weight:700;font-size:22px;padding:28px 0}
+details.old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>מעקב צ׳קים</h1><span class="who" id="who"></span><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2>כניסה</h2>
+    <p class="muted small" style="margin-bottom:12px">פעם אחת בלבד. אחר כך הטלפון זוכר.</p>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw" style="margin-top:12px">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit" style="margin-top:16px">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"><div class="box"><p class="spin">טוען…</p></div></main>
+
+<!-- the list -->
+<main id="board" class="hidden"></main>
+
+<!-- one question before a step that needs a reason -->
+<main id="ask" class="hidden">
+  <button class="back" type="button" data-back>חזרה לרשימה</button>
+  <div class="box">
+    <h2 id="qTitle"></h2>
+    <p class="muted" id="qWho"></p>
+    <p class="muted small" id="qSub"></p>
+    <div class="grp" id="qQuick"></div>
+    <div><label for="qNote" id="qLabel"></label><input id="qNote" autocomplete="off" maxlength="200"></div>
+    <div class="err" id="qErr" role="alert"></div>
+    <button class="go" type="button" id="qGo"></button>
+  </div>
+</main>
+
+<img class="shot big hidden" id="photo" alt="צילום הצ׳ק. נגיעה סוגרת">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
+var me = null, B = null, Q = null, busy = false;
+var VIEWS = ['login', 'wait', 'board', 'ask'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
+var say = function (t) { $('live').textContent = ''; setTimeout(function () { $('live').textContent = t; }, 50); };
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function dayText(d) { var p = String(d).slice(0, 10).split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return 'יום ' + DAYS[dt.getUTCDay()] + ' ' + p[2] + '/' + p[1]; }
+function dm(d) { var p = String(d).slice(0, 10).split('-'); return p[2] + '/' + p[1]; }
+/* the database answers in plain Hebrew after a short code ("CHQ: ...") */
+function rpcErr(e) { var m = String((e && e.message) || e || ''); var i = m.indexOf(': '); return /^CHQ/.test(m) && i > 0 ? m.slice(i + 2) : (/staff only/.test(m) ? 'הכניסה פגה. לרענן את הדף ולהיכנס שוב.' : 'לא הצליח. לבדוק חיבור ולנסות שוב.'); }
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    if (r.error) { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(function () { show('wait'); load(); }, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
+
+/* ---------- the list ---------- */
+function load(keep) {
+  return sb.rpc('crm_cheques_board').then(function (r) {
+    if (!me) return;
+    if (r.error) { $('board').innerHTML = '<div class="box"><p class="err">' + esc(rpcErr(r.error)) + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); return; }
+    B = r.data || { rows: [] };
+    draw(); if (!keep) show('board');
+  }, function () { $('board').innerHTML = '<div class="box"><p class="err">אין חיבור.</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); });
+}
+var GROUPS = [
+  ['returned', 'חזרו: לטפל עכשיו', true],
+  ['bank', 'הבנק מראה שיק חוזר: לבדוק', true],
+  ['deposit', 'להפקיד עכשיו', false],
+  ['banked', 'הופקדו, מחכים לבנק', false],
+  ['wait', 'במגירה, מחכים לתאריך', false],
+  ['ours', 'צ׳קים שלנו אצל ספקים', false]
+];
+function lnk(act, id, t) { return '<button type="button" class="lnk" data-act="' + act + '" data-id="' + id + '">' + t + '</button>'; }
+function go(act, id, t, line) { return '<button type="button" class="go' + (line ? ' line' : '') + '" data-act="' + act + '" data-id="' + id + '">' + t + '</button>'; }
+function card(r) {
+  var inn = r.direction === 'in', h = '', more = [], red = r.grp === 'returned' || r.grp === 'bank' || r.late;
+  h += '<div class="top"><b>' + money(r.amount) + '</b><span class="chip">' + (inn ? 'מ' : 'ל') + esc(r.party_name) + '</span></div>';
+  h += '<p class="muted small">לפירעון ' + dayText(r.due_date) + ' · צ׳ק ' + esc(r.cheque_no) + (r.deal_no ? ' · הזמנה ' + esc(r.deal_no) : '') + '</p>';
+  if (r.grp === 'returned') {
+    h += '<p class="when" style="color:var(--red)">חזר' + (r.returned_at ? ' ב-' + dm(r.returned_at) : '') + '</p>' + (r.status_note ? '<p class="muted small">' + esc(r.status_note) + '</p>' : '');
+    h += go(inn ? 'settled_in' : 'settled_out', r.id, inn ? 'הכסף נגבה מחדש' : 'נסגר מול הספק');
+  } else if (r.grp === 'bank') {
+    h += '<p class="when" style="color:var(--red)">בדף הבנק יש שיק חוזר באותו סכום</p><p class="muted small">לבדוק בבנק אם זה הצ׳ק הזה.</p>';
+    h += go('returned', r.id, 'כן, הצ׳ק הזה חזר') + go('notmine', r.id, 'לא, זה צ׳ק אחר', true);
+  } else if (r.grp === 'deposit') {
+    h += '<p class="when">התאריך הגיע</p>' + go('deposited', r.id, 'הפקדתי בבנק');
+    more.push(lnk('cancelled', r.id, 'לבטל'));
+  } else if (r.grp === 'banked') {
+    h += '<p class="ticks">✓ הופקד ב-' + dm(r.deposited_at) + '. אם הוא לא חוזר, זה נסגר לבד.</p>';
+    more.push(lnk('returned', r.id, 'הצ׳ק חזר'), lnk('open', r.id, 'לא הופקד בסוף'));
+  } else if (r.grp === 'wait') {
+    h += '<p class="when">להפקיד ב' + dayText(r.due_date) + '</p>';
+    more.push(lnk('deposited', r.id, 'הפקדתי כבר'), lnk('cancelled', r.id, 'לבטל'));
+  } else if (r.grp === 'ours') {
+    h += r.late ? '<p class="when" style="color:var(--red)">עבר שבוע מהתאריך ועוד לא ירד בבנק</p>' : '<p class="muted small">כשהוא יורד בבנק, זה נסגר לבד.</p>';
+    more.push(lnk('cleared', r.id, 'ירד בבנק'), lnk('returned', r.id, 'חזר'), lnk('cancelled', r.id, 'לבטל'));
+  }
+  if (r.image_path) more.push(lnk('photo', r.id, 'לראות את הצילום'));
+  if (more.length) h += '<div class="more">' + more.join('') + '</div>';
+  return '<div class="card' + (red ? ' late' : '') + '">' + h + '</div>';
+}
+function closedRow(r) {
+  var t = r.status === 'cleared' ? 'נפרע' : r.status === 'cancelled' ? 'בוטל' : r.status === 'returned' ? 'חזר וטופל' : r.status;
+  return '<div class="row"><span class="grow"><b>' + money(r.amount) + '</b> ' + (r.direction === 'in' ? 'מ' : 'ל') + esc(r.party_name) + '<br><span class="muted small">' + t + (r.auto ? ' (נסגר לבד לפי הבנק)' : '') + ' · צ׳ק ' + esc(r.cheque_no) + (r.status_note ? ' · ' + esc(r.status_note) : '') + '</span></span></div>';
+}
+function sum(rows) { return rows.reduce(function (s, r) { return s + Number(r.amount); }, 0); }
+function draw() {
+  var rows = B.rows || [], h = '';
+  var drawer = rows.filter(function (r) { return r.grp === 'deposit' || r.grp === 'wait'; }), ours = rows.filter(function (r) { return r.grp === 'ours'; });
+  h += '<div class="box"><div class="grid2" style="text-align:center"><div><p class="muted small">במגירה</p><p class="when">' + (drawer.length ? money(sum(drawer)) : 'אין') + '</p><p class="muted small">' + (drawer.length ? drawer.length + ' צ׳קים' : '') + '</p></div>'
+    + '<div><p class="muted small">שלנו אצל ספקים</p><p class="when">' + (ours.length ? money(sum(ours)) : 'אין') + '</p><p class="muted small">' + (ours.length ? ours.length + ' צ׳קים' : '') + '</p></div></div>'
+    + '<a class="go line" href="cheque.html">לצלם צ׳ק חדש</a></div>';
+  var open = 0;
+  GROUPS.forEach(function (g) {
+    var list = rows.filter(function (r) { return r.grp === g[0]; }); if (!list.length) return; open += list.length;
+    h += '<section class="grp' + (g[2] ? ' late' : '') + '"><h2>' + g[1] + ' <span class="n">' + list.length + '</span></h2>' + list.map(card).join('') + '</section>';
+  });
+  if (!open) h += '<div class="box"><p class="empty">אין צ׳קים פתוחים. כל צ׳ק שמצלמים מופיע כאן עד שהוא נסגר.</p></div>';
+  var closed = rows.filter(function (r) { return r.grp === 'closed'; });
+  if (closed.length) h += '<details class="old box"><summary>נסגרו בשבועיים האחרונים (' + closed.length + ')</summary>' + closed.map(closedRow).join('') + '</details>';
+  if (B.bank_until) h += '<p class="muted small" style="text-align:center">נתוני הבנק מעודכנים עד ' + dm(B.bank_until) + '</p>';
+  $('board').innerHTML = h;
+}
+function row(id) { return (B.rows || []).filter(function (r) { return String(r.id) === String(id); })[0]; }
+
+/* ---------- steps ---------- */
+var ASK = {
+  settled_in: { to: 'settled', title: 'איך הכסף נגבה מחדש?', sub: 'את התשלום החדש רושמים גם בקופה, כדי שייצא עליו מסמך.', quick: ['שילם במזומן', 'שילם באשראי', 'נתן צ׳ק חדש', 'העברה בנקאית'], need: true, label: 'או לכתוב במילים', go: 'טופל, לסגור' },
+  settled_out: { to: 'settled', title: 'איך זה נסגר מול הספק?', sub: '', quick: ['נתנו צ׳ק חדש', 'שילמנו בהעברה', 'הוצג שוב ונפרע'], need: true, label: 'או לכתוב במילים', go: 'טופל, לסגור' },
+  returned: { to: 'returned', title: 'לסמן שהצ׳ק חזר?', sub: 'המשרד יקבל משימה דחופה לטפל בזה.', quick: [], need: false, label: 'הערה (לא חובה)', go: 'כן, הצ׳ק חזר' },
+  cancelled: { to: 'cancelled', title: 'למה מבטלים את הצ׳ק?', sub: 'הצ׳ק נשאר רשום, רק מסומן כמבוטל.', quick: ['הוחזר ללקוח', 'נרשם בטעות', 'הוחלף בתשלום אחר'], need: true, label: 'הסיבה', go: 'לבטל את הצ׳ק' }
+};
+var DONE = { deposited: 'סומן שהופקד', open: 'סימון ההפקדה בוטל', cleared: 'סומן שנפרע', returned: 'סומן שחזר. המשרד קיבל משימה.', settled: 'נסגר', notmine: 'נרשם. לא נשאל על זה שוב.', cancelled: 'הצ׳ק בוטל' };
+function step(id, to, note, errEl) {
+  if (busy) return; busy = true;
+  sb.rpc('crm_cheque_step', { p_id: Number(id), p_to: to, p_note: note || null }).then(function (r) {
+    if (r.error) throw r.error;
+    say(DONE[to] || 'נשמר'); return load();
+  }).catch(function (e) { var m = rpcErr(e); if (errEl) errEl.textContent = m; else { say(m); window.alertLine && window.alertLine(m); var b = $('board'); var p = document.createElement('p'); p.className = 'err box'; p.setAttribute('role', 'alert'); p.textContent = m; b.insertBefore(p, b.firstChild); window.scrollTo(0, 0); } })
+    .then(function () { busy = false; });
+}
+function ask(act, r) {
+  var c = ASK[act]; Q = { act: act, id: r.id };
+  $('qTitle').textContent = c.title; $('qWho').textContent = money(r.amount) + ' · ' + (r.direction === 'in' ? 'מ' : 'ל') + r.party_name + ' · צ׳ק ' + r.cheque_no;
+  $('qSub').textContent = act === 'returned' && r.direction === 'out' ? 'המשרד יקבל משימה דחופה לבדוק מול הבנק והספק.' : c.sub; $('qSub').classList.toggle('hidden', !$('qSub').textContent);
+  $('qQuick').innerHTML = c.quick.map(function (t) { return '<button type="button" class="opt" data-quick aria-pressed="false">' + esc(t) + '</button>'; }).join('');
+  $('qLabel').textContent = c.label; $('qNote').value = ''; $('qErr').textContent = ''; $('qGo').textContent = c.go;
+  show('ask');
+}
+document.addEventListener('click', function (e) {
+  var t = e.target;
+  if (t.closest('[data-reload]')) { show('wait'); load(); return; }
+  if (t.closest('[data-back]')) { show('board'); return; }
+  var q = t.closest('[data-quick]');
+  if (q) { document.querySelectorAll('[data-quick]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === q)); }); $('qNote').value = q.textContent; $('qErr').textContent = ''; return; }
+  var b = t.closest('[data-act]'); if (!b || !B) return;
+  var r = row(b.dataset.id), act = b.dataset.act; if (!r) return;
+  if (act === 'photo') {
+    sb.storage.from('cheques').createSignedUrl(r.image_path, 300).then(function (s) {
+      if (s.error || !s.data) { say('הצילום לא נפתח'); return; }
+      $('photo').src = s.data.signedUrl; $('photo').classList.remove('hidden');
+    });
+    return;
+  }
+  if (ASK[act]) { ask(act, r); return; }
+  step(r.id, act);
+});
+$('photo').addEventListener('click', function () { this.classList.add('hidden'); this.removeAttribute('src'); });
+$('qNote').addEventListener('input', function () { $('qErr').textContent = ''; document.querySelectorAll('[data-quick]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); });
+$('qGo').addEventListener('click', function () {
+  if (!Q) return; var c = ASK[Q.act], n = $('qNote').value.trim();
+  if (c.need && n.length < 3) { $('qErr').textContent = 'לבחור אחת מהאפשרויות או לכתוב כמה מילים.'; return; }
+  step(Q.id, c.to, n, $('qErr'));
+});
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=3012"></script>
+</body>
+</html>
