@@ -11,6 +11,35 @@
    Public surfaces (shop, supplier portal, pay, my) do not load this file. */
 (function () {
   'use strict';
+  /* Motion for every internal screen (Aviv 30.11.2026: "אנימציות יפות. תמיד."). One light layer, so no screen needs its own:
+     anything that was hidden and is now shown eases in, a big success mark inside it pops, dialogs ease in, buttons answer
+     a press. Only opacity and transform, about a quarter of a second, nothing loops. Whoever asked the device for less
+     motion gets none. An element that already has its own animation is left alone. */
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '@media (prefers-reduced-motion:no-preference){' +
+      '@keyframes zmIn{from{opacity:0;transform:translateY(10px)}}@keyframes zmFade{from{opacity:0}}@keyframes zmPop{from{opacity:0;transform:scale(.6)}60%{transform:scale(1.08)}}' +
+      '.zm-in{animation:zmIn .26s cubic-bezier(.2,.7,.2,1) both}.zm-fade{animation:zmFade .24s ease-out both}' +
+      '.zm-in .big,.zm-fade .big{animation:zmPop .45s .08s cubic-bezier(.2,.7,.2,1) both}' +
+      'dialog[open]{animation:zmIn .24s cubic-bezier(.2,.7,.2,1) both}' +
+      '.btn,.chip,.zn-b{transition:transform .12s ease,background-color .15s ease,border-color .15s ease}.btn:active,.chip:active,.zn-b:active{transform:scale(.97)}}';
+    document.head.appendChild(st);
+    if (!window.MutationObserver || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var SKIP = /^(BUTTON|A|SPAN|INPUT|LABEL|SELECT|TEXTAREA|SVG|I|B|SMALL|OPTION|IMG|TD|TR|IFRAME)$/i, WAS = /(^|\s)hidden(\s|$)/;
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var t = list[i].target;
+        if (!WAS.test(list[i].oldValue || '') || t.classList.contains('hidden') || SKIP.test(t.tagName)) continue;
+        var cs = getComputedStyle(t);
+        if (cs.display === 'none' || (cs.animationName && cs.animationName !== 'none')) continue;
+        /* a fixed layer or a whole page must not move: a transform there would shift the fixed bars inside it */
+        var k = cs.position === 'fixed' || t.tagName === 'MAIN' || t.parentNode === document.body || t.offsetHeight > window.innerHeight * 0.7 ? 'zm-fade' : 'zm-in';
+        t.classList.add(k);
+        (function (el) { setTimeout(function () { el.classList.remove('zm-in', 'zm-fade'); }, 700); })(t);
+      }
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  })();
+
   var slots = document.querySelectorAll('[data-zn]');
   if (!slots.length) return;
   var who = '', station = false;
