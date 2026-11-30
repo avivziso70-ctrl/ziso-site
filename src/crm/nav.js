@@ -26,6 +26,7 @@
       { t: 'שיחות וואטסאפ', h: 'index.html#chats', i: 'chat' },
       { t: 'לקוחות', h: 'index.html#search', i: 'users' },
       { t: 'משימות היום', h: 'index.html#today', i: 'cal' },
+      { t: 'מה פתוח היום', h: 'status.html', i: 'list' },
       { t: 'הזמנות', h: 'order.html', i: 'deal' },
       { t: 'הזמנה חדשה', h: 'order.html?new=1', i: 'plus' },
       { t: 'הובלות והתקנות', h: 'delivery.html', i: 'truck' },
