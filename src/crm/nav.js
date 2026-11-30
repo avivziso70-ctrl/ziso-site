@@ -45,7 +45,7 @@
     var f = location.pathname.split('/').pop() || '', w = '';
     try { w = localStorage.getItem('zisoWho') || ''; } catch (e) {}
     if (f === 'books.html' && !w) return; /* the bookkeeper's console stays as it is */
-    var s = document.createElement('script'); s.src = (/\/dashboard\//.test(location.pathname) ? '../crm/' : '') + 'askdock.js?v=1'; s.defer = true; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = (/\/dashboard\//.test(location.pathname) ? '../crm/' : '') + 'askdock.js?v=2'; s.defer = true; document.head.appendChild(s);
   })();
 
   var slots = document.querySelectorAll('[data-zn]');

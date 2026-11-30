@@ -497,7 +497,7 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
 }
 /* The chat inside another screen (askdock.js opens index.html?embed=1#ask in a panel over it): only the chat, edge to edge */
 html.embed body>*{display:none!important}html.embed body>#askSheet,html.embed body>#login,html.embed body>svg,html.embed body>.toast,html.embed body>#toast{display:revert!important}
-html.embed #askSheet{display:flex!important;position:fixed;inset:0;padding:0;background:var(--wall)}html.embed .askbox{width:100%;max-width:none;height:100dvh;border:0;border-radius:0;box-shadow:none}
+html.inline #askClose{display:none}html.embed #askSheet{display:flex!important;position:fixed;inset:0;padding:0;background:var(--wall)}html.embed .askbox{width:100%;max-width:none;height:100dvh;border:0;border-radius:0;box-shadow:none}
 .askbox{display:flex;flex-direction:column}.askbox>*{flex:none}.askbox>.asklog{flex:1 1 auto;min-height:0}.askctx{flex:none;height:auto;display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:8px 12px;border-radius:12px;background:var(--brass-soft,#f3ece0);color:var(--ink);font-size:15px}.askctx b{font-weight:700}.askctx span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.askctx button{min-height:36px;min-width:36px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);cursor:pointer;font-size:15px}
 </style>
 </head>
@@ -726,6 +726,8 @@ html.embed #askSheet{display:flex!important;position:fixed;inset:0;padding:0;bac
 var STATION_FLAG = false;
 /* inside another screen's chat panel (askdock.js): only the chat runs here, links open in the screen itself */
 var EMBED = /[?&]embed=1/.test(location.search) && window.parent !== window;
+var INLINE = EMBED && /[?&]inline=1/.test(location.search); /* the home screen: the chat is the screen itself, nothing to close */
+if (INLINE) document.documentElement.classList.add('inline');
 if (EMBED) { document.documentElement.classList.add('embed'); var bt = document.createElement('base'); bt.target = '_top'; document.head.appendChild(bt); }
 try { if (/[?&]wall=1/.test(location.search)) localStorage.setItem('zisoStation', '1'); STATION_FLAG = !EMBED && localStorage.getItem('zisoStation') === '1'; } catch (e) {}
 if (!location.hash) { location.replace(STATION_FLAG ? 'home.html?wall=1' : 'home.html'); return; }
@@ -2195,13 +2197,15 @@ function askPhoto(file) {
     askHist.push({ role: 'assistant', content: e && e.message === 'img' ? 'לא הצלחתי לפתוח את התמונה. לצלם שוב.' : e && e.name === 'AbortError' ? 'הקריאה לקחה יותר מדי זמן. הצילום נשמר: אפשר לפתוח אותו במסך "הגיעה סחורה".' : 'ההעלאה לא הצליחה. לבדוק חיבור לאינטרנט ולנסות שוב.', err: true });
   }).then(function () { askBusy = false; askWait = ''; askRender(); });
 }
-function askOpen(voice) { lastFocus = document.activeElement; if (!EMBED) askCtxSet(askCtxHere()); $('askSheet').classList.remove('hidden'); askRender(); if (voice === true) askListen(); else setTimeout(function () { $('askQ').focus(); }, 50); }
+function askOpen(voice) { lastFocus = document.activeElement; if (!EMBED) askCtxSet(askCtxHere()); $('askSheet').classList.remove('hidden'); askRender(); if (voice === true) askListen(); else if (!INLINE || innerWidth >= 900) setTimeout(function () { $('askQ').focus(); }, 50); }
 function askClose() { askQuiet(); if (EMBED) { askTell({ crm: 'ask-close' }); return; } $('askSheet').classList.add('hidden'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 /* ---------- the chat everywhere (Aviv 30.11.2026: "the main idea of the whole system - on chat. every user has history and memory") ----------
    The screen underneath tells the chat what is open (askdock.js posts it); here, the open customer card or WhatsApp chat.
    One conversation per person, kept on the server (crm_ask_hist): the same talk on every screen and every device. */
 var askCtx = null;
 function askTell(m) { if (EMBED) try { window.parent.postMessage(m, location.origin); } catch (e) {} }
+/* the screen around the chat counts work in the chat as activity (the station's 5 quiet minutes) */
+if (EMBED) { var askLiveAt = 0; ['pointerdown', 'keydown', 'input'].forEach(function (ev) { document.addEventListener(ev, function () { var t = Date.now(); if (t - askLiveAt > 5000) { askLiveAt = t; askTell({ crm: 'ask-act' }); } }, { passive: true, capture: true }); }); }
 function askCtxHere() {
   var v = document.querySelector('main') && document.querySelector('main').dataset.view;
   if (v === 'card' && card) { var nm = (card.crm && card.crm.name) || (card.contact && card.contact.name) || ''; return { screen: 'כרטיס לקוח', label: nm, tail9: card.tail9 || curTail, cust_name: nm }; }
@@ -2213,7 +2217,7 @@ function askCtxSet(c) {
   askCtx = now; if (was !== (now ? JSON.stringify(now) : '')) { askPre = ''; askChipsDraw(); }
   var el = $('askCtx'); if (!el) return;
   el.classList.toggle('hidden', !askCtx);
-  if (askCtx) var lb = askCtx.label || askCtx.deal_no || ''; el.querySelector('span').innerHTML = '<b>על המסך:</b> ' + esc(lb && askCtx.screen && lb.indexOf(askCtx.screen) === 0 ? lb : [askCtx.screen, lb].filter(Boolean).join(' · '));
+  if (!askCtx) return; var lb = askCtx.label || askCtx.deal_no || ''; el.querySelector('span').innerHTML = '<b>על המסך:</b> ' + esc(lb && askCtx.screen && lb.indexOf(askCtx.screen) === 0 ? lb : [askCtx.screen, lb].filter(Boolean).join(' · '));
 }
 /* what to ask about the open item, as taps (least typing) */
 function askCtxChips() {
@@ -2242,7 +2246,8 @@ function askHistLoad() {
 }
 window.addEventListener('message', function (e) {
   if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
-  if (e.data.crm === 'ask-ctx') { askCtxSet(e.data.ctx || null); askRender(); setTimeout(function () { $('askQ').focus(); }, 60); }
+  if (e.data.crm === 'ask-ctx') { askCtxSet(e.data.ctx || null); askRender(); if (!INLINE) setTimeout(function () { $('askQ').focus(); }, 60); }
+  if (e.data.crm === 'ask-focus') $('askQ').focus();
   if (e.data.crm === 'ask-sync') askHistLoadFresh();
 });
 /* another screen of this person changed the conversation (it was opened elsewhere): take the newer one when idle */
@@ -2946,6 +2951,6 @@ $('pushX').addEventListener('click', function () { $('pushBar').classList.add('h
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
-<script src="nav.js?v=3016"></script>
+<script src="nav.js?v=3017"></script>
 </body>
 </html>
