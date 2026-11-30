@@ -155,7 +155,7 @@ function load() {
 }
 var GROUPS = { money: 'כסף ומסמכים ללקוח', buy: 'ספקים וסחורה', dlv: 'הובלות והתקנות', check: 'לא מסתדר, צריך לבדוק' };
 /* the screen where each kind of open thing is closed (same map as the "today" screen) */
-var GO = { kupa: ['kupa.html', 'לפתוח את הקופה'], prices: ['prices.html#orders', 'לפתוח הזמנות רכש'], receive: ['receive.html', 'לפתוח קליטת סחורה'], invoices: ['receive.html#invoices', 'לפתוח חשבוניות ספק'],
+var GO = { returns: ['returns.html', 'לפתוח החזרות'], kupa: ['kupa.html', 'לפתוח את הקופה'], prices: ['prices.html#orders', 'לפתוח הזמנות רכש'], receive: ['receive.html', 'לפתוח קליטת סחורה'], invoices: ['receive.html#invoices', 'לפתוח חשבוניות ספק'],
   deal: ['order.html', 'לפתוח הזמנות'], delivery: ['delivery.html', 'לפתוח הובלות'], cheques: ['cheques.html', 'לפתוח צ׳קים'] };
 function ageText(i) { return i.days === 0 ? 'נפתח היום' : i.days === 1 ? 'פתוח מאתמול' : 'פתוח ' + i.days + ' ימים'; }
 function card(i) {
@@ -202,6 +202,6 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3014"></script>
+<script src="nav.js?v=3015"></script>
 </body>
 </html>
