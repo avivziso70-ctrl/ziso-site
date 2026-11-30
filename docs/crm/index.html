@@ -1782,7 +1782,7 @@ function askActHtml(a, mi, ai) {
   var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
   if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
-  else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '">' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn brass" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
+  else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
   else if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p><div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
   else h += '<p class="hint">בוטל. לא נוצר כלום.</p>';
   return h + '</div>';
@@ -1807,13 +1807,16 @@ function askDo(a) {
   if (a.kind === 'pay') return payFn({ action: 'create', tail9: d.tail9, amount: d.amount, description: d.description || undefined, payments: d.payments || 1 }).then(function (j) {
     if (!j || !j.ok) throw new Error((j && j.error) || 'הקישור לא נוצר');
     var link = j.page_link || j.pr_link, txt = payText(j.amount || d.amount, link);
-    a.link = link; a.linkText = txt;
-    sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: j.payments || d.payments || 1 } });
+    a.link = link; a.linkText = txt; a.href = link; a.hrefText = 'להקליד את הכרטיס כאן'; a.blank = true;
+    sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: j.payments || d.payments || 1, deal_no: d.deal_no || null } });
+    /* tied to the customer's order exactly as the order page does: the row counts as paid only after Tranzila confirms,
+       and then its trigger opens the receipt task */
+    if (d.deal_id && j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: 'הזמנה ' + d.deal_no, goods_taken: false, payments: Number(j.payments) || 1, pay_pr_id: String(j.pr_id) }).then(function (r) { if (r.error) toast('הקישור נוצר, אבל לא נקשר להזמנה. לרשום את התשלום בהזמנה ידנית.'); });
     var c = convs.filter(function (x) { return String(x.phone || '').slice(-9) === d.tail9; })[0];
-    if (!c) return 'הקישור מוכן. אין שיחת וואטסאפ עם הלקוח, אפשר להעתיק אותו מכאן.';
+    if (!c) return 'דף התשלום מוכן. אפשר להקליד את הכרטיס כאן, או להעתיק את הקישור ולשלוח ללקוח.';
     drafts[c.phone] = (drafts[c.phone] ? drafts[c.phone] + '\n' : '') + txt; storeDrafts(); a.phone = c.phone;
     if (cur === c.phone) { $('draft').value = drafts[c.phone]; autosize(); }
-    return 'הקישור מוכן ומחכה בטיוטה בשיחה עם הלקוח. נשאר לפתוח את השיחה ולשלוח.';
+    return 'דף התשלום מוכן. לקוח באולם: מקלידים את הכרטיס כאן. לקוח מרחוק: הקישור מחכה בטיוטה בשיחה איתו, נשאר לשלוח.';
   });
   /* A new order: the same crm_deals row the order page creates. A product that was not in any price list is first kept in
      the supplier price list (crm_item_learn), so the line carries a real catalog id and the next search finds it. */
