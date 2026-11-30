@@ -1780,6 +1780,7 @@ var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאי
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai;
   var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
+  if (a.kind === 'go') return h + '<div class="acts"><a class="btn brass" href="' + esc((a['do'] || {}).href || '#') + '">' + esc((a['do'] || {}).label || 'לפתוח') + '</a></div></div>';
   if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
   else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
