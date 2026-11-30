@@ -61,6 +61,7 @@
       { t: 'הובלות והתקנות', h: 'delivery.html', i: 'truck' },
       { t: 'קופה', h: 'kupa.html', i: 'cash' },
       { t: 'צ׳קים', h: 'cheques.html', i: 'cash' },
+      { t: 'החזרות וזיכויים', h: 'returns.html', i: 'box' },
       { t: 'הצ׳אט עם קלוד', h: 'index.html#ask', i: 'spark' }
     ] },
     { g: 'רכש וסחורה', items: [

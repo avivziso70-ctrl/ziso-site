@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>החזרות וזיכויים · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* החזרות וזיכויים (Aviv 30.11.2026: the system imposes order and closes every loop). A customer gives goods back: one
+   record says what comes back, where it goes and how the money goes back; small steps close it (goods back, money back,
+   credit note, supplier credit), and every open step is a loop on "מה פתוח היום". Data: crm-ai/crm_returns.sql
+   (crm_return_sheet / crm_return_open / crm_return_step). Card refunds stay in the till; it closes the money step by itself. */
+:root{
+  --wall:#0f1113;--surface:#1d2024;--graphite:#22262a;--line:#3a3f45;
+  --ink:#f2efe8;--mute:#b9b3a7;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --red:#e07a6a;--red-soft:#3a1f1b;--green:#8fc9a0;--green-soft:#1d2e22;--amber:#e3b86a;--amber-soft:#3a2f17;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+/* Light is the look of the whole system since 19.11.2026 (home.html); it no longer follows the device. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid #47734a}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header .who{margin-inline-start:auto;font-size:16px;color:var(--mute)}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.f.unc input{border-color:var(--amber);background:var(--amber-soft)}
+.f .why{font-size:16px;font-weight:700;color:var(--amber);margin-top:4px}.f .why:empty{display:none}
+#fAmount{font-size:36px;font-weight:700;text-align:center;direction:ltr}
+.ltr{direction:ltr;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.opt{font:inherit;font-weight:700;font-size:19px;min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;padding:8px}
+.opt[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go[disabled]{opacity:.6}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.shot{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#000;cursor:zoom-in}
+.shot.big{position:fixed;inset:0;z-index:50;width:100vw;height:100vh;object-fit:contain;border-radius:0;cursor:zoom-out}
+.row{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.row:last-child{border-bottom:0}
+.row b{font-size:20px}.row .grow{flex:1}.row button{font:inherit;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:96px;resize:vertical}
+.grp{display:grid;gap:10px}
+.grp>h2{margin:8px 0 0;font-size:20px;display:flex;align-items:baseline;gap:8px}.grp>h2 .n{font-size:16px;color:var(--mute);font-weight:600}
+.grp.late>h2{color:var(--red)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:8px}
+.card.late{border:2px solid var(--red)}
+.card .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.card .top b{font-size:21px}
+.chip{font-size:15px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--brass-soft);color:var(--brass)}
+.when{font-size:20px;font-weight:700}.when.none{color:var(--amber)}
+.ticks{font-size:16px;color:var(--green);font-weight:600}.ticks:empty{display:none}
+.card .go{font-size:21px;min-height:62px}
+.more{display:flex;gap:6px;flex-wrap:wrap}
+.lnk{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.pre{white-space:pre-wrap;background:var(--wall);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;line-height:1.5}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--brass);text-decoration:none;font-size:18px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.empty{text-align:center;color:var(--mute);padding:20px 8px}
+.done{text-align:center}.done .big{font-size:64px;line-height:1;color:var(--green)}
+.spin{text-align:center;font-weight:700;font-size:22px;padding:28px 0}
+details.old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+.sumbox{text-align:center;gap:6px}
+.sumbox .big{font-family:var(--display);font-size:54px;line-height:1.05}
+.sumbox .big.ok{color:var(--green)}
+.sumbox .stuck{color:var(--red);font-weight:700;font-size:21px}
+.tag{font-size:15px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--red-soft);color:var(--red)}
+.card .top:empty{display:none}
+.card .ttl{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.card a.go{font-size:20px;min-height:58px}
+.did p+p{margin-top:6px}
+details.rest>summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center;color:var(--brass)}
+details.rest[open]>summary{display:none}
+details.rest{display:grid;gap:10px}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+
+.step{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.step .t{flex:1;font-weight:600}.step.ok .t{color:var(--green)}.step.ok .t::before{content:"✓ "}
+.step button,.step a{font:inherit;font-weight:700;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--brass);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.step .doc{display:flex;gap:6px;flex:1}.step .doc input{min-height:48px;padding:8px 10px;font-size:18px}
+.line{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.line:last-child{border-bottom:0}.line .d{font-weight:600;overflow-wrap:anywhere}.line .d small{display:block;color:var(--mute);font-weight:400;font-size:15px}
+.stp{display:flex;align-items:center;gap:4px}.stp button{width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--wall);font:inherit;font-size:24px;font-weight:700;color:var(--ink);cursor:pointer}
+.stp input{width:72px;min-height:48px;padding:4px;text-align:center;font-size:20px;font-weight:700}
+.line.on{background:var(--brass-soft);border-radius:10px;padding-inline:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips .opt{min-height:52px;font-size:17px;padding:6px 14px}
+.sum{font-size:20px;font-weight:700;text-align:center}
+@media (prefers-reduced-motion:no-preference){.line{transition:background-color .15s}}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>החזרות</h1><span class="who" id="who"></span><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2>כניסה</h2>
+    <p class="muted small" style="margin-bottom:12px">פעם אחת בלבד. אחר כך הטלפון זוכר.</p>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw" style="margin-top:12px">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit" style="margin-top:16px">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"><div class="box"><p class="spin">טוען…</p></div></main>
+
+<main id="board" class="hidden"></main>
+
+<main id="new" class="hidden">
+  <button class="back" type="button" data-home>→ חזרה לרשימה</button>
+  <div class="box" id="pick">
+    <h2>על איזו הזמנה?</h2>
+    <div class="chips" id="deals"></div>
+    <div class="grid2"><input id="dealNo" placeholder="או מספר הזמנה, למשל D0046" dir="ltr" autocomplete="off" inputmode="text"><button class="opt" type="button" id="dealGo">לפתוח</button></div>
+    <div class="err" id="pickErr" role="alert"></div>
+  </div>
+  <div id="form" class="hidden" style="display:grid;gap:16px">
+    <div class="box"><h2 id="fHead"></h2><p class="muted small" id="fMoney"></p><div id="lines"></div></div>
+    <div class="box"><h2>למה?</h2><div class="chips" data-g="reason"></div>
+      <h2 style="margin-top:6px">מצב הסחורה</h2><div class="chips" data-g="condition"></div>
+      <h2 style="margin-top:6px">לאן היא הולכת</h2><div class="chips" data-g="goods_to"></div></div>
+    <div class="box"><h2>איך הכסף חוזר ללקוח</h2><div class="chips" data-g="money_how"></div>
+      <div id="amtBox"><label for="fAmt">סכום</label><input id="fAmt" type="text" inputmode="decimal" dir="ltr" class="ltr"></div>
+      <p class="warn" id="fWarn"></p></div>
+    <p class="sum" id="fSum"></p>
+    <div class="err" id="fErr" role="alert"></div>
+    <button class="go" type="button" id="fGo">לרשום את ההחזרה</button>
+  </div>
+</main>
+
+<main id="done" class="hidden"><div class="box done"><p class="big">✓</p><p class="when" id="dT"></p><p class="muted" id="dS"></p><div id="dA" style="display:grid;gap:10px;margin-top:8px"></div></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n || 0).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
+var num = function (n) { return Number(Number(n || 0).toFixed(2)).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
+var me = null, LIST = [], SH = null, Q = {}, F = {};
+var VIEWS = ['login', 'wait', 'board', 'new', 'done'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
+function say(t) { $('live').textContent = t; }
+/* the database answers "RET: <plain Hebrew>"; anything else is a connection problem, never shown raw */
+function rpcErr(e) { var m = String((e && e.message) || ''); return /^RET: /.test(m) ? m.slice(5) : /הכניסה פגה|JWT/.test(m) ? 'הכניסה פגה. לרענן את הדף ולהיכנס שוב.' : 'לא נשמר. לבדוק שיש אינטרנט ולנסות שוב.'; }
+function dayText(ts) { return new Date(ts).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric' }); }
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    if (r.error) { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(start, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
+function start() {
+  var d = /[?&]d=(\d+)/.exec(location.search);
+  if (d) { openNew(); openDeal({ id: Number(d[1]) }); } else { show('wait'); load(); }
+}
+
+/* ---------- the list: open returns first, each with the steps still open ---------- */
+function fail(t) { $('board').innerHTML = '<div class="box"><p class="err">' + esc(t) + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); }
+function load() {
+  return sb.from('crm_returns').select('*').order('at', { ascending: false }).limit(60).then(function (r) {
+    if (!me) return;
+    if (r.error) { fail(rpcErr(r.error)); return; }
+    LIST = r.data || []; draw(); show('board');
+  }, function () { fail('אין חיבור.'); });
+}
+function steps(x) {
+  var s = [];
+  s.push(x.goods_at ? ['ok', x.goods_to === 'none' ? 'הסחורה לא יצאה מאיתנו' : 'הסחורה חזרה' + (x.goods_to === 'stock' && x.condition === 'ok' ? ' ונכנסה למלאי' : '')] : ['goods', 'הסחורה עוד לא חזרה אלינו', 'הסחורה חזרה']);
+  if (x.amount > 0 && x.money_how !== 'credit') s.push(x.money_at ? ['ok', money(x.amount) + ' הוחזרו ללקוח'] : x.money_how === 'card' ? ['card', 'להחזיר ' + money(x.amount) + ' לכרטיס: בקופה. נסגר כאן לבד אחרי ההחזר'] : ['money', 'להחזיר ' + money(x.amount) + ' ' + HOW[x.money_how], 'הכסף הוחזר']);
+  else if (x.money_how === 'credit') s.push(['ok', money(x.amount) + ' נשארים כזכות ללקוח']);
+  if (Math.max(x.goods_total, x.amount) > 0) s.push(x.doc_at ? ['ok', 'חשבונית זיכוי ' + (x.doc_no || '')] : ['doc', 'חשבונית זיכוי בפריוריטי']);
+  if (x.goods_to === 'supplier') s.push(x.sup_at ? ['ok', 'הספק זיכה'] : x.goods_at ? ['supplier', 'לקבל זיכוי מהספק', 'הספק זיכה'] : ['wait', 'זיכוי מהספק: אחרי שהסחורה חוזרת']);
+  return s;
+}
+var HOW = { card: 'לכרטיס', cash: 'במזומן', transfer: 'בהעברה', cheque: 'בצ׳ק', credit: 'כזכות ללקוח', none: 'בלי כסף' };
+function open(x) { return !x.cancelled_at && steps(x).some(function (s) { return s[0] !== 'ok' && s[0] !== 'wait'; }); }
+function rcard(x) {
+  var what = (x.lines || []).map(function (l) { return num(l.qty) + ' × ' + l.desc; }).join(', ') || x.goods_text || '';
+  var h = '<div class="card" data-id="' + x.id + '"><div class="top"><b>' + esc(x.ret_no) + '</b><span class="chip">' + esc(x.customer_name) + '</span>' + (x.deal_no ? '<span class="muted small">הזמנה ' + esc(x.deal_no) + '</span>' : '') + '<span class="muted small">' + dayText(x.at) + '</span></div>'
+    + '<p class="small">' + esc(what) + ' · ' + esc(x.reason) + '</p>';
+  if (x.cancelled_at) return h + '<p class="muted small">בוטלה: ' + esc(x.cancel_note || '') + '</p></div>';
+  steps(x).forEach(function (s) {
+    h += '<div class="step' + (s[0] === 'ok' ? ' ok' : '') + '"><span class="t">' + esc(s[1]) + '</span>';
+    if (s[0] === 'card') h += '<a href="kupa.html#refund">לקופה</a>';
+    else if (s[0] === 'doc') h += '<span class="doc"><input placeholder="מספר" dir="ltr" data-docin="' + x.id + '" aria-label="מספר חשבונית הזיכוי"><button type="button" data-step="doc" data-id="' + x.id + '">נרשמה</button></span>';
+    else if (s[2]) h += '<button type="button" data-step="' + s[0] + '" data-id="' + x.id + '">' + esc(s[2]) + '</button>';
+    h += '</div>';
+  });
+  if (!(x.money_at && x.amount > 0 && x.money_how !== 'credit' && x.money_how !== 'none')) h += '<div class="more" data-cx="' + x.id + '"><button class="lnk" type="button" data-cxopen="' + x.id + '">לבטל את ההחזרה</button></div>';
+  return h + '<p class="err" data-err="' + x.id + '"></p></div>';
+}
+function draw() {
+  var op = LIST.filter(open), rest = LIST.filter(function (x) { return !open(x); });
+  var h = '<button class="go" type="button" data-new>החזרה חדשה</button>';
+  h += op.length ? '<section class="grp"><h2>פתוחות <span class="n">' + op.length + '</span></h2>' + op.map(rcard).join('') + '</section>' : '<div class="box"><p class="empty">אין החזרות פתוחות.</p></div>';
+  if (rest.length) h += '<details class="old"><summary>נסגרו או בוטלו (' + rest.length + ')</summary><div class="grp">' + rest.map(rcard).join('') + '</div></details>';
+  $('board').innerHTML = h;
+}
+function step(id, st, ref, btn) {
+  if (btn) btn.disabled = true;
+  var e = document.querySelector('[data-err="' + id + '"]'); if (e) e.textContent = '';
+  return sb.rpc('crm_return_step', { p_id: id, p_step: st, p: ref ? { ref: ref } : {} }).then(function (r) {
+    if (r.error) { if (btn) btn.disabled = false; if (e) e.textContent = rpcErr(r.error); return; }
+    var x = r.data; LIST = LIST.map(function (y) { return y.id === x.id ? x : y; }); draw();
+    say(st === 'goods' ? 'נרשם שהסחורה חזרה' + (x.moved ? ' ונכנסה למלאי' : '') : st === 'cancel' ? 'ההחזרה בוטלה' : 'נרשם');
+  }, function () { if (btn) btn.disabled = false; if (e) e.textContent = 'אין חיבור. לנסות שוב.'; });
+}
+
+/* ---------- a new return: the order, what comes back (taps), why, where it goes, how the money goes back ---------- */
+var CH = {
+  reason: [['damaged', 'פגום'], ['nofit', 'לא התאים ללקוח'], ['regret', 'הלקוח התחרט'], ['mistake', 'טעות בהזמנה'], ['extra', 'נשאר עודף']],
+  condition: [['ok', 'תקינה, אפשר למכור'], ['damaged', 'פגומה']],
+  goods_to: [['stock', 'חוזרת למלאי'], ['supplier', 'חוזרת לספק'], ['scrap', 'לזרוק'], ['none', 'לא יצאה מאיתנו']],
+  money_how: [['card', 'לכרטיס'], ['cash', 'מזומן'], ['transfer', 'העברה'], ['cheque', 'צ׳ק'], ['credit', 'זכות ללקוח'], ['none', 'בלי כסף']]
+};
+function openNew() {
+  SH = null; Q = {}; F = { reason: 'nofit', condition: 'ok', goods_to: 'stock', money_how: 'credit' };
+  $('form').classList.add('hidden'); $('pick').classList.remove('hidden'); $('pickErr').textContent = ''; $('dealNo').value = '';
+  show('new');
+  sb.from('crm_deals').select('id,deal_no,customer_name,total_sell').neq('status', 'cancelled').order('updated_at', { ascending: false }).limit(8).then(function (r) {
+    $('deals').innerHTML = (r.data || []).map(function (d) { return '<button class="opt" type="button" data-deal="' + d.id + '">' + esc(d.deal_no) + ' · ' + esc(d.customer_name || '') + '</button>'; }).join('');
+  });
+}
+function openDeal(d) {
+  $('pickErr').textContent = '';
+  var q = d.id ? Promise.resolve(d.id) : sb.from('crm_deals').select('id').eq('deal_no', d.no).maybeSingle().then(function (r) { if (!r.data) throw new Error('RET: ההזמנה ' + d.no + ' לא נמצאה'); return r.data.id; });
+  q.then(function (id) {
+    return Promise.all([sb.rpc('crm_return_sheet', { p_deal: id }), sb.from('crm_takings').select('method,amount,paid_at').eq('deal_id', id).is('cancelled_at', null)]);
+  }).then(function (rs) {
+    if (rs[0].error) throw rs[0].error;
+    SH = rs[0].data; Q = {};
+    var paidBy = {}; (rs[1].data || []).forEach(function (t) { if (t.method === 'card_link' && !t.paid_at) return; var k = /^card/.test(t.method) ? 'card' : t.method; paidBy[k] = (paidBy[k] || 0) + Number(t.amount); });
+    var top = Object.keys(paidBy).sort(function (a, b) { return paidBy[b] - paidBy[a]; })[0];
+    F.money_how = Number(SH.paid) - Number(SH.back) > 0 ? (top || 'cash') : 'credit';
+    if (SH.status === 'cancelled') throw new Error('RET: ההזמנה הזו בוטלה');
+    if (!(SH.lines || []).some(function (l) { return l.left > 0; })) throw new Error('RET: בהזמנה הזו אין מה להחזיר');
+    $('pick').classList.add('hidden'); $('form').classList.remove('hidden'); show('new');
+    $('fHead').textContent = SH.deal_no + ' · ' + (SH.customer || '');
+    $('fMoney').textContent = 'שולם ' + money(SH.paid) + (Number(SH.back) ? ' · כבר הוחזרו ' + money(SH.back) : '') + ' · מה חוזר? לוחצים + ליד כל פריט';
+    drawLines(); drawChips(); calc(true);
+  }).catch(function (e) { $('pick').classList.remove('hidden'); $('form').classList.add('hidden'); show('new'); $('pickErr').textContent = rpcErr(e); });
+}
+function drawLines() {
+  $('lines').innerHTML = (SH.lines || []).filter(function (l) { return l.left > 0; }).map(function (l) {
+    var q = Q[l.lid] || 0;
+    return '<div class="line' + (q ? ' on' : '') + '"><div class="d">' + esc(l.desc) + (l.size ? ' ' + esc(l.size) : '') + '<small>נמכרו ' + num(l.qty) + (l.returned ? ' · כבר חזרו ' + num(l.returned) : '') + ' · ' + money(l.sell) + ' ליחידה</small></div>'
+      + '<div class="stp"><button type="button" data-q="-" data-lid="' + esc(l.lid) + '" aria-label="פחות">−</button><input inputmode="decimal" dir="ltr" data-qin="' + esc(l.lid) + '" value="' + (q || '') + '" placeholder="0" aria-label="כמה חוזר"><button type="button" data-q="+" data-lid="' + esc(l.lid) + '" aria-label="עוד">+</button></div></div>';
+  }).join('');
+}
+function drawChips() {
+  document.querySelectorAll('#form [data-g]').forEach(function (el) {
+    var g = el.dataset.g;
+    el.innerHTML = CH[g].map(function (c) { return '<button class="opt" type="button" data-ch="' + g + '" data-v="' + c[0] + '" aria-pressed="' + (F[g] === c[0]) + '">' + c[1] + '</button>'; }).join('');
+  });
+}
+function lineOf(lid) { return (SH.lines || []).filter(function (l) { return l.lid === lid; })[0]; }
+function total() { var t = 0; Object.keys(Q).forEach(function (k) { var l = lineOf(k); if (l) t += Q[k] * Number(l.sell || 0); }); return Math.round(t * 100) / 100; }
+function calc(reset) {
+  var t = total(), can = Math.max(0, Number(SH.paid) - Number(SH.back)), how = F.money_how;
+  $('amtBox').classList.toggle('hidden', how === 'none');
+  if (reset || !$('fAmt').dataset.touched) $('fAmt').value = how === 'none' ? '' : String(how === 'credit' ? t : Math.min(t, can));
+  var a = Number($('fAmt').value) || 0;
+  $('fWarn').textContent = how !== 'credit' && how !== 'none' && t > can + 0.01 ? 'על ההזמנה שולמו ' + money(SH.paid) + (Number(SH.back) ? ' וכבר הוחזרו ' + money(SH.back) : '') + ', אז אפשר להחזיר עד ' + money(can) + '. את השאר אפשר להשאיר כזכות ללקוח.' : '';
+  $('fSum').textContent = t ? 'חוזרת סחורה בשווי ' + money(t) + (how === 'none' ? ', בלי כסף' : how === 'credit' ? '. ' + money(a) + ' נשארים כזכות ללקוח' : '. מחזירים ' + money(a) + ' ' + HOW[how]) : 'עוד לא נבחר מה חוזר';
+  $('fGo').disabled = !t;
+}
+function send() {
+  var btn = $('fGo'); btn.disabled = true; btn.textContent = 'רושם…'; $('fErr').textContent = '';
+  var why = CH.reason.filter(function (c) { return c[0] === F.reason; })[0][1];
+  var p = { deal_id: SH.deal_id, lines: Object.keys(Q).filter(function (k) { return Q[k] > 0; }).map(function (k) { return { lid: k, qty: Q[k] }; }), reason: why, condition: F.condition, goods_to: F.goods_to, money_how: F.money_how };
+  if (F.money_how !== 'none') p.amount = Number($('fAmt').value) || 0;
+  sb.rpc('crm_return_open', { p: p }).then(function (r) {
+    btn.textContent = 'לרשום את ההחזרה';
+    if (r.error) { btn.disabled = false; $('fErr').textContent = rpcErr(r.error); return; }
+    var x = r.data;
+    $('dT').textContent = 'החזרה ' + x.ret_no + ' נרשמה';
+    $('dS').textContent = 'המשרד קיבל משימה לחשבונית זיכוי' + (x.amount > 0 && x.money_how !== 'credit' ? ' ולהחזר ' + money(x.amount) + ' ' + HOW[x.money_how] : '') + '. כל צעד נסגר כאן בלחיצה.';
+    $('dA').innerHTML = (x.money_how === 'card' && x.amount > 0 ? '<a class="go" href="kupa.html#refund">להחזיר ' + money(x.amount) + ' לכרטיס עכשיו</a>' : '')
+      + (!x.goods_at ? '<button class="go' + (x.money_how === 'card' && x.amount > 0 ? ' line' : '') + '" type="button" data-step="goods" data-id="' + x.id + '" data-after="1">הסחורה כבר כאן אצלנו</button>' : '')
+      + '<button class="go line" type="button" data-home>לרשימת ההחזרות</button>';
+    show('done'); say('ההחזרה נרשמה');
+  }, function () { btn.disabled = false; btn.textContent = 'לרשום את ההחזרה'; $('fErr').textContent = 'אין חיבור. לנסות שוב.'; });
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-reload')) { show('wait'); load(); }
+  else if (b.hasAttribute('data-new')) openNew();
+  else if (b.hasAttribute('data-home')) { history.replaceState(null, '', 'returns.html'); show('wait'); load(); }
+  else if (b.dataset.deal) openDeal({ id: Number(b.dataset.deal) });
+  else if (b.id === 'dealGo') { var v = $('dealNo').value.trim().toUpperCase().replace(/\s/g, ''); if (/^\d+$/.test(v)) v = 'D' + v.padStart(4, '0'); if (v) openDeal({ no: v }); else $('dealNo').focus(); }
+  else if (b.dataset.q) {
+    var l = lineOf(b.dataset.lid), q = (Q[b.dataset.lid] || 0) + (b.dataset.q === '+' ? 1 : -1);
+    Q[b.dataset.lid] = Math.max(0, Math.min(l.left, Math.round(q * 100) / 100)); drawLines(); calc();
+  }
+  else if (b.dataset.ch) {
+    F[b.dataset.ch] = b.dataset.v;
+    if (b.dataset.ch === 'reason') { F.condition = b.dataset.v === 'damaged' ? 'damaged' : 'ok'; F.goods_to = b.dataset.v === 'damaged' ? 'supplier' : 'stock'; }
+    if (b.dataset.ch === 'condition' && b.dataset.v === 'damaged' && F.goods_to === 'stock') F.goods_to = 'supplier';
+    if (b.dataset.ch === 'money_how') delete $('fAmt').dataset.touched;
+    drawChips(); calc();
+  }
+  else if (b.id === 'fGo') send();
+  else if (b.dataset.step) {
+    var id = Number(b.dataset.id), st = b.dataset.step, ref = null;
+    if (st === 'doc') { var inp = document.querySelector('[data-docin="' + id + '"]'); ref = inp ? inp.value.trim() : ''; if (ref.length < 2) { inp.focus(); var er = document.querySelector('[data-err="' + id + '"]'); if (er) er.textContent = 'להקליד את מספר חשבונית הזיכוי'; return; } }
+    if (b.dataset.after) { b.disabled = true; sb.rpc('crm_return_step', { p_id: id, p_step: 'goods', p: {} }).then(function (r) { b.textContent = r.error ? rpcErr(r.error) : '✓ נרשם שהסחורה חזרה'; }); return; }
+    step(id, st, ref, b);
+  }
+  else if (b.dataset.cxopen) {
+    var box = document.querySelector('[data-cx="' + b.dataset.cxopen + '"]');
+    box.innerHTML = '<span class="muted small" style="width:100%">למה מבטלים?</span><button class="lnk" type="button" data-cxdo="' + b.dataset.cxopen + '" data-r="נרשמה בטעות">נרשמה בטעות</button><button class="lnk" type="button" data-cxdo="' + b.dataset.cxopen + '" data-r="הלקוח השאיר את הסחורה">הלקוח השאיר את הסחורה</button><button class="lnk" type="button" data-cxback>לא לבטל</button>';
+  }
+  else if (b.dataset.cxdo) step(Number(b.dataset.cxdo), 'cancel', b.dataset.r, b);
+  else if (b.hasAttribute('data-cxback')) draw();
+});
+document.addEventListener('input', function (e) {
+  var t = e.target;
+  if (t.dataset.qin) { var l = lineOf(t.dataset.qin), v = Number(String(t.value).replace(',', '.')) || 0; Q[t.dataset.qin] = Math.max(0, Math.min(l.left, v)); t.closest('.line').classList.toggle('on', Q[t.dataset.qin] > 0); calc(); }
+  else if (t.id === 'fAmt') { t.dataset.touched = '1'; calc(); }
+});
+$('dealNo').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('dealGo').click(); } });
+/* coming back from the till after a card refund: the list is fresh (the money step closes by itself) */
+document.addEventListener('visibilitychange', function () { if (!document.hidden && me && !$('board').classList.contains('hidden')) load(); });
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=3015"></script>
+</body>
+</html>
