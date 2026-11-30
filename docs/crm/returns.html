@@ -190,6 +190,8 @@ function start() {
 
 /* ---------- the list: open returns first, each with the steps still open ---------- */
 function fail(t) { $('board').innerHTML = '<div class="box"><p class="err">' + esc(t) + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); }
+window.crmRefresh = function () { if (me && !$('board').classList.contains('hidden')) load(); };
+Object.defineProperty(window, 'crmCtx', { configurable: true, get: function () { return SH && !$('form').classList.contains('hidden') ? { screen: 'החזרה חדשה', label: 'הזמנה ' + SH.deal_no + (SH.customer ? ' · ' + SH.customer : ''), deal_id: SH.deal_id, deal_no: SH.deal_no, tail9: SH.tail9 || null, cust_name: SH.customer || null } : { screen: 'החזרות וזיכויים' }; } });
 function load() {
   return sb.from('crm_returns').select('*').order('at', { ascending: false }).limit(60).then(function (r) {
     if (!me) return;
@@ -361,6 +363,6 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

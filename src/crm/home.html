@@ -643,6 +643,7 @@ function word(n, one, many) { return n === 1 ? one : many; }
 
 /* ---------- data: every read may fail by itself; the screen still opens ---------- */
 function soft(p) { return Promise.resolve(p).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
+window.crmRefresh = function () { if (me) load(); };
 function load() {
   var r = role(), sod = new Date(new Date().setHours(0, 0, 0, 0)).toISOString(), eod = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
   var sees = function (who) { return who.indexOf(r) >= 0; };
@@ -1208,6 +1209,6 @@ document.addEventListener('visibilitychange', function () {
 });
 })();
 </script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

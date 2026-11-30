@@ -474,6 +474,7 @@ $('again').addEventListener('click', function () {
 });
 
 /* ---------- my last entries: what still waits for a receipt, and undoing a card charge that never happened ---------- */
+window.crmRefresh = function () { if (me) loadMine(); };
 function loadMine() {
   sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,pay_pr_id').ilike('by', me.email).order('at', { ascending: false }).limit(8).then(function (r) {
     if (r.error) { $('mineList').textContent = 'הרשימה לא נטענה.'; return; }
@@ -617,6 +618,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3015"></script>
+<script src="nav.js?v=3016"></script>
 </body>
 </html>

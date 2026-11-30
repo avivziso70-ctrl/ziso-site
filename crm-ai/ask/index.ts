@@ -1529,7 +1529,20 @@ Deno.serve(async (req: Request) => {
     .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && String(m.content || "").trim())
     .map((m: any) => ({ role: m.role, content: scrub(String(m.content).slice(0, 1500)) }));
   while (history.length && history[0].role !== "user") history.shift();
-  const messages: any[] = [...history, { role: "user", content: q + "\n\n(" + HE + ")" }];
+  // The screen the staff member has open (the chat is reachable from every screen, Aviv 30.11.2026: "the main idea of the whole
+  // system - on chat"): "תבטל", "שלח ללקוח", "מה פתוח פה?" then act on what is in front of them without retyping it.
+  let ctxLine = "";
+  const cx = body.ctx && typeof body.ctx === "object" ? body.ctx as Record<string, unknown> : null;
+  if (cx) {
+    const parts: string[] = [], scr = withRefs(clean(cx.screen, 40)), lab = withRefs(clean(cx.label, 100));
+    if (lab) parts.push(lab);
+    if (/^D\d{4,6}$/i.test(String(cx.deal_no || "")) && !lab.includes(String(cx.deal_no).toUpperCase())) parts.push("הזמנה " + String(cx.deal_no).toUpperCase());
+    const t9 = String(cx.tail9 || "").replace(/\D/g, "").slice(-9);
+    if (t9.length === 9) parts.push("הלקוח: [לקוח " + R.get(t9, null, clean(cx.cust_name, 40) || null) + "]");
+    if (Number(cx.taking_id) > 0) parts.push("תשלום taking_id " + Number(cx.taking_id));
+    if (scr || parts.length) ctxLine = `[המסך שפתוח עכשיו אצל איש הצוות: ${scr || "מסך במערכת"}${parts.length ? " · " + parts.join(" · ") : ""}. "פה", "זה", "הזאת", "הלקוח", "ההזמנה" בלי פירוט = מה שעל המסך הזה. אם השאלה על משהו אחר, עונים על מה שנשאל.]\n`;
+  }
+  const messages: any[] = [...history, { role: "user", content: ctxLine + q + "\n\n(" + HE + ")" }];
 
   const client = new Anthropic();
   let tin = 0, tout = 0, steps = 0, answer = "", stop = "";
