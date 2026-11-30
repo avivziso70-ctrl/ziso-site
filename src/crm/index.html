@@ -1776,7 +1776,7 @@ function aiFn(body, fn) {
    the "הגיעה סחורה" screen does. The conversation lives in memory only and is gone on reload or "שיחה חדשה". ---------- */
 var askHist = [], askBusy = false, askWait = '';
 var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תכין חשבונית ל', 'מי מחכה לסחורה השבוע?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם' };
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק' };
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai;
   var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
@@ -1842,6 +1842,34 @@ function askDo(a) {
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
     return 'התשלום נרשם. אילת קיבלה משימה להוציא קבלה, והרישום ייסגר לבד כשהקבלה תופיע בפריוריטי.';
   });
+  /* A purchase order: the same crm-po create the order page calls on "כן, לשלוח". One call per supplier; the lines of a
+     customer order get their order number, as on the order page. */
+  if (a.kind === 'po') {
+    var out = [], bad = 0, got = [];
+    return (d.groups || []).reduce(function (chain, g) {
+      return chain.then(function () {
+        if (g.done) return;
+        return aiFn({ action: 'create', supplier_id: g.supplier_id, deal_id: d.deal_id || undefined, lines: g.lines.map(function (l) { return { price_id: l.price_id, qty: l.qty }; }), customer: d.customer, deliver: d.deliver, note: d.note || undefined }, 'crm-po').then(function (j) {
+          if (j && j.po && j.po.id) got.push({ g: g, po: j.po });
+          if (j && j.ok) { g.done = true; out.push(g.name + ': הזמנה ' + j.po.po_no + ' יצאה' + (j.warn ? ' (הוואטסאפ לא יצא, המייל בדרך)' : '')); }
+          else { bad++; out.push(g.name + ': לא נשלח. ' + ((j && j.error) || '')); }
+        }, function () { bad++; out.push(g.name + ': לא נשלח, אין חיבור.'); });
+      });
+    }, Promise.resolve()).then(function () {
+      if (!d.deal_id || !got.length) return;
+      return sb.from('crm_deals').select('lines').eq('id', d.deal_id).single().then(function (r) {
+        if (r.error || !r.data) return;
+        var ls = r.data.lines || [];
+        got.forEach(function (x) { x.g.lines.forEach(function (gl) { ls.forEach(function (l) { if (l.lid && l.lid === gl.lid && !l.po_no) { l.po_id = x.po.id; l.po_no = x.po.po_no; } }); }); });
+        return sb.from('crm_deals').update({ lines: ls, status: 'ordered', updated_at: new Date().toISOString() }).eq('id', d.deal_id);
+      });
+    }).then(function () {
+      sb.rpc('crm_log', { p_action: 'bot_po', p_detail: { deal_no: d.deal_no || null, suppliers: (d.groups || []).length, failed: bad } });
+      if (d.deal_id) { a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (d.deal_no || ''); }
+      if (bad) throw new Error(out.join(' · '));
+      return out.join(' · ') + '. התשובה של הספק תסומן לבד.';
+    });
+  }
   return Promise.reject(new Error('פעולה לא מוכרת'));
 }
 function askActAt(k) { var p = String(k || '').split(':'), m = askHist[Number(p[0])]; return m && m.actions ? m.actions[Number(p[1])] : null; }
