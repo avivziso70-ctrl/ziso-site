@@ -10,6 +10,11 @@
 //       Tranzila's list by the approval number and amount our payment check stored. Answers { ok, id, amount }, or
 //       { ok, already: true, id, amount } when the charge was already refunded in full (nothing is sent to Tranzila again).
 //       Off for staff until crm_settings.shop_refunds_on = true; while off only Aviv can run it (his own first real test).
+//   { action: "refund_taking", taking_id, reason }    -> refunds in full ONE card charge that was taken from the CRM (a crm_takings row
+//       paid through our card form or link: chat, till, order page), then cancels that row (Aviv 30.11.2026: "שיהיה אפשר גם לבטל",
+//       from the chat). The row, its payment request and the charge are read here, never taken from the caller; the charge is found
+//       in Tranzila's list exactly as refund_shop finds it. Same switch as "refund" (crm_settings.refunds_on). A receipt that already
+//       went out becomes one office task (only Priority cancels it); with no receipt and no goods taken, nothing is left to do.
 //   { action: "secret", tranzila_pw, credit_pass }      -> Aviv only: saves the two terminal passwords a refund needs
 // Rules: a refund exists only against a charge that Tranzila itself lists (never trusted from the page), up to what is
 // left of it after earlier refunds, with a reason; one open refund per charge at a time; every refund is written to
@@ -263,18 +268,9 @@ Deno.serve(async (req: Request) => {
     const { data: pr } = await admin.from("crm_pay_requests").select("id, status, paid_code, paid_sum, paid_at").eq("id", o.pay_request_id).maybeSingle();
     const paid = r2(Number(pr?.paid_sum));
     if (!pr || pr.status !== "paid" || !pr.paid_at || !String(pr.paid_code || "").trim() || !(paid > 0)) return json(req, { ok: false, error: "לא נמצא תשלום מאומת בכרטיס על ההזמנה הזו. לזכות מהקופה" }, 400);
-    const day0 = ilDay(new Date(pr.paid_at as string));
-    if ((Date.now() - new Date(day0 + "T12:00:00+02:00").getTime()) / 864e5 > 60) return json(req, { ok: false, error: "אפשר להחזיר רק על עסקה מ-60 הימים האחרונים" }, 400);
-    // the charge: the paid day in Tranzila's list, and the days next to it in case the clocks disagree around midnight
-    let t: Tx | null = null, day = day0;
-    for (const d of [day0, shiftDay(day0, -1), shiftDay(day0, 1)]) {
-      const l = await dayList(d);
-      if (!l) { if (d === day0) return json(req, { ok: false, error: "טרנזילה לא ענתה. לא בוצע זיכוי. לנסות שוב בעוד דקה" }, 502); continue; }
-      const hits = l.filter((x) => isCharge(x) && sameCode(String(x.authorization_number ?? ""), String(pr.paid_code)) && Math.abs(shekels(x) - paid) < 0.005);
-      if (hits.length > 1) return json(req, { ok: false, error: "יותר מעסקה אחת מתאימה לתשלום הזה אצל טרנזילה. לזכות מהקופה" }, 409);
-      if (hits.length) { t = hits[0]; day = d; break; }
-    }
-    if (!t) return json(req, { ok: false, error: "העסקה של ההזמנה לא נמצאה אצל טרנזילה. לזכות מהקופה" }, 404);
+    const f = await chargeOf(pr, paid);
+    if ("err" in f) return json(req, { ok: false, error: f.err }, f.code);
+    const { t, day } = f;
     const index = String(t.index), orig = shekels(t), so = await refundedSoFar(index);
     if (so.open) return json(req, { ok: false, error: "יש כבר זיכוי פתוח על העסקה הזו. לבדוק אותו קודם" }, 409);
     const left = r2(orig - so.sum);
@@ -286,5 +282,64 @@ Deno.serve(async (req: Request) => {
     const tail9 = String(o.phone || "").replace(/\D/g, "").slice(-9);
     return refundCharge(req, { email, sec, t, day, index, orig, amount: left, left, reason, who: { name: (o.name as string) || null, tail9: tail9.length === 9 ? tail9 : null }, shopOrderId: oid });
   }
+  if (action === "refund_taking") {
+    if (!on && !owner) return json(req, { ok: false, error: "החזרים עוד לא הופעלו. אביב צריך לאשר" }, 403);
+    if (!ready) return json(req, { ok: false, error: "חסרות סיסמאות המסוף לזיכוי. אביב צריך להזין אותן פעם אחת" }, 503);
+    const tid = Number(body.taking_id), reason = String(body.reason || "").trim().slice(0, 300);
+    if (!Number.isInteger(tid) || tid <= 0) return json(req, { ok: false, error: "תשלום לא תקין" }, 400);
+    if (reason.length < 3) return json(req, { ok: false, error: "צריך לבחור למה מחזירים" }, 400);
+    const { data: tk } = await admin.from("crm_takings").select("id, amount, method, payer_name, tail9, deal_id, pay_pr_id, paid_at, closed_at, doc_no, goods_taken, cancelled_at").eq("id", tid).maybeSingle();
+    if (!tk) return json(req, { ok: false, error: "התשלום לא נמצא" }, 404);
+    if (tk.cancelled_at) return json(req, { ok: false, error: "התשלום הזה כבר בוטל" }, 409);
+    if (tk.method !== "card_link" || !tk.pay_pr_id) return json(req, { ok: false, error: "זה לא חיוב שעבר בטופס הכרטיס שלנו. מבטלים את הרישום, ואת הכסף מחזירים במסוף" }, 400);
+    const { data: pr } = await admin.from("crm_pay_requests").select("id, status, paid_code, paid_sum, paid_at").eq("pr_id", tk.pay_pr_id).maybeSingle();
+    const paid = r2(Number(pr?.paid_sum));
+    if (!pr || pr.status !== "paid" || !pr.paid_at || !String(pr.paid_code || "").trim() || !(paid > 0)) return json(req, { ok: false, error: "הלקוח עוד לא שילם על החיוב הזה, אז אין מה להחזיר. מבטלים רק את הבקשה" }, 400);
+    const f = await chargeOf(pr, paid);
+    if ("err" in f) return json(req, { ok: false, error: f.err.replace(" של ההזמנה", "") }, f.code);
+    const { t, day } = f, index = String(t.index), orig = shekels(t), so = await refundedSoFar(index);
+    if (so.open) return json(req, { ok: false, error: "יש כבר זיכוי פתוח על העסקה הזו. לבדוק אותו קודם במסך הקופה" }, 409);
+    const left = r2(orig - so.sum), who = { name: (tk.payer_name as string) || null, tail9: (tk.tail9 as string) || null };
+    let res: Response, id: number | null = null, amount = left;
+    if (left < 0.005) { // already refunded in full from the till: nothing more goes to Tranzila, only the record is closed
+      const { data: last } = await admin.from("crm_refunds").select("id").eq("tz_index", index).eq("status", "done").order("id", { ascending: false }).limit(1).maybeSingle();
+      id = last?.id ?? null; amount = so.sum;
+      res = json(req, { ok: true, already: true, id, amount });
+    } else {
+      if (left < 1) return json(req, { ok: false, error: "נשאר פחות משקל אחד להחזר על העסקה הזו" }, 400);
+      res = await refundCharge(req, { email, sec, t, day, index, orig, amount: left, left, reason, who });
+      const j = await res.clone().json().catch(() => ({}));
+      if (!j.ok) return res;
+      id = j.id ?? null;
+    }
+    // the money went back: the payment row is cancelled (its trigger closes the open receipt task) and the rest is written down
+    const note = "הוחזר לכרטיס: " + reason;
+    await admin.from("crm_takings").update({ cancelled_at: new Date().toISOString(), cancelled_by: email, cancel_note: note }).eq("id", tk.id).is("cancelled_at", null);
+    let task: number | null = null;
+    if (tk.closed_at) {
+      const { data: tt } = await admin.from("crm_tasks").insert({ tail9: tk.tail9, text: "לבטל בפריוריטי את קבלה " + (tk.doc_no || "") + " על ₪" + Number(tk.amount).toLocaleString("he-IL") + " מ" + (tk.payer_name || "") + ": הכסף הוחזר לכרטיס (" + (staff.name || email) + ": " + reason + ").", due: new Date().toISOString(), by: email }).select("id").single();
+      task = tt?.id ?? null;
+    } else if (!tk.goods_taken && id) { // no receipt and no goods: no document is owed, so the refund needs no credit note
+      await admin.from("crm_refunds").update({ resolved_at: new Date().toISOString(), resolved_by: "בלי קבלה ובלי סחורה: אין מסמך לבטל" }).eq("id", id).is("resolved_at", null);
+    }
+    await admin.from("crm_audit").insert({ who: email, action: "taking_refund", tail9: tk.tail9, detail: { taking_id: tk.id, deal_id: tk.deal_id, refund_id: id, amount, reason, receipt: tk.doc_no || null, task_id: task } });
+    const j = await res.json();
+    return json(req, { ...j, task_id: task, receipt: !!tk.closed_at });
+  }
   return json(req, { ok: false, error: "action לא מוכר" }, 400);
 });
+
+// The one card charge that paid a request: the paid day in Tranzila's list, and the days next to it in case the clocks
+// disagree around midnight, matched by approval number and amount. More than one match is never guessed.
+async function chargeOf(pr: { paid_at: unknown; paid_code: unknown }, paid: number): Promise<{ t: Tx; day: string } | { err: string; code: number }> {
+  const day0 = ilDay(new Date(pr.paid_at as string));
+  if ((Date.now() - new Date(day0 + "T12:00:00+02:00").getTime()) / 864e5 > 60) return { err: "אפשר להחזיר רק על עסקה מ-60 הימים האחרונים", code: 400 };
+  for (const d of [day0, shiftDay(day0, -1), shiftDay(day0, 1)]) {
+    const l = await dayList(d);
+    if (!l) { if (d === day0) return { err: "טרנזילה לא ענתה. לא בוצע זיכוי. לנסות שוב בעוד דקה", code: 502 }; continue; }
+    const hits = l.filter((x) => isCharge(x) && sameCode(String(x.authorization_number ?? ""), String(pr.paid_code)) && Math.abs(shekels(x) - paid) < 0.005);
+    if (hits.length > 1) return { err: "יותר מעסקה אחת מתאימה לתשלום הזה אצל טרנזילה. לזכות מהקופה", code: 409 };
+    if (hits.length) return { t: hits[0], day: d };
+  }
+  return { err: "העסקה של ההזמנה לא נמצאה אצל טרנזילה. לזכות מהקופה", code: 404 };
+}
