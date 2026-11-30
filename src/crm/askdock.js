@@ -17,7 +17,7 @@
   var base = /\/dashboard\//.test(location.pathname) ? '../crm/' : '';
   var NAMES = { 'home.html': 'מסך הבית', 'order.html': 'הזמנות', 'kupa.html': 'קופה', 'receive.html': 'קליטת סחורה', 'delivery.html': 'הובלות והתקנות',
     'cheques.html': 'צ׳קים', 'cheque.html': 'צילום צ׳ק', 'books.html': 'הנהלת חשבונות', 'status.html': 'מה פתוח היום', 'returns.html': 'החזרות וזיכויים',
-    'prices.html': 'מחירונים והזמנות מספקים', 'shop.html': 'ניהול החנות', 'dashboard': 'לוח הבקרה' };
+    'prices.html': 'מחירונים והזמנות מספקים', 'shop.html': 'ניהול החנות', 'perf.html': 'המספרים שלי', 'dashboard': 'לוח הבקרה' };
 
   var css = document.createElement('style');
   css.textContent =

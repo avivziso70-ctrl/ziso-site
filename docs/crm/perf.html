@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>המספרים שלי · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<style>
+:root{
+  --wall:#0f1113;--surface:#1d2024;--graphite:#22262a;--line:#3a3f45;
+  --ink:#f2efe8;--mute:#b9b3a7;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --red:#e07a6a;--red-soft:#3a1f1b;--green:#8fc9a0;--green-soft:#1d2e22;--amber:#e3b86a;--amber-soft:#3a2f17;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+/* Light is the look of the whole system since 19.11.2026 (home.html); it no longer follows the device. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid #47734a}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header .who{margin-inline-start:auto;font-size:16px;color:var(--mute)}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go[disabled]{opacity:.6}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+
+/* "המספרים שלי" (Aviv 30.11.2026: "גם הערכות ביצועים. כל יוזר נמדד"). Work outcomes only, from crm_perf() (crm-ai/crm_perf.sql).
+   Each person sees their own numbers after reading the notice once; the owner also sees the team (only people who read it).
+   Never chat content, the chat's memory, anything personal or pay. The numbers start a conversation; nothing is decided from them. */
+body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:2px}
+.tile b{font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1}.tile span{font-size:16px;color:var(--mute)}
+.tile.bad b{color:var(--red)}.tile.good b{color:var(--green)}
+.seg{display:flex;gap:8px}.seg button{flex:1;font:inherit;font-weight:700;min-height:48px;border-radius:999px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.notice{line-height:1.6}.notice ul{margin:6px 0 0;padding-inline-start:20px}
+.tbl{width:100%;border-collapse:collapse;font-size:16px}.tbl th,.tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}.tbl th{color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.ok{color:var(--green);font-weight:700}
+@media (prefers-reduced-motion:no-preference){.tile{animation:tIn .3s cubic-bezier(.2,.7,.2,1) both}.tile:nth-child(2){animation-delay:.03s}.tile:nth-child(3){animation-delay:.06s}.tile:nth-child(4){animation-delay:.09s}.tile:nth-child(5){animation-delay:.12s}.tile:nth-child(6){animation-delay:.15s}@keyframes tIn{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>המספרים שלי</h1><span class="who" id="who"></span><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2>כניסה</h2>
+    <p class="muted small" style="margin-bottom:12px">פעם אחת בלבד. אחר כך הטלפון זוכר.</p>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw" style="margin-top:12px">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit" style="margin-top:16px">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"><div class="box"><p class="spin">טוען…</p></div></main>
+
+<main id="board" class="hidden"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 0 }); };
+var me = null, P = null, days = 30;
+var VIEWS = ['login', 'wait', 'board'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function dayText(d) { var p = String(d).slice(0, 10).split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return 'יום ' + DAYS[dt.getUTCDay()] + ' ' + p[2] + '/' + p[1]; }
+function ilDay(ts) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(ts)); }
+function cnt(n, one, many) { return n === 1 ? one : n + ' ' + many; }
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    if (r.error) { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(function () { show('wait'); load(); }, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
+
+/* ---------- the numbers ---------- */
+var NOTICE_V = 1;
+function fail(t) { $('board').innerHTML = '<div class="box"><p class="err">' + t + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); }
+window.crmRefresh = function () { if (me) load(); };
+function load() {
+  return sb.rpc('crm_perf', { p_days: days }).then(function (r) {
+    if (!me) return;
+    if (r.error || !r.data) { fail('לא הצליח לטעון. לבדוק חיבור ולנסות שוב.'); return; }
+    P = r.data; draw(); show('board');
+  }, function () { fail('אין חיבור.'); });
+}
+var NOTICE = '<div class="notice"><p><b>מה נמדד במערכת, ולמה</b></p>'
+  + '<p>כדי לראות מה עובד ואיפה דברים נתקעים, המערכת סופרת תוצאות של עבודה בלבד:</p><ul>'
+  + '<li>משימות שסגרת, וכמה זמן לקח לסגור אותן; משימות שעבר התאריך שלהן</li>'
+  + '<li>הזמנות, תשלומים והזמנות רכש שהזנת</li>'
+  + '<li>הובלות שקבעת, והובלות שהיום שלהן עבר והן לא סומנו כבוצעו</li>'
+  + '<li>תשובות ללקוחות שנשלחו מהמערכת, וכמה זמן אחרי שהלקוח כתב</li>'
+  + '<li>בדיקות פתוחות על ההזמנות שלך (מק״ט חסר, מחיר שלא תואם למחירון)</li></ul>'
+  + '<p><b>מה לא נמדד:</b> מה שכתבת לקלוד בצ׳אט, הזיכרון של הצ׳אט, הודעות פרטיות, מיקום, מצלמות, שכר או כל דבר אישי.</p>'
+  + '<p><b>מי רואה:</b> את המספרים שלך רואים רק את/ה ואביב. עובדים אחרים לא רואים אותם.</p>'
+  + '<p><b>מה עושים איתם:</b> המספרים הם בסיס לשיחה, לא החלטה. שום החלטה על שכר, משמרות או העסקה לא מתקבלת אוטומטית מהם. אפשר לבקש לראות או לתקן מספר שנראה לא נכון.</p></div>';
+function tile(n, label, cls) { return '<div class="tile' + (cls ? ' ' + cls : '') + '"><b>' + (n == null ? '–' : esc(n)) + '</b><span>' + label + '</span></div>'; }
+function tiles(n) {
+  n = n || {};
+  return '<div class="tiles">'
+    + tile(n.tasks_done, 'משימות שנסגרו')
+    + tile(n.tasks_hours == null ? null : n.tasks_hours + ' ש׳', 'זמן סגירה רגיל')
+    + tile(n.tasks_stuck, 'משימות שעבר התאריך שלהן', n.tasks_stuck > 0 ? 'bad' : 'good')
+    + tile(n.orders, 'הזמנות שהוזנו')
+    + tile(n.payments, 'תשלומים שנרשמו')
+    + tile(n.supplier_orders, 'הזמנות רכש')
+    + tile(n.deliveries, 'הובלות שנקבעו')
+    + tile(n.deliveries_missed, 'הובלות שעבר היום שלהן', n.deliveries_missed > 0 ? 'bad' : 'good')
+    + tile(n.replies, 'תשובות ללקוחות')
+    + tile(n.reply_minutes == null ? null : n.reply_minutes + ' דק׳', 'זמן תשובה רגיל ללקוח')
+    + tile(n.checks_open, 'בדיקות פתוחות על ההזמנות שלך', n.checks_open > 0 ? 'bad' : 'good')
+    + '</div>';
+}
+function seg() { return '<div class="seg" role="group" aria-label="תקופה">' + [7, 30, 90].map(function (d) { return '<button type="button" data-days="' + d + '" aria-pressed="' + (d === days) + '">' + (d === 7 ? 'שבוע' : d === 30 ? 'חודש' : '3 חודשים') + '</button>'; }).join('') + '</div>'; }
+function draw() {
+  var h = '';
+  if (P.off) h = '<div class="box"><p>המדידה עוד לא פעילה. כשתופעל, תופיע כאן הודעה שמסבירה מה נמדד, ורק אחר כך המספרים.</p><a class="go line" href="home.html">חזרה לבית</a></div>';
+  else if (P.notice) h = '<div class="box">' + NOTICE + '<button class="go" type="button" id="ack">קראתי, הבנתי</button></div>';
+  else {
+    if (P.owner && !P.on) h += '<div class="box"><p class="warn">המדידה כבויה לצוות. רק את המספרים שלך רואים כאן, כתצוגה מקדימה. מפעילים רק אחרי שעו״ד או ערן בדקו את נוסח ההודעה לעובדים.</p><button class="go line" type="button" id="perfOn">נוסח ההודעה נבדק: להפעיל מדידה לצוות</button><details><summary class="small muted">ההודעה שהעובדים יראו</summary>' + NOTICE + '</details></div>';
+    h += seg() + '<section><h2>' + (P.owner ? 'המספרים שלך' : 'העבודה שלך') + '</h2>' + tiles(P.me) + '</section>';
+    if (P.owner && P.on) {
+      var rows = (P.team || []).map(function (t) {
+        if (!t.acked) return '<tr><td>' + esc(t.name) + '</td><td colspan="6" class="muted">עוד לא קרא/ה את ההודעה. לא נמדד/ת.</td></tr>';
+        var n = t.n || {}; return '<tr><td><b>' + esc(t.name) + '</b></td><td>' + (n.tasks_done || 0) + (n.tasks_stuck ? ' <span class="err">(' + n.tasks_stuck + ' תקועות)</span>' : '') + '</td><td>' + (n.tasks_hours == null ? '–' : n.tasks_hours + ' ש׳') + '</td><td>' + ((n.orders || 0) + (n.payments || 0) + (n.supplier_orders || 0)) + '</td><td>' + (n.deliveries || 0) + (n.deliveries_missed ? ' <span class="err">(' + n.deliveries_missed + ' עבר)</span>' : '') + '</td><td>' + (n.replies || 0) + (n.reply_minutes != null ? ' · ' + n.reply_minutes + ' דק׳' : '') + '</td><td>' + (n.checks_open || 0) + '</td></tr>';
+      }).join('');
+      h += '<section class="box"><h2>הצוות</h2><p class="small muted">לך בלבד. לא בלוח הצוות ובלי נתוני שכר. בסיס לשיחה, לא להחלטה אוטומטית.</p><div class="scroll"><table class="tbl"><thead><tr><th>מי</th><th>משימות</th><th>זמן סגירה</th><th>הזנות</th><th>הובלות</th><th>תשובות ללקוחות</th><th>בדיקות פתוחות</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7" class="muted">אין עובדים פעילים.</td></tr>') + '</tbody></table></div>'
+        + '<button class="go line" type="button" id="perfOff" style="margin-top:10px">לכבות את המדידה</button></section>';
+    }
+    h += '<p class="small muted">נספר מהמערכת בלבד: מה שנעשה מחוץ למערכת לא מופיע כאן. מספר נראה לא נכון? לומר לאביב.</p>';
+  }
+  $('board').innerHTML = h;
+  $('live').textContent = 'עודכן';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-reload')) { show('wait'); load(); }
+  else if (b.id === 'ack') { b.disabled = true; sb.rpc('crm_staff_notice_ack', { p_kind: 'performance', p_version: NOTICE_V }).then(function (r) { if (r.error) { b.disabled = false; return; } load(); }, function () { b.disabled = false; }); }
+  else if (b.dataset.days) { days = Number(b.dataset.days); load(); }
+  else if (b.id === 'perfOn' || b.id === 'perfOff') {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = b.id === 'perfOn' ? 'בטוח? ללחוץ שוב כדי להפעיל' : 'בטוח? ללחוץ שוב כדי לכבות'; return; }
+    b.disabled = true; sb.rpc('crm_perf_set', { p_on: b.id === 'perfOn' }).then(function () { load(); }, function () { b.disabled = false; });
+  }
+});
+})();
+</script>
+<script src="nav.js?v=3018"></script>
+</body>
+</html>

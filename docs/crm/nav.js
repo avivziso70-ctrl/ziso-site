@@ -45,7 +45,7 @@
     var f = location.pathname.split('/').pop() || '', w = '';
     try { w = localStorage.getItem('zisoWho') || ''; } catch (e) {}
     if (f === 'books.html' && !w) return; /* the bookkeeper's console stays as it is */
-    var s = document.createElement('script'); s.src = (/\/dashboard\//.test(location.pathname) ? '../crm/' : '') + 'askdock.js?v=2'; s.defer = true; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = (/\/dashboard\//.test(location.pathname) ? '../crm/' : '') + 'askdock.js?v=3'; s.defer = true; document.head.appendChild(s);
   })();
 
   var slots = document.querySelectorAll('[data-zn]');
@@ -86,6 +86,9 @@
       { t: 'כסף ובנק', h: 'home.html#money', i: 'bank', s: 'm$' },
       { t: 'ספרים', h: 'books.html', i: 'book', s: 'o$' },
       { t: 'לוח בקרה', h: '../dashboard/', i: 'chart', s: 'o$' }
+    ] },
+    { g: 'הצוות', items: [
+      { t: 'המספרים (מדידת עבודה)', h: 'perf.html', i: 'chart', s: '$' }
     ] }
   ];
   function allowed(x) {
