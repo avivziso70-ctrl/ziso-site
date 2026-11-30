@@ -68,8 +68,9 @@ begin
   if dir = 'in' then
     if did is not null then select deal_no into dno from crm_deals where id = did; end if;
     if length(reason) < 3 then reason := case when dno is not null then 'הזמנה ' || dno else 'תשלום בצ׳קים' end; end if;
-    insert into crm_takings ("by", deal_id, amount, method, payer_name, tail9, reason, goods_taken, payments)
-    values (who, did, tot, 'cheque', party, t9, left(reason || case when n > 1 then ' · ' || n || ' צ׳קים' else '' end, 200), false, 1)
+    insert into crm_takings ("by", deal_id, amount, method, payer_name, tail9, reason, goods_taken, goods, payments)
+    values (who, did, tot, 'cheque', party, t9, left(reason || case when n > 1 then ' · ' || n || ' צ׳קים' else '' end, 200),
+            coalesce((p->>'goods_taken')::boolean, false), case when coalesce((p->>'goods_taken')::boolean, false) then left(btrim(coalesce(p->>'goods', '')), 900) end, 1)
     returning id into tid;
   end if;
   for c in select * from jsonb_array_elements(p->'cheques') loop

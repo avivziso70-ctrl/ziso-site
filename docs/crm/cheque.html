@@ -121,7 +121,10 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 <main id="wrap" class="hidden">
   <div class="box" id="listBoxB"></div>
   <div class="box">
-    <div id="inBox"><label for="pName">מי הלקוח</label><input id="pName" autocomplete="off"><p class="muted small" id="dealLine" style="margin-top:6px"></p></div>
+    <div id="inBox"><label for="pName">מי הלקוח</label><input id="pName" autocomplete="off"><p class="muted small" id="dealLine" style="margin-top:6px"></p>
+      <span style="font-weight:600;display:block;margin:12px 0 6px" id="gL">הלקוח לקח סחורה היום?</span>
+      <div class="grid2" role="group" aria-labelledby="gL"><button type="button" class="opt" data-g="no" aria-pressed="false">לא לקח</button><button type="button" class="opt" data-g="yes" aria-pressed="false">כן, לקח</button></div>
+      <div id="gBox" class="hidden" style="margin-top:10px"><label for="gText">מה בדיוק לקח</label><input id="gText" autocomplete="off" placeholder="למשל: 2 ברזים וכיור"></div></div>
     <div id="outBox" class="hidden"><label for="pSup">לאיזה ספק</label><select id="pSup"></select></div>
     <div class="err" id="saveErr" role="alert"></div>
     <button class="go" type="button" id="saveBtn">לשמור</button>
@@ -177,7 +180,7 @@ function start() {
   });
 }
 function reset() {
-  list = []; cur = null; dir = deal ? 'in' : null; $('pSup').value = '';
+  list = []; cur = null; dir = deal ? 'in' : null; $('pSup').value = ''; took = null; $('gText').value = ''; $('gBox').classList.add('hidden'); document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
   $('forLine').textContent = deal ? 'תשלום על הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : '') : '';
   $('pName').value = deal && deal.customer_name ? deal.customer_name : ''; $('shootErr').textContent = ''; drawList(); show('shoot');
 }
@@ -276,17 +279,21 @@ function openWrap() {
   show('wrap');
 }
 $('moreBtn').addEventListener('click', function () { show('shoot'); });
+var took = null;
+document.querySelectorAll('[data-g]').forEach(function (b) { b.addEventListener('click', function () { took = b.dataset.g === 'yes'; document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('gBox').classList.toggle('hidden', !took); $('saveErr').textContent = ''; if (took) $('gText').focus(); }); });
 $('saveBtn').addEventListener('click', function () {
   if (busy || !list.length) return;
   var out = list[0].dir === 'out', name = out ? (suppliers.filter(function (s) { return s.id === $('pSup').value; })[0] || {}).name || '' : $('pName').value.trim();
   if (name.length < 2) { $('saveErr').textContent = out ? 'לבחור ספק.' : 'לכתוב את שם הלקוח.'; return; }
+  if (!out && took === null) { $('saveErr').textContent = 'לסמן אם הלקוח לקח סחורה היום.'; return; }
+  if (!out && took && $('gText').value.trim().length < 3) { $('saveErr').textContent = 'לכתוב מה הלקוח לקח.'; return; }
   busy = true; $('saveBtn').disabled = true; $('saveBtn').textContent = 'שומר…';
-  var body = { direction: list[0].dir, party_name: name, supplier_id: out ? $('pSup').value : '', deal_id: !out && deal ? deal.id : '', tail9: !out && deal && deal.customer_tail9 ? deal.customer_tail9 : '',
+  var body = { direction: list[0].dir, party_name: name, supplier_id: out ? $('pSup').value : '', deal_id: !out && deal ? deal.id : '', tail9: !out && deal && deal.customer_tail9 ? deal.customer_tail9 : '', goods_taken: !out && !!took, goods: !out && took ? $('gText').value.trim() : '',
     cheques: list.map(function (x) { return { amount: x.amount, due_date: x.due_date, cheque_no: x.cheque_no, bank: x.bank, branch: x.branch, account: x.account, image_path: x.image_path, read: x.read, fixed: x.fixed }; }) };
   sb.rpc('crm_cheques_save', { p: body }).then(function (r) {
     if (r.error) throw new Error(r.error.message || 'שגיאה');
     $('doneT').textContent = (r.data.count === 1 ? 'הצ׳ק נרשם' : r.data.count + ' צ׳קים נרשמו') + ' · ' + money(r.data.total);
-    $('doneP').textContent = out ? 'הצ׳ק רשום עם תאריך הפירעון שלו, ונכנס לתמונת התזרים.' : 'המשרד קיבל משימה להוציא קבלה. הרישום ייסגר לבד כשהקבלה תופיע.';
+    $('doneP').textContent = out ? 'הצ׳ק רשום עם תאריך הפירעון שלו.' : took ? 'המשרד קיבל משימה: קבלה על הצ׳קים וחשבונית מס על הסחורה שנלקחה.' : 'המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
     $('doneDeal').classList.toggle('hidden', !deal || out); if (deal) $('doneDeal').href = 'order.html?d=' + deal.id;
     list = []; drawList(); show('after'); say('נשמר');
   }).catch(function (e) { $('saveErr').textContent = 'לא נשמר: ' + (e.message || e); })

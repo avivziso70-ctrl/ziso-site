@@ -1812,7 +1812,7 @@ function askDo(a) {
     sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: j.payments || d.payments || 1, deal_no: d.deal_no || null } });
     /* tied to the customer's order exactly as the order page does: the row counts as paid only after Tranzila confirms,
        and then its trigger opens the receipt task */
-    if (d.deal_id && j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: 'הזמנה ' + d.deal_no, goods_taken: false, payments: Number(j.payments) || 1, pay_pr_id: String(j.pr_id) }).then(function (r) { if (r.error) toast('הקישור נוצר, אבל לא נקשר להזמנה. לרשום את התשלום בהזמנה ידנית.'); });
+    if (d.deal_id && j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: 'הזמנה ' + d.deal_no, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, payments: Number(j.payments) || 1, pay_pr_id: String(j.pr_id) }).then(function (r) { if (r.error) toast('הקישור נוצר, אבל לא נקשר להזמנה. לרשום את התשלום בהזמנה ידנית.'); });
     var c = convs.filter(function (x) { return String(x.phone || '').slice(-9) === d.tail9; })[0];
     if (!c) return 'דף התשלום מוכן. אפשר להקליד את הכרטיס כאן, או להעתיק את הקישור ולשלוח ללקוח.';
     drafts[c.phone] = (drafts[c.phone] ? drafts[c.phone] + '\n' : '') + txt; storeDrafts(); a.phone = c.phone;
@@ -1843,8 +1843,14 @@ function askDo(a) {
   }).then(function (r) {
     if (r.error) throw r.error;
     if (d.deal_id) { a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (d.deal_no || ''); }
+    /* what the customer took is marked as delivered on the order's lines, as the order page does */
+    if (d.deal_id && d.marks && d.marks.length) sb.from('crm_deals').select('lines').eq('id', d.deal_id).single().then(function (q) {
+      if (q.error || !q.data) return; var ls = q.data.lines || [], now = new Date().toISOString();
+      d.marks.forEach(function (m) { ls.forEach(function (l) { if (l.lid !== m.lid) return; l.delivered_qty = (Number(l.delivered_qty) || 0) + m.qty; if (l.delivered_qty >= (Number(l.qty) || 0)) l.delivered_at = now; }); });
+      return sb.from('crm_deals').update({ lines: ls, updated_at: now }).eq('id', d.deal_id);
+    });
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
-    return 'התשלום נרשם. אילת קיבלה משימה להוציא קבלה, והרישום ייסגר לבד כשהקבלה תופיע בפריוריטי.';
+    return d.goods_taken ? 'התשלום נרשם. המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'התשלום נרשם. המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
   });
   /* A purchase order: the same crm-po create the order page calls on "כן, לשלוח". One call per supplier; the lines of a
      customer order get their order number, as on the order page. */
