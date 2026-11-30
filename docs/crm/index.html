@@ -228,6 +228,10 @@ details.sect:not([open]){gap:0}
 .asklog .who{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .asklog .empty{color:var(--mute);text-align:center;margin:auto;max-width:420px;line-height:1.5}
 .askchips{display:flex;gap:8px;overflow-x:auto;padding:0 16px 10px}
+/* tappable answers to Claude's question (Aviv 30.11.2026: as little typing as possible) */
+.asklog .opts{align-self:flex-start;display:flex;flex-wrap:wrap;gap:8px;width:min(92%,620px)}
+.asklog .opts .btn{min-height:52px;padding:0 18px;font-size:17px;font-weight:700;border:2px solid var(--brass);border-radius:14px;background:var(--surface);color:var(--ink)}
+.asklog .opts .btn:first-child{background:var(--brass);color:var(--brass-ink)}
 .asklog .act{align-self:flex-start;width:min(92%,620px);border:1.5px solid var(--brass);border-radius:16px;padding:14px 16px;background:var(--surface);line-height:1.5}
 .asklog .act b{display:block;font-size:17px}
 .asklog .act ul{margin:8px 0 0;padding:0;list-style:none}
@@ -506,7 +510,7 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
 
 <div id="askSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="askTitle">
   <div class="askbox">
-    <div class="askhead"><h2 id="askTitle">תשאלו את קלוד</h2><button class="btn small" type="button" id="askNew">שיחה חדשה</button><button class="btn small" type="button" id="askClose">סגירה</button></div>
+    <div class="askhead"><h2 id="askTitle">הצ׳אט עם קלוד</h2><button class="btn small" type="button" id="askNew">שיחה חדשה</button><button class="btn small" type="button" id="askClose">סגירה</button></div>
     <div class="asklog" id="askLog" aria-live="polite"></div>
     <div class="askchips" id="askChips"></div>
     <div id="askHear" class="hidden" role="status"></div>
@@ -1986,7 +1990,8 @@ function askRender() {
   log.innerHTML = askHist.length ? askHist.map(function (m, mi) {
     if (m.role === 'user') return '<div class="msg q">' + esc(m.content) + '</div>';
     return '<div class="msg a' + (m.err ? ' err' : '') + '">' + esc(m.content) + (m.people && m.people.length ? '<div class="who">' + m.people.map(function (p) { return '<button class="btn small" type="button" data-t9="' + esc(p.tail9) + '">כרטיס: ' + esc(p.name) + '</button>'; }).join('') + '</div>' : '') + (m.recv ? '<div class="who"><a class="btn small" href="receive.html">לפתוח בקליטת סחורה</a></div>' : '') + '</div>' +
-      (m.actions || []).map(function (a, ai) { return askActHtml(a, mi, ai); }).join('');
+      (m.actions || []).map(function (a, ai) { return askActHtml(a, mi, ai); }).join('') +
+      (m.choices && m.choices.length && mi === askHist.length - 1 && !askBusy && !(m.actions || []).some(function (a) { return a.kind !== 'go' && (!a.state || a.state === 'new' || a.state === 'busy' || a.state === 'fail'); }) ? '<div class="opts" role="group" aria-label="תשובות מוכנות">' + m.choices.map(function (c) { return '<button class="btn" type="button" data-opt="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '');
   }).join('') + (askBusy ? '<div class="msg a wait">' + esc(askWait || 'קלוד בודק במערכת…') + '</div>' : '') : '<div class="empty">אפשר לשאול כל דבר על העסק, לבקש משימה, הערה, קישור לתשלום או חשבונית, ולצלם חשבונית או תעודת משלוח של ספק.</div>';
   log.scrollTop = log.scrollHeight;
   $('askChips').classList.toggle('hidden', askHist.length > 0);
@@ -2001,7 +2006,7 @@ function askSend(q, spoken) {
   for (var i = 0; i < askHist.length - 1; i++) if (askHist[i].role === 'user' && askHist[i + 1].role === 'assistant' && !askHist[i + 1].err) hist.push({ role: 'user', content: askHist[i].content }, { role: 'assistant', content: rec(askHist[i + 1]) });
   askHist.push({ role: 'user', content: q }); askBusy = true; askWait = ''; $('askQ').value = ''; askRender();
   aiFn({ q: q, history: hist.slice(-8) }, 'crm-ask').then(function (j) {
-    askHist.push(j && j.ok ? { role: 'assistant', content: j.answer, people: j.people || [], actions: (j.actions || []).slice(0, 3) } : { role: 'assistant', content: (j && j.error) || 'לא הצלחתי לענות, נסו שוב', err: true });
+    askHist.push(j && j.ok ? { role: 'assistant', content: j.answer, people: j.people || [], actions: (j.actions || []).slice(0, 3), choices: (j.choices || []).slice(0, 8) } : { role: 'assistant', content: (j && j.error) || 'לא הצלחתי לענות, נסו שוב', err: true });
   }).catch(function () { askHist.push({ role: 'assistant', content: 'אין חיבור כרגע, נסו שוב', err: true }); }).then(function () {
     askBusy = false; askRender();
     if (spoken) askSay(askHist[askHist.length - 1].content); else $('askQ').focus();
@@ -2043,15 +2048,32 @@ function askListen() {
 if (SR) $('askMic').classList.remove('hidden');
 $('askMic').addEventListener('click', askListen);
 $('voiceBar').addEventListener('click', function () { askOpen(true); });
-$('askChips').innerHTML = ASK_EX.map(function (t) { return '<button class="btn small" type="button">' + esc(t) + (/\?$/.test(t) ? '' : '…') + '</button>'; }).join('');
+/* The opening chips. A chip that needs a person ("קיבלתי תשלום מ…") opens the people who wrote to us last, so the name is a
+   tap and not typing (Aviv 30.11.2026: as little typing as possible). The phone goes along, so Claude knows exactly who. */
+var ASK_WHO = { 'הזמנה חדשה ל': 1, 'קיבלתי תשלום מ': 1, 'מה קבענו עם ': 1, 'תשלח קבלה בוואטסאפ ל': 1 }, askPre = '', askPpl = [];
+function askChipsDraw() {
+  if (!askPre) { $('askChips').innerHTML = ASK_EX.map(function (t, i) { return '<button class="btn small" type="button" data-ex="' + i + '">' + esc(t) + (/\?$/.test(t) ? '' : '…') + '</button>'; }).join(''); return; }
+  askPpl = convs.filter(function (c) { return !c.nc && c.name && c.tail9; }).sort(function (a, b) { return new Date(b.last_ts || 0) - new Date(a.last_ts || 0); }).slice(0, 12);
+  $('askChips').innerHTML = askPpl.map(function (c, i) { return '<button class="btn small brass" type="button" data-pp="' + i + '">' + esc(c.name) + '</button>'; }).join('') + '<button class="btn small" type="button" data-pp="x">מישהו אחר…</button>';
+  $('askChips').scrollLeft = 0;
+}
+askChipsDraw();
 $('askChips').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
-  var t = ASK_EX[Array.prototype.indexOf.call($('askChips').children, b)];
-  if (/\?$/.test(t)) askSend(t); else { $('askQ').value = t; $('askQ').focus(); }
+  if (b.dataset.pp != null) {
+    var pre = askPre, c = askPpl[Number(b.dataset.pp)]; askPre = ''; askChipsDraw();
+    if (c) askSend(pre + c.name + ' (' + localPhone(c.phone || '0' + c.tail9) + ')'); else { $('askQ').value = pre; $('askQ').focus(); }
+    return;
+  }
+  var t = ASK_EX[Number(b.dataset.ex)];
+  if (/\?$/.test(t)) askSend(t);
+  else if (ASK_WHO[t] && convs.some(function (c) { return !c.nc && c.name && c.tail9; })) { askPre = t; askChipsDraw(); }
+  else { $('askQ').value = t; $('askQ').focus(); }
 });
 $('askLog').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   if (b.dataset.t9) { askClose(); go('card', b.dataset.t9); }
+  else if (b.dataset.opt) askSend(b.dataset.opt);
   else if (b.dataset.ok) askApprove(b.dataset.ok);
   else if (b.dataset.no) { var a = askActAt(b.dataset.no); if (a && a.state !== 'busy' && a.state !== 'done') { a.state = 'off'; askRender(); } }
   else if (b.dataset.chat) { askClose(); go('chat', b.dataset.chat); }
@@ -2060,7 +2082,7 @@ $('askLog').addEventListener('click', function (e) {
 $('askCam').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; askPhoto(f); });
 $('askForm').addEventListener('submit', function (e) { e.preventDefault(); askSend($('askQ').value); });
 $('askQ').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && deskKeys()) { e.preventDefault(); askSend($('askQ').value); } });
-$('askNew').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askRender(); $('askQ').focus(); });
+$('askNew').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askPre = ''; askChipsDraw(); askRender(); $('askQ').focus(); });
 $('askClose').addEventListener('click', askClose);
 $('askSheet').addEventListener('click', function (e) { if (e.target === $('askSheet')) askClose(); });
 $('deskAsk').addEventListener('click', function () { askOpen(); });
