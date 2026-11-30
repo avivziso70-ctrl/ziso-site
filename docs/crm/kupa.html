@@ -55,6 +55,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{
 .opt[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
 .pays{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.pays .opt{min-height:56px;padding:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
 .chip{font:inherit;font-size:17px;font-weight:600;min-height:48px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
 .err{color:var(--red);font-weight:700;font-size:17px;margin-top:8px}
 .err:empty{display:none}
@@ -130,7 +131,10 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 
   <section class="box" id="bPayer">
     <label for="payer" style="font-size:22px">מי שילם?</label>
-    <input id="payer" autocomplete="off" placeholder="שם הלקוח" aria-describedby="ePayer">
+    <div class="chips" id="ppl" role="group" aria-label="לקוחות עם הזמנה פתוחה"></div>
+    <input id="payer" autocomplete="off" placeholder="לבחור למעלה, או לכתוב שם" aria-describedby="ePayer">
+    <p class="muted" id="pplLine" style="margin-top:8px"></p>
+    <button type="button" class="chip hidden" id="pplDue" style="margin-top:8px"></button>
     <label for="phone" style="margin-top:12px">טלפון של הלקוח <span class="muted" id="phoneOpt">(אם יש)</span></label>
     <input id="phone" type="tel" inputmode="tel" autocomplete="off" dir="ltr" placeholder="05X-XXXXXXX" aria-describedby="ePayer">
     <div class="err" id="ePayer" role="alert"></div>
@@ -138,6 +142,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 
   <section class="box" id="bReason">
     <label for="reason" style="font-size:22px">על מה הכסף?</label>
+    <div class="chips" id="dealChips" role="group" aria-label="על ההזמנה"></div>
     <div class="chips" role="group" aria-label="סיבות נפוצות">
       <button type="button" class="chip" data-chip="מקדמה על הזמנה">מקדמה על הזמנה</button>
       <button type="button" class="chip" data-chip="תשלום על סחורה שנלקחה">סחורה שנלקחה</button>
@@ -155,6 +160,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
       <button type="button" class="opt" data-goods="no" aria-pressed="false">לא לקח</button>
     </div>
     <div id="goodsWrap" class="hidden" style="margin-top:12px">
+      <div class="chips" id="leftChips" role="group" aria-label="מה עוד לא נמסר בהזמנה"></div>
       <label for="goods">איזו סחורה, וכמה?</label>
       <textarea id="goods" placeholder="למשל: 2 ברזים שחורים, 6 קרטונים אריח 60/60 אפור" aria-describedby="eGoods"></textarea>
     </div>
@@ -296,7 +302,7 @@ function start() {
     if (r.error) { loginBusy(false); me = null; show('login'); $('loginErr').textContent = 'לא הצלחתי לטעון את החשבון (' + (r.error.message || 'אין חיבור') + '). לנסות שוב.'; return; }
     var mine = (r.data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0];
     if (!mine) { sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
-    loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine();
+    loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); pplLoad('');
   });
 }
 
@@ -312,13 +318,44 @@ document.querySelectorAll('[data-pays]').forEach(function (b) { b.addEventListen
 document.querySelectorAll('[data-goods]').forEach(function (b) { b.addEventListener('click', function () {
   goods = b.dataset.goods; press('[data-goods]', 'data-goods', goods);
   $('goodsWrap').classList.toggle('hidden', goods !== 'yes'); clearErr('Goods');
-  if (goods === 'yes') $('goods').focus();
+  if (goods === 'yes' && !$('leftChips').children.length) $('goods').focus();
 }); });
 document.querySelectorAll('[data-chip]').forEach(function (b) { b.addEventListener('click', function () {
   var r = $('reason'), t = b.dataset.chip;
   if (r.value.indexOf(t) < 0) r.value = r.value.trim() ? r.value.trim() + '. ' + t + ': ' : t + ': ';
   r.focus(); clearErr('Reason');
 }); });
+/* ---------- who paid: a tap instead of typing (Aviv 30.11.2026). Customers with an open order, latest first; typing two
+   letters narrows the list. The chosen order fills the phone, offers the balance as the amount and its undelivered lines
+   as the goods. Typing a different name lets go of the order. ---------- */
+var ppl = [], pick = null, pplT = null, esc2 = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var nis = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
+function pplLoad(q) {
+  sb.rpc('crm_pay_people', { p_q: q || null }).then(function (r) { if (r.error || !me) return; ppl = r.data || []; pplDraw(); });
+}
+function pplDraw() {
+  $('ppl').innerHTML = pick ? '' : ppl.slice(0, 8).map(function (x, i) { return '<button type="button" class="chip" data-ppl="' + i + '">' + esc2(x.name) + (x.deal_no ? ' · ' + esc2(x.deal_no) : '') + '</button>'; }).join('');
+  var d = pick && pick.deal_id ? pick : null;
+  $('pplLine').textContent = d ? 'הזמנה ' + d.deal_no + ' · ' + (Number(d.due) > 1 ? 'נשאר לשלם ' + nis(d.due) : 'שולמה במלואה') : '';
+  var due = d && Number(d.due) > 1 ? Number(d.due) : 0;
+  $('pplDue').classList.toggle('hidden', !due); if (due) { $('pplDue').textContent = 'שילם את כל היתרה: ' + nis(due); $('pplDue').dataset.due = String(due); }
+  $('dealChips').innerHTML = d ? ['מקדמה על הזמנה ' + d.deal_no, 'יתרה על הזמנה ' + d.deal_no, 'תשלום מלא על הזמנה ' + d.deal_no].map(function (t) { return '<button type="button" class="chip" data-why="' + esc2(t) + '">' + esc2(t.replace(' ' + d.deal_no, '')) + '</button>'; }).join('') : '';
+  $('leftChips').innerHTML = d && (d.left || []).length ? d.left.slice(0, 12).map(function (l, i) { return '<button type="button" class="chip" data-left="' + i + '" aria-pressed="false">' + esc2((Number(l.q) || 1) + ' × ' + l.d) + '</button>'; }).join('') : '';
+}
+$('ppl').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-ppl]'); if (!b) return; pick = ppl[Number(b.dataset.ppl)]; if (!pick) return;
+  $('payer').value = pick.name; if (pick.tail9) $('phone').value = '0' + pick.tail9; clearErr('Payer'); pplDraw();
+});
+$('pplDue').addEventListener('click', function () { $('amount').value = this.dataset.due; clearErr('Amount'); var r = $('reason'); if (pick && pick.deal_no && !r.value.trim()) r.value = (Number(pick.paid) > 0 ? 'יתרה על הזמנה ' : 'תשלום מלא על הזמנה ') + pick.deal_no; clearErr('Reason'); });
+$('dealChips').addEventListener('click', function (e) { var b = e.target.closest('[data-why]'); if (!b) return; $('reason').value = b.dataset.why; clearErr('Reason'); });
+$('leftChips').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-left]'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  $('goods').value = Array.prototype.filter.call($('leftChips').children, function (x) { return x.getAttribute('aria-pressed') === 'true'; }).map(function (x) { return x.textContent; }).join(', '); clearErr('Goods');
+});
+$('payer').addEventListener('input', function () {
+  var v = this.value.trim(); if (pick && v !== pick.name) { pick = null; pplDraw(); }
+  clearTimeout(pplT); pplT = setTimeout(function () { pplLoad(v.length >= 2 ? v : ''); }, 250);
+});
 $('amount').addEventListener('input', function () { this.value = this.value.replace(/[^\d.,]/g, ''); clearErr('Amount'); });
 ['payer', 'phone'].forEach(function (id) { $(id).addEventListener('input', function () { clearErr('Payer'); }); });
 $('reason').addEventListener('input', function () { clearErr('Reason'); });
@@ -365,7 +402,7 @@ $('save').addEventListener('click', function () {
       });
   step.then(function (j) {
     link = j;
-    return sb.from('crm_takings').insert({ by: me.email, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null }).select('id').single();
+    return sb.from('crm_takings').insert({ by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null }).select('id').single();
   }).then(function (r) {
     if (r.error) throw new Error(r.error.message);
     pending = null; finish(v, link);
@@ -431,6 +468,7 @@ $('again').addEventListener('click', function () {
   ['amount', 'payer', 'phone', 'reason', 'goods'].forEach(function (id) { $(id).value = ''; });
   press('[data-method]', 'data-method', ''); press('[data-goods]', 'data-goods', ''); press('[data-card]', 'data-card', 'card_link');
   $('cardHow').classList.add('hidden'); $('goodsWrap').classList.add('hidden'); phoneRule();
+  pick = null; pplLoad('');
   show('form'); loadMine();
 });
 

@@ -119,8 +119,8 @@ details.old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;
         <div><label for="eNewPhone">נייד שלו (נשמר לפעם הבאה)</label><input id="eNewPhone" class="ltr" inputmode="tel" autocomplete="off" placeholder="050-0000000"></div>
       </div></div>
     <div id="eRest" class="hidden grp">
-      <div><label for="eDay">באיזה יום? (אם עוד לא סוכם, משאירים ריק)</label><input id="eDay" type="date"></div>
-      <div><label for="eWin">בין אילו שעות? (לא חובה)</label><input id="eWin" autocomplete="off" placeholder="למשל 10:00 עד 13:00"></div>
+      <div><label for="eDay">באיזה יום? (אם עוד לא סוכם, משאירים ריק)</label><div class="more" id="eDayChips" style="margin-bottom:8px"></div><input id="eDay" type="date"></div>
+      <div><label for="eWin">בין אילו שעות? (לא חובה)</label><div class="more" id="eWinChips" style="margin-bottom:8px"><button type="button" class="lnk" data-win="8:00 עד 12:00">בוקר</button><button type="button" class="lnk" data-win="12:00 עד 16:00">צהריים</button><button type="button" class="lnk" data-win="16:00 עד 19:00">אחר הצהריים</button></div><input id="eWin" autocomplete="off" placeholder="או לכתוב, למשל 10:00 עד 13:00"></div>
       <div id="eAddrBox"><label for="eAddr">כתובת הלקוח</label><input id="eAddr" autocomplete="off" placeholder="רחוב, מספר, עיר"></div>
       <div id="ePayBox"><label for="eFee" id="eFeeL">כמה עולה ההובלה? (לא חובה)</label><input id="eFee" class="ltr" inputmode="decimal" autocomplete="off" placeholder="₪">
         <span style="font-weight:600;display:block;margin:12px 0 6px" id="payL">למי הלקוח משלם על זה?</span>
@@ -200,6 +200,17 @@ $('loginForm').addEventListener('submit', function (e) {
 function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(function () { show('wait'); load(); }, 0); } }
 sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
 
+/* day and hours by a tap (Aviv 30.11.2026: as little typing as possible): today, tomorrow and the next working days */
+function dayChips() {
+  var t = (B && B.today) || new Date().toISOString().slice(0, 10), h = '', n = 0;
+  for (var i = 0; i < 9 && n < 5; i++) { var d = addDays(t, i), wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd === 6) continue; n++; h += '<button type="button" class="lnk" data-day="' + d + '">' + (i === 0 ? 'היום' : i === 1 ? 'מחר' : dayText(d)) + '</button>'; }
+  $('eDayChips').innerHTML = h;
+}
+document.addEventListener('click', function (e) {
+  var d = e.target.closest('[data-day]'); if (d) { $('eDay').value = d.dataset.day; $('eDay').dispatchEvent(new Event('input', { bubbles: true })); $('eDay').dispatchEvent(new Event('change', { bubbles: true })); return; }
+  var w = e.target.closest('[data-win]'); if (w) { $('eWin').value = w.dataset.win; $('eWin').dispatchEvent(new Event('input', { bubbles: true })); }
+});
+
 /* ---------- the list ---------- */
 function load(keep) {
   return sb.rpc('crm_delivery_board', { p_deal: DID || null }).then(function (r) {
@@ -208,7 +219,7 @@ function load(keep) {
     B = r.data || { rows: [], missing: [], carriers: [], staff: [] };
     var mine = (B.staff || []).filter(function (s) { return s.email === String(me.email).toLowerCase(); })[0];
     $('who').textContent = mine ? mine.name : '';
-    draw(); if (!keep) show('board');
+    draw(); dayChips(); if (!keep) show('board');
   }, function () { $('board').innerHTML = '<div class="box"><p class="err">אין חיבור.</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); });
 }
 var KIND = function (r) { return r.kind === 'install' ? 'התקנה' : r.how === 'pickup' ? 'הלקוח אוסף' : r.how === 'supplier' ? 'ישר מהספק' : 'הובלה'; };
