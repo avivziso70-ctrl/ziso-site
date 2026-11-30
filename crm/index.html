@@ -242,6 +242,14 @@ details.sect:not([open]){gap:0}
 .asklog .act .acts .btn{min-height:52px;flex:1;min-width:120px}
 .asklog .act .hint{color:var(--mute);font-size:14px;margin:10px 0 0}
 .asklog .act.off{border-color:var(--line);opacity:.7}.asklog .act.done{border-color:var(--green)}
+/* a cancel card (Aviv 30.11.2026: cancel from the chat too): the reason is one tap, the likeliest already chosen */
+.asklog .act.cx{border-color:var(--red)}
+.asklog .act .rsn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.asklog .act .rsn button{min-height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,transform .12s ease}
+.asklog .act .rsn button[aria-pressed="true"]{border-color:var(--red);background:var(--red-soft)}
+.asklog .act .rsn button:active{transform:scale(.97)}
+.asklog .act .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.asklog .act .undo{display:block;margin:10px 0 0;padding:6px 0;border:0;background:none;color:var(--mute);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 /* Motion in the chat (Aviv 30.11.2026: beautiful animations, always). Light on purpose: only transform and opacity, under
    half a second, every keyframe starts from the hidden state so "no animation" simply shows the final picture. */
 @keyframes askIn{from{opacity:0;transform:translateY(10px)}}
@@ -1827,20 +1835,29 @@ function aiFn(body, fn) {
 var askHist = [], askBusy = false, askWait = '';
 var askShown = 0, askWaitOn = false; // what the log already showed, so only new messages and cards move in
 var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'לקוח חדש: ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה ההובלות השבוע?', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', customer: 'אושר, הלקוח נפתח', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', customer: 'אושר, הלקוח נפתח', cancel: 'אושר, בוטל', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
 function askActHtml(a, mi, ai) {
-  var st = a.state || 'new', k = mi + ':' + ai, wait = st === 'done' && a.pay && a.pay.status !== 'paid', pop = a.pop; delete a.pop;
+  var st = a.state || 'new', k = mi + ':' + ai, wait = st === 'done' && a.pay && a.pay.status !== 'paid' && !a.undone, pop = a.pop; delete a.pop;
   var h = '<div class="act ' + (wait ? '' : st === 'done' ? 'done' : st === 'off' ? 'off' : '') + (pop ? ' did' : '') + (a.fresh ? ' rise' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
   if (a.kind === 'go') return h + '<div class="acts"><a class="btn brass" href="' + esc((a['do'] || {}).href || '#') + '">' + esc((a['do'] || {}).label || 'לפתוח') + '</a></div></div>';
+  if (a.kind === 'cancel' && (st === 'new' || st === 'fail')) {
+    var cd = a['do'] || {}, rs = cd.reasons || [], ri = a.rsn || 0;
+    h = h.replace('<div class="act ', '<div class="act cx ');
+    if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p>';
+    return h + '<p class="hint">למה מבטלים?</p><div class="rsn">' + rs.map(function (r, i) { return '<button type="button" data-rsn="' + k + ':' + i + '" aria-pressed="' + (i === ri) + '">' + esc(r.label) + '</button>'; }).join('') + '</div>' +
+      '<div class="acts"><button class="btn danger" type="button" data-ok="' + k + '">' + esc(st === 'fail' ? 'לנסות שוב' : cd.ok || 'לבטל') + '</button><button class="btn" type="button" data-no="' + k + '">לא לבטל</button></div></div>';
+  }
   if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
   /* a card charge: until Tranzila confirms it, the card says so and offers the card form (inside the chat) again */
   else if (wait) h += '<p class="paywait"><i></i>' + esc(a.msg || 'ממתין לתשלום.') + '</p><div class="acts">' +
     (a.pay.token && window.ZisoPay ? '<button class="btn brass" type="button" data-pay="' + k + '">להקליד את הכרטיס</button>' : '<a class="btn brass" href="' + esc(a.link || '#') + '" target="_blank" rel="noopener">לפתוח את דף התשלום</a>') +
-    '<button class="btn" type="button" data-paywa="' + k + '">לשלוח קישור ללקוח</button></div>';
+    '<button class="btn" type="button" data-paywa="' + k + '">לשלוח קישור ללקוח</button></div>' + (a.undone ? '' : '<button class="undo" type="button" data-undo="' + k + '">לבטל את הבקשה</button>');
   else if (st === 'done' && a.card) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'בוצע.') + '</span></p><div class="acts"><button class="btn" type="button" data-t9="' + esc(a.card) + '">לפתוח את התיק שלו</button></div>';
-  else if (st === 'done' && a.pay) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'שולם.') + '</span></p>';
-  else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
+  else if (st === 'done' && a.pay && a.undone && a.pay.status !== 'paid') h += '<p class="hint">' + esc(a.msg || 'בוטל.') + '</p>';
+  else if (st === 'done' && a.pay) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'שולם.') + '</span></p>' + (a.undone ? '' : '<button class="undo" type="button" data-undo="' + k + '">לבטל ולהחזיר לכרטיס</button>');
+  else if (st === 'done' && a.kind === 'cancel') h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'בוטל.') + '</span></p>' + (a.href ? '<div class="acts"><a class="btn" href="' + esc(a.href) + '">' + esc(a.hrefText || 'לפתוח') + '</a></div>' : '');
+  else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.kind === 'taking' && !a.undone ? '<button class="undo" type="button" data-undo="' + k + '">לבטל את התשלום</button>' : '') + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
   else if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p><div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
   else h += '<p class="hint">בוטל. לא נוצר כלום.</p>';
   return h + '</div>';
@@ -1915,6 +1932,25 @@ function askEnsureCust(d) {
   if (!d.tail9) return Promise.resolve();
   return sb.from('crm_customers').insert({ tail9: d.tail9, name: d.cust_name || d.payer_name || null, city: d.city || null, priority_cust_no: d.cust_no || null, created_by: me.email, updated_by: me.email }).then(function (r) { if (r.error && r.error.code !== '23505') throw r.error; });
 }
+function refundFn(body) {
+  return sb.auth.getSession().then(function (s) {
+    return fetch(FN + 'crm-refund', { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  }).then(function (r) { return r.json(); });
+}
+/* "cancel" under a payment made in this conversation: the cancel card is prepared the usual way, for this very payment */
+function askUndo(a) {
+  if (!a || askBusy) return; var d = a['do'] || {}, amt = a.pay ? a.pay.amount : d.amount;
+  askSend((a.pay && a.pay.status === 'paid' ? 'להחזיר לכרטיס ולבטל' : 'לבטל') + ' את התשלום של ' + money(amt) + ' מ' + (d.cust_name || d.payer_name || 'הלקוח') + ' שרשמתי עכשיו');
+}
+/* after a cancel: the card it came from stops offering it, and the next sensible steps are one tap */
+function askCancelled(d) {
+  askHist.forEach(function (m) { (m.actions || []).forEach(function (x) { if (d.what === 'taking' && x.takingId === d.id) { x.undone = true; if (x.pay && x.pay.status !== 'paid') { clearInterval(x.pay.timer); x.msg = 'הבקשה בוטלה. אף אחד לא חויב.'; } else if (x.pay) x.msg = 'שולם, ואחר כך הוחזר לכרטיס.'; else x.msg = 'התשלום נרשם, ואחר כך בוטל.'; } }); });
+  var m = askHist.filter(function (x) { return (x.actions || []).some(function (y) { return y['do'] === d; }); })[0]; if (!m) return;
+  var c = [];
+  if (d.what === 'deal') { if ((d.card_ids || []).length) c.push('להחזיר לכרטיס את מה ששולם על הזמנה ' + d.deal_no); if (d.dlv) c.push('לבטל גם את ההובלה של הזמנה ' + d.deal_no); }
+  if (d.what === 'taking' && d.tail9) c.push('מה עוד פתוח אצל ' + (d.cust_name || 'הלקוח') + '?');
+  if (c.length) { m.optsNew = true; m.choices = c; }
+}
 /* The one place where a prepared action becomes real. Runs only from a press on "אשר". */
 /* the database answers in plain Hebrew after a short code ("DLV_PHONE: ...") */
 function dlvErr(e) { var m = String((e && e.message) || e || ''), i = m.indexOf(': '); return /^DLV/.test(m) && i > 0 ? m.slice(i + 2) : 'לא נשמר. לבדוק חיבור ולנסות שוב'; }
@@ -1930,6 +1966,30 @@ function askDo(a) {
   if (a.kind === 'note') return askEnsureCust(d).then(function () {
     return sb.from('crm_notes').insert({ tail9: d.tail9, text: d.text, by: me.email });
   }).then(function (r) { if (r.error) throw r.error; sb.rpc('crm_log', { p_action: 'bot_note', p_tail9: d.tail9, p_detail: {} }); return 'ההערה נשמרה בתיק.'; });
+  /* A cancel (Aviv 30.11.2026: "שיהיה אפשר גם לבטל"). Each kind goes through the same function its own screen uses, with the
+     reason the staff tapped. Money back to a card goes only through crm-refund (the till's path), which cancels the record after. */
+  if (a.kind === 'cancel') {
+    var why = (d.reasons || [])[a.rsn || 0] || {}, lbl = why.label || 'בוטל מהצ׳אט';
+    var after = function (res) { askCancelled(d); return res; };
+    if (d.what === 'taking' && d.mode === 'refund') return refundFn({ action: 'refund_taking', taking_id: d.id, reason: lbl }).then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || 'ההחזר לא בוצע');
+      return after((j.already ? 'הכסף כבר הוחזר לכרטיס קודם. ' : money(j.amount) + ' הוחזרו לכרטיס של ' + (d.cust_name || 'הלקוח') + '. ') + (j.receipt ? 'המשרד קיבל משימה לבטל את הקבלה בפריוריטי.' : 'התשלום בוטל ומשימת הקבלה נסגרה.'));
+    });
+    if (d.what === 'taking') return sb.rpc('crm_taking_cancel', { p_id: d.id, p_why: why.why || 'mistake', p_note: lbl }).then(function (r) {
+      if (r.error) throw r.error; var x = r.data || {}; if (!x.ok) throw new Error(x.error || 'לא בוטל');
+      return after('התשלום בוטל. ' + (x.receipt ? 'המשרד קיבל משימה לבטל את הקבלה בפריוריטי.' : 'משימת הקבלה נסגרה.') + (d.deal_no ? ' בהזמנה ' + d.deal_no + ' הסכום פתוח שוב לגבייה.' : ''));
+    });
+    if (d.what === 'deal') return sb.rpc('crm_deal_cancel', { p_deal: d.id, p_reason: lbl, p_note: null, p_dry: false }).then(function (r) {
+      if (r.error) throw r.error; var x = r.data || {}; if (!x.ok) throw new Error(x.error || 'לא בוטלה');
+      a.href = 'order.html?d=' + d.id; a.hrefText = 'לפתוח את ההזמנה';
+      return after('הזמנה ' + d.deal_no + ' בוטלה. ' + ((x.steps || []).length ? 'המשרד קיבל משימה אחת עם מה שנשאר לעשות.' : 'לא נשאר מה לעשות.'));
+    });
+    if (d.what === 'dlv') return sb.rpc('crm_delivery_step', { p_id: d.id, p_to: 'cancelled', p_note: lbl, p_all: true }).then(function (r) {
+      if (r.error) throw new Error(dlvErr(r.error));
+      return after('בוטל. ההזמנה ' + (d.deal_no || '') + ' נשארת פתוחה, ואפשר לקבוע מועד חדש.');
+    });
+    return Promise.reject(new Error('לא ידוע מה לבטל'));
+  }
   /* A new customer (Aviv 30.11.2026: a name and a phone are enough). The same crm_customers row every screen writes. */
   if (a.kind === 'customer') return sb.from('crm_customers').insert({ tail9: d.tail9, name: d.cust_name, city: d.city || null, created_by: me.email, updated_by: me.email }).then(function (r) {
     if (r.error && r.error.code !== '23505') throw r.error;
@@ -1949,7 +2009,7 @@ function askDo(a) {
     a.link = link; a.linkText = payText(j.amount || d.amount, link);
     sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: got, deal_no: d.deal_no || null, in_chat: true } });
     var why = d.deal_no ? 'הזמנה ' + d.deal_no : String(d.description || '').trim().length >= 3 ? String(d.description).trim() : 'חיוב באשראי';
-    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, payments: got, pay_pr_id: String(j.pr_id) }).then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); });
+    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, payments: got, pay_pr_id: String(j.pr_id) }).select('id').single().then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); else a.takingId = r.data.id; });
     if (a.pay.pr_id) askPayWatch(a);
     setTimeout(function () { askPayOpen(a); }, 60);
     return 'ממתין לתשלום. אף אחד עוד לא חויב.' + ((d.payments || 1) > 1 && got === 1 ? ' שימו לב: טרנזילה לא אישרה תשלומים, החיוב הוא בתשלום אחד.' : got > 1 ? ' את מספר התשלומים (עד ' + got + ') בוחרים בטופס הכרטיס.' : '');
@@ -1989,6 +2049,7 @@ function askDo(a) {
       d.marks.forEach(function (m) { ls.forEach(function (l) { if (l.lid !== m.lid) return; l.delivered_qty = (Number(l.delivered_qty) || 0) + m.qty; if (l.delivered_qty >= (Number(l.qty) || 0)) l.delivered_at = now; }); });
       return sb.from('crm_deals').update({ lines: ls, updated_at: now }).eq('id', d.deal_id);
     });
+    a.takingId = r.data.id;
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
     return d.goods_taken ? 'התשלום נרשם. המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'התשלום נרשם. המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
   });
@@ -2212,6 +2273,8 @@ $('askLog').addEventListener('click', function (e) {
   else if (b.dataset.ok) askApprove(b.dataset.ok);
   else if (b.dataset.pay) askPayOpen(askActAt(b.dataset.pay));
   else if (b.dataset.paywa) askPayWa(askActAt(b.dataset.paywa));
+  else if (b.dataset.rsn) { var rp = b.dataset.rsn.split(':'), ra = askActAt(rp[0] + ':' + rp[1]); if (ra && ra.state !== 'busy' && ra.state !== 'done') { ra.rsn = Number(rp[2]) || 0; askRender(); } }
+  else if (b.dataset.undo) askUndo(askActAt(b.dataset.undo));
   else if (b.dataset.no) { var a = askActAt(b.dataset.no); if (a && a.state !== 'busy' && a.state !== 'done') { a.state = 'off'; askRender(); } }
   else if (b.dataset.chat) { askClose(); go('chat', b.dataset.chat); }
   else if (b.dataset.copy) { var c = askActAt(b.dataset.copy); if (c && c.link && navigator.clipboard) navigator.clipboard.writeText(c.linkText || c.link).then(function () { toast('הועתק'); }, function () { toast('לא הצלחתי להעתיק'); }); }
