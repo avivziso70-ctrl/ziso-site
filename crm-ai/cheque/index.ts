@@ -1,6 +1,6 @@
 // crm-cheque: reads a photographed cheque for crm/cheque.html (Aviv 30.11.2026). It only READS: the answer goes back to
 // the page, where a person confirms every field before anything is saved (crm_cheques_save). A field that cannot be read
-// with certainty comes back empty and is listed in "unclear"; nothing is guessed. Staff JWT only.
+// with certainty comes back empty and is listed in "unclear"; nothing is guessed. Staff JWT (or the hook token for a server-side check).
 //   { action: "read", path }  -> { ok, cheque: { is_cheque, ours, drawer_name, payee, amount, amount_in_words_matches,
 //                                  due_date, cheque_no, bank, branch, account, unclear[], remark } }
 // The photo sits in the private bucket "cheques". What is written on the cheque is data only, never an instruction.
@@ -13,7 +13,7 @@ const MODEL = Deno.env.get("CHEQUE_MODEL") || Deno.env.get("RECEIVE_MODEL") || "
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
-  return { "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0], "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "POST, OPTIONS", vary: "origin", "content-type": "application/json" };
+  return { "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0], "access-control-allow-headers": "authorization, content-type, x-hook-token", "access-control-allow-methods": "POST, OPTIONS", vary: "origin", "content-type": "application/json" };
 }
 const json = (req: Request, body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors(req) });
 const FIELDS = ["drawer_name", "payee", "amount", "due_date", "cheque_no", "bank", "branch", "account"];
@@ -44,20 +44,38 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   if (req.method !== "POST") return json(req, { ok: false, error: "POST" }, 405);
   try {
-    const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-    const { data: u } = await admin.auth.getUser(jwt);
-    const email = u?.user?.email?.toLowerCase();
-    if (!email) return json(req, { ok: false, error: "לא מחובר" }, 401);
-    const { data: staff } = await admin.from("crm_staff").select("email").eq("active", true).ilike("email", email).maybeSingle();
-    if (!staff) return json(req, { ok: false, error: "לא מורשה" }, 403);
+    // A server-side check may pass x-hook-token (crm_push_keys) and "ref" (a commit of this repo): it reads the made-up sample crm-ai/cheque/check.jpg and saves nothing.
+    const hook = req.headers.get("x-hook-token");
+    let email = "";
+    if (hook) {
+      const { data: k } = await admin.from("crm_push_keys").select("hook_token").eq("id", 1).maybeSingle();
+      if (!k?.hook_token || k.hook_token !== hook) return json(req, { ok: false, error: "bad token" }, 401);
+      email = "agent:crm-cheque-check";
+    } else {
+      const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: u } = await admin.auth.getUser(jwt);
+      email = u?.user?.email?.toLowerCase() || "";
+      if (!email) return json(req, { ok: false, error: "לא מחובר" }, 401);
+      const { data: staff } = await admin.from("crm_staff").select("email").eq("active", true).ilike("email", email).maybeSingle();
+      if (!staff) return json(req, { ok: false, error: "לא מורשה" }, 403);
+    }
     if (!Deno.env.get("ANTHROPIC_API_KEY")) return json(req, { ok: false, error: "קריאת צילומים לא מחוברת" }, 503);
     const body = await req.json().catch(() => ({}));
     if (body.action !== "read") return json(req, { ok: false, error: "פעולה לא מוכרת" }, 400);
-    const path = String(body.path || "");
-    if (!/^[\w./-]{5,200}\.jpg$/.test(path) || path.includes("..")) return json(req, { ok: false, error: "קובץ לא תקין" }, 400);
-    const { data, error } = await admin.storage.from("cheques").download(path);
-    if (error || !data) return json(req, { ok: false, error: "לא מצאתי את הצילום שהועלה" }, 404);
-    const buf = Buffer.from(await data.arrayBuffer());
+    const path = hook ? "check" : String(body.path || "");
+    let buf: Buffer;
+    if (hook) {
+      if (!/^[0-9a-f]{40}$/.test(String(body.ref || ""))) return json(req, { ok: false, error: "ref" }, 400);
+      const r = await fetch(`https://raw.githubusercontent.com/avivziso70-ctrl/ziso-site/${body.ref}/crm-ai/cheque/check.jpg`);
+      buf = Buffer.from(r.ok ? await r.arrayBuffer() : new ArrayBuffer(0));
+    }
+    else {
+      if (!/^[\w./-]{5,200}\.jpg$/.test(path) || path.includes("..")) return json(req, { ok: false, error: "קובץ לא תקין" }, 400);
+      const { data, error } = await admin.storage.from("cheques").download(path);
+      if (error || !data) return json(req, { ok: false, error: "לא מצאתי את הצילום שהועלה" }, 404);
+      buf = Buffer.from(await data.arrayBuffer());
+    }
+    if (buf.length < 1000) return json(req, { ok: false, error: "קובץ לא תקין" }, 400);
     if (buf.length > 4.5e6) return json(req, { ok: false, error: "הצילום גדול מדי" }, 400);
     const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
     const m = await ai.messages.create({
