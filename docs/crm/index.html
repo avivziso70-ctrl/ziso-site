@@ -242,6 +242,42 @@ details.sect:not([open]){gap:0}
 .asklog .act .acts .btn{min-height:52px;flex:1;min-width:120px}
 .asklog .act .hint{color:var(--mute);font-size:14px;margin:10px 0 0}
 .asklog .act.off{border-color:var(--line);opacity:.7}.asklog .act.done{border-color:var(--green)}
+/* Motion in the chat (Aviv 30.11.2026: beautiful animations, always). Light on purpose: only transform and opacity, under
+   half a second, every keyframe starts from the hidden state so "no animation" simply shows the final picture. */
+@keyframes askIn{from{opacity:0;transform:translateY(10px)}}
+@keyframes askPop{from{transform:scale(.96)}60%{transform:scale(1.015)}}
+@keyframes askDots{0%,80%,100%{opacity:.3;transform:none}40%{opacity:1;transform:translateY(-3px)}}
+@keyframes askUp{from{opacity:0;transform:translateY(28px)}}
+@keyframes askDown{to{opacity:0;transform:translateY(28px)}}
+@keyframes askRing{from{opacity:0;transform:scale(.55)}}
+@keyframes askTick{from{stroke-dashoffset:48}}
+@keyframes askBeat{50%{opacity:.3}}
+.asklog .rise{animation:askIn .26s cubic-bezier(.2,.7,.2,1) both}
+.asklog .act.did{animation:askPop .34s ease-out both}
+.asklog .msg.wait .dots{display:inline-flex;gap:4px;margin-inline-start:8px;vertical-align:middle}
+.asklog .msg.wait .dots i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:askDots 1.1s infinite}
+.asklog .msg.wait .dots i:nth-child(2){animation-delay:.15s}.asklog .msg.wait .dots i:nth-child(3){animation-delay:.3s}
+.asklog .btn,.askpay .btn{transition:transform .12s ease,background-color .15s ease,border-color .15s ease}
+.asklog .btn:active,.askpay .btn:active{transform:scale(.97)}
+.asklog .act{transition:border-color .3s ease,opacity .3s ease}
+.asklog .act .paywait{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:600}
+.asklog .act .paywait i{width:10px;height:10px;border-radius:50%;background:var(--amber);animation:askBeat 1.4s ease-in-out infinite}
+.asklog .act .done.paid{display:flex;align-items:center;gap:10px;font-size:17px}
+.asklog .act .done.paid svg{flex:none;width:30px;height:30px}
+.tick circle{fill:none;stroke:var(--green);stroke-width:4;transform-origin:center;animation:askRing .35s ease-out both}
+.tick path{fill:none;stroke:var(--green);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:48;animation:askTick .45s .22s ease-out both}
+/* The card form of a charge, inside the chat box (Aviv 30.11.2026: never an outside page). It lies over the conversation
+   and is not part of the log, because the log is redrawn on every answer and a redraw would empty the card fields. */
+.askbox{position:relative}
+.askpay{position:absolute;inset:0;z-index:3;background:var(--surface);display:grid;grid-template-rows:auto minmax(0,1fr);animation:askUp .3s cubic-bezier(.2,.7,.2,1) both}
+.askpay.out{animation:askDown .2s ease-in both}
+.askpay-body{overflow:auto;padding:16px;display:grid;gap:14px;align-content:start;--zp-ink:var(--ink);--zp-mute:var(--mute);--zp-line:var(--line);--zp-accent:var(--brass);--zp-surface:var(--surface)}
+.askpay-body > .btn{min-height:52px}
+.askpay-body .warn{color:var(--amber);margin:0;font-weight:600}
+.askpay-ok{display:grid;justify-items:center;gap:10px;text-align:center;padding:48px 16px}
+.askpay-ok svg{width:104px;height:104px}
+.askpay-ok b{font-size:28px}.askpay-ok span{color:var(--mute);font-size:17px}
+@media (prefers-reduced-motion:reduce){.asklog .rise,.asklog .act.did,.asklog .msg.wait .dots i,.asklog .act .paywait i,.askpay,.askpay.out,.tick circle,.tick path{animation:none !important}}
 .asklog .who a.btn{color:inherit;text-decoration:none}
 #askCamLbl{flex:none;min-width:52px;padding:0 14px}#askCamLbl:focus-within{outline:2px solid var(--brass);outline-offset:2px}
 #askCam{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -516,6 +552,15 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
     <div id="askHear" class="hidden" role="status"></div>
     <form id="askForm" autocomplete="off"><button class="btn hidden" type="button" id="askMic" aria-label="לשאול בקול" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><label class="btn" id="askCamLbl" aria-label="לצלם חשבונית או תעודת משלוח של ספק"><svg class="ic" aria-hidden="true"><use href="#i-cam"/></svg><input type="file" id="askCam" accept="image/*,application/pdf" capture="environment"></label><textarea id="askQ" rows="1" placeholder="לשאול או לבקש" aria-label="שאלה או בקשה לקלוד"></textarea><button class="btn brass" type="submit" id="askSend">שליחה</button></form>
     <p class="small muted">שום דבר לא נוצר לפני שלוחצים "אשר". קלוד לא שולח כלום ללקוחות. הכל נשמר ביומן המערכת.</p>
+    <div id="askPay" class="askpay hidden" role="group" aria-labelledby="askPayTitle">
+      <div class="askhead"><h2 id="askPayTitle" tabindex="-1">חיוב באשראי</h2><button class="btn small" type="button" id="askPayBack">חזרה לשיחה</button></div>
+      <div class="askpay-body">
+        <div id="askPayForm"></div>
+        <div id="askPayOk" class="askpay-ok hidden" role="status"><svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="M19 33l9 9 17-19"/></svg><b id="askPayOkT"></b><span>התשלום אושר בטרנזילה</span></div>
+        <p id="askPayErr" class="warn hidden" role="alert"></p>
+        <button class="btn" type="button" id="askPayWa">הלקוח לא כאן? לשלוח לו קישור לתשלום</button>
+      </div>
+    </div>
   </div>
 </div>
 <div id="docSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="docTitle">
@@ -657,6 +702,7 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="piggy.js?v=1811"></script>
+<script src="../pay/pay.js?v=1811b"></script>
 <script src="account.js?v=1911"></script>
 <script>
 (function () {
@@ -1140,7 +1186,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape') return;
   var m = document.querySelector('.lightbox') || document.querySelector('.menu');
   if (m) { m.remove(); if (lastFocus && lastFocus.focus) lastFocus.focus(); return; }
-  if (!$('askSheet').classList.contains('hidden')) { askClose(); return; }
+  if (!$('askSheet').classList.contains('hidden')) { if (!$('askPay').classList.contains('hidden')) { askPayShut(); askRender(); } else askClose(); return; }
   if (!$('notifPanel').classList.contains('hidden')) { notifOpen(false); $('bellBtn').focus(); return; }
   if (!$('musicPanel').classList.contains('hidden')) { musicOpen(false); $('musicBtn').focus(); return; }
   if (!$('docSheet').classList.contains('hidden')) { $('docClose').click(); return; }
@@ -1779,18 +1825,90 @@ function aiFn(body, fn) {
    the regular screens use. The camera button sends a supplier's invoice or delivery note to crm-receive, exactly as
    the "הגיעה סחורה" screen does. The conversation lives in memory only and is gone on reload or "שיחה חדשה". ---------- */
 var askHist = [], askBusy = false, askWait = '';
+var askShown = 0, askWaitOn = false; // what the log already showed, so only new messages and cards move in
 var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה ההובלות השבוע?', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
 function askActHtml(a, mi, ai) {
-  var st = a.state || 'new', k = mi + ':' + ai;
-  var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
+  var st = a.state || 'new', k = mi + ':' + ai, wait = st === 'done' && a.pay && a.pay.status !== 'paid', pop = a.pop; delete a.pop;
+  var h = '<div class="act ' + (wait ? '' : st === 'done' ? 'done' : st === 'off' ? 'off' : '') + (pop ? ' did' : '') + (a.fresh ? ' rise' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
   if (a.kind === 'go') return h + '<div class="acts"><a class="btn brass" href="' + esc((a['do'] || {}).href || '#') + '">' + esc((a['do'] || {}).label || 'לפתוח') + '</a></div></div>';
   if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
+  /* a card charge: until Tranzila confirms it, the card says so and offers the card form (inside the chat) again */
+  else if (wait) h += '<p class="paywait"><i></i>' + esc(a.msg || 'ממתין לתשלום.') + '</p><div class="acts">' +
+    (a.pay.token && window.ZisoPay ? '<button class="btn brass" type="button" data-pay="' + k + '">להקליד את הכרטיס</button>' : '<a class="btn brass" href="' + esc(a.link || '#') + '" target="_blank" rel="noopener">לפתוח את דף התשלום</a>') +
+    '<button class="btn" type="button" data-paywa="' + k + '">לשלוח קישור ללקוח</button></div>';
+  else if (st === 'done' && a.pay) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'שולם.') + '</span></p>';
   else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
   else if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p><div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
   else h += '<p class="hint">בוטל. לא נוצר כלום.</p>';
   return h + '</div>';
+}
+var TICK = '<svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="M19 33l9 9 17-19"/></svg>';
+/* ---------- a card charge inside the chat box. The card fields live only in Tranzila's frame (pay.js); this page never
+   sees them. "Paid" is decided on the server; here we only watch the request's status. ---------- */
+var askPayH = null, askPayA = null, askPayT = null;
+function askPayLive(a) { return askHist.some(function (m) { return (m.actions || []).indexOf(a) >= 0; }); }
+function askPayOpen(a) {
+  if (!a || !a.pay || a.pay.status === 'paid' || !a.pay.token || !window.ZisoPay) return;
+  if (askPayH) { askPayH.destroy(); askPayH = null; }
+  clearTimeout(askPayT); askPayA = a;
+  $('askPayTitle').textContent = 'חיוב באשראי: ' + ((a['do'] || {}).cust_name || 'לקוח');
+  $('askPayOk').classList.add('hidden'); $('askPayErr').classList.add('hidden'); $('askPayForm').classList.remove('hidden'); $('askPayWa').classList.remove('hidden');
+  $('askPay').classList.remove('hidden', 'out');
+  askPayH = ZisoPay.mount($('askPayForm'), { pay: a.pay.token,
+    onPaid: function () { askPayPaid(a); },
+    onError: function (msg) { $('askPayForm').classList.add('hidden'); $('askPayErr').textContent = (msg || 'טופס התשלום לא נפתח.') + ' אפשר לחזור לשיחה ולנסות שוב.'; $('askPayErr').classList.remove('hidden'); } });
+  $('askPayTitle').focus();
+}
+function askPayShut() {
+  clearTimeout(askPayT); if (askPayH) { askPayH.destroy(); askPayH = null; }
+  askPayA = null; var el = $('askPay'); if (el.classList.contains('hidden')) return;
+  el.classList.add('out'); setTimeout(function () { el.classList.add('hidden'); el.classList.remove('out'); }, 190);
+  $('askQ').focus();
+}
+/* watches the request for as long as the conversation is open: also catches a customer who paid from the link */
+function askPayWatch(a) {
+  var n = 0; clearInterval(a.pay.timer);
+  a.pay.timer = setInterval(function () {
+    if (++n > 240 || a.pay.status === 'paid' || !askPayLive(a)) return clearInterval(a.pay.timer);
+    if (document.hidden) return;
+    sb.from('crm_pay_requests').select('status').eq('pr_id', a.pay.pr_id).maybeSingle().then(function (r) { if (r.data && r.data.status === 'paid') askPayPaid(a); });
+  }, 5000);
+}
+function askPayPaid(a) {
+  if (!a.pay || a.pay.status === 'paid') return;
+  var d = a['do'] || {}, name = d.cust_name || 'הלקוח';
+  a.pay.status = 'paid'; clearInterval(a.pay.timer); a.pop = true;
+  a.msg = 'שולם ✓ ' + money(a.pay.amount) + (d.deal_no ? '. נרשם בהזמנה ' + d.deal_no : '') + '. ' + (d.goods_taken ? 'המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'המשרד קיבל משימה להוציא קבלה.');
+  /* a link that waited in the customer's WhatsApp draft must not go out after the money came in */
+  if (a.pay.drafted && drafts[a.pay.drafted] && a.linkText) {
+    drafts[a.pay.drafted] = drafts[a.pay.drafted].replace(a.linkText, '').replace(/\n{3,}/g, '\n\n').trim(); storeDrafts();
+    if (cur === a.pay.drafted) { $('draft').value = drafts[a.pay.drafted]; autosize(); }
+  }
+  a.link = null; a.phone = null;
+  var m = askHist.filter(function (x) { return (x.actions || []).indexOf(a) >= 0; })[0];
+  if (m) m.optsNew = true;
+  if (m) m.choices = ['לשלוח ל' + name + ' את הקבלה בוואטסאפ'].concat(d.deal_no ? ['מה נשאר לסגור בהזמנה ' + d.deal_no + '?'] : ['מה עוד פתוח אצל ' + name + '?']);
+  if (navigator.vibrate) navigator.vibrate(200);
+  if (window.zisoPiggy) zisoPiggy();
+  if (askPayA === a && !$('askPay').classList.contains('hidden')) {
+    if (askPayH) { askPayH.destroy(); askPayH = null; }
+    $('askPayForm').classList.add('hidden'); $('askPayWa').classList.add('hidden'); $('askPayErr').classList.add('hidden');
+    $('askPayOkT').textContent = 'שולם ' + money(a.pay.amount); $('askPayOk').classList.remove('hidden');
+    askPayT = setTimeout(function () { askPayShut(); askRender(); }, 1900);
+  } else askRender();
+}
+/* the customer is not in the showroom: the payment link goes into the draft of the chat with them, and staff press send */
+function askPayWa(a) {
+  if (!a || !a.pay || a.pay.status === 'paid' || !a.link) return;
+  var d = a['do'] || {}, c = convs.filter(function (x) { return String(x.phone || '').slice(-9) === d.tail9; })[0];
+  if (!c) { if (navigator.clipboard) navigator.clipboard.writeText(a.linkText || a.link).then(function () { toast('הקישור הועתק. מדביקים אותו בוואטסאפ ללקוח'); }, function () { toast('לא הצלחתי להעתיק'); }); return; }
+  if (a.pay.drafted !== c.phone) { drafts[c.phone] = (drafts[c.phone] ? drafts[c.phone] + '\n' : '') + a.linkText; storeDrafts(); a.pay.drafted = c.phone; }
+  if (askPayA === a) askPayShut();
+  askClose(); go('chat', c.phone);
+  if (cur === c.phone) { $('draft').value = drafts[c.phone]; autosize(); }
+  toast('הקישור מחכה בטיוטה. נשאר ללחוץ שליחה');
 }
 function askEnsureCust(d) {
   if (!d.tail9) return Promise.resolve();
@@ -1811,19 +1929,20 @@ function askDo(a) {
   if (a.kind === 'note') return askEnsureCust(d).then(function () {
     return sb.from('crm_notes').insert({ tail9: d.tail9, text: d.text, by: me.email });
   }).then(function (r) { if (r.error) throw r.error; sb.rpc('crm_log', { p_action: 'bot_note', p_tail9: d.tail9, p_detail: {} }); return 'ההערה נשמרה בתיק.'; });
+  /* A card charge (Aviv 30.11.2026: everything happens inside the chat box, never an outside page). The request is made,
+     tied to the money records exactly as the till does, and the card form opens here. The row counts as paid only after
+     Tranzila confirms; its trigger then opens the receipt task. A customer who is not here gets the link, by one button. */
   if (a.kind === 'pay') return payFn({ action: 'create', tail9: d.tail9, amount: d.amount, description: d.description || undefined, payments: d.payments || 1 }).then(function (j) {
-    if (!j || !j.ok) throw new Error((j && j.error) || 'הקישור לא נוצר');
-    var link = j.page_link || j.pr_link, txt = payText(j.amount || d.amount, link);
-    a.link = link; a.linkText = txt; a.href = link; a.hrefText = 'להקליד את הכרטיס כאן'; a.blank = true;
-    sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: j.payments || d.payments || 1, deal_no: d.deal_no || null } });
-    /* tied to the customer's order exactly as the order page does: the row counts as paid only after Tranzila confirms,
-       and then its trigger opens the receipt task */
-    if (d.deal_id && j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: 'הזמנה ' + d.deal_no, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, payments: Number(j.payments) || 1, pay_pr_id: String(j.pr_id) }).then(function (r) { if (r.error) toast('הקישור נוצר, אבל לא נקשר להזמנה. לרשום את התשלום בהזמנה ידנית.'); });
-    var c = convs.filter(function (x) { return String(x.phone || '').slice(-9) === d.tail9; })[0];
-    if (!c) return 'דף התשלום מוכן. אפשר להקליד את הכרטיס כאן, או להעתיק את הקישור ולשלוח ללקוח.';
-    drafts[c.phone] = (drafts[c.phone] ? drafts[c.phone] + '\n' : '') + txt; storeDrafts(); a.phone = c.phone;
-    if (cur === c.phone) { $('draft').value = drafts[c.phone]; autosize(); }
-    return 'דף התשלום מוכן. לקוח באולם: מקלידים את הכרטיס כאן. לקוח מרחוק: הקישור מחכה בטיוטה בשיחה איתו, נשאר לשלוח.';
+    if (!j || !j.ok) throw new Error((j && j.error) || 'החיוב לא נפתח');
+    var link = j.page_link || j.pr_link, got = Number(j.payments) || 1;
+    a.pay = { token: j.pay_token || '', pr_id: String(j.pr_id || ''), amount: j.amount || d.amount, status: 'wait' };
+    a.link = link; a.linkText = payText(j.amount || d.amount, link);
+    sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: got, deal_no: d.deal_no || null, in_chat: true } });
+    var why = d.deal_no ? 'הזמנה ' + d.deal_no : String(d.description || '').trim().length >= 3 ? String(d.description).trim() : 'חיוב באשראי';
+    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, payments: got, pay_pr_id: String(j.pr_id) }).then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); });
+    if (a.pay.pr_id) askPayWatch(a);
+    setTimeout(function () { askPayOpen(a); }, 60);
+    return 'ממתין לתשלום. אף אחד עוד לא חויב.' + ((d.payments || 1) > 1 && got === 1 ? ' שימו לב: טרנזילה לא אישרה תשלומים, החיוב הוא בתשלום אחד.' : got > 1 ? ' את מספר התשלומים (עד ' + got + ') בוחרים בטופס הכרטיס.' : '');
   });
   /* A new order: the same crm_deals row the order page creates. A product that was not in any price list is first kept in
      the supplier price list (crm_item_learn), so the line carries a real catalog id and the next search finds it. */
@@ -1987,12 +2106,15 @@ function askOpen(voice) { lastFocus = document.activeElement; $('askSheet').clas
 function askClose() { askQuiet(); $('askSheet').classList.add('hidden'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 function askRender() {
   var log = $('askLog');
+  var isNew = function (mi) { return mi >= askShown ? ' rise' : ''; };
   log.innerHTML = askHist.length ? askHist.map(function (m, mi) {
-    if (m.role === 'user') return '<div class="msg q">' + esc(m.content) + '</div>';
-    return '<div class="msg a' + (m.err ? ' err' : '') + '">' + esc(m.content) + (m.people && m.people.length ? '<div class="who">' + m.people.map(function (p) { return '<button class="btn small" type="button" data-t9="' + esc(p.tail9) + '">כרטיס: ' + esc(p.name) + '</button>'; }).join('') + '</div>' : '') + (m.recv ? '<div class="who"><a class="btn small" href="receive.html">לפתוח בקליטת סחורה</a></div>' : '') + '</div>' +
+    if (m.role === 'user') return '<div class="msg q' + isNew(mi) + '">' + esc(m.content) + '</div>';
+    (m.actions || []).forEach(function (a) { a.fresh = mi >= askShown; });
+    return '<div class="msg a' + (m.err ? ' err' : '') + isNew(mi) + '">' + esc(m.content) + (m.people && m.people.length ? '<div class="who">' + m.people.map(function (p) { return '<button class="btn small" type="button" data-t9="' + esc(p.tail9) + '">כרטיס: ' + esc(p.name) + '</button>'; }).join('') + '</div>' : '') + (m.recv ? '<div class="who"><a class="btn small" href="receive.html">לפתוח בקליטת סחורה</a></div>' : '') + '</div>' +
       (m.actions || []).map(function (a, ai) { return askActHtml(a, mi, ai); }).join('') +
-      (m.choices && m.choices.length && mi === askHist.length - 1 && !askBusy && !(m.actions || []).some(function (a) { return a.kind !== 'go' && (!a.state || a.state === 'new' || a.state === 'busy' || a.state === 'fail'); }) ? '<div class="opts" role="group" aria-label="תשובות מוכנות">' + m.choices.map(function (c) { return '<button class="btn" type="button" data-opt="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '');
-  }).join('') + (askBusy ? '<div class="msg a wait">' + esc(askWait || 'קלוד בודק במערכת…') + '</div>' : '') : '<div class="empty">אפשר לשאול כל דבר על העסק, לבקש משימה, הערה, קישור לתשלום או חשבונית, ולצלם חשבונית או תעודת משלוח של ספק.</div>';
+      (m.choices && m.choices.length && mi === askHist.length - 1 && !askBusy && !(m.actions || []).some(function (a) { return a.kind !== 'go' && (!a.state || a.state === 'new' || a.state === 'busy' || a.state === 'fail'); }) ? '<div class="opts' + (mi >= askShown || m.optsNew ? ' rise' : '') + '" role="group" aria-label="תשובות מוכנות">' + m.choices.map(function (c) { return '<button class="btn" type="button" data-opt="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '');
+  }).join('') + (askBusy ? '<div class="msg a wait' + (askWaitOn ? '' : ' rise') + '">' + esc(askWait || 'קלוד בודק במערכת…') + '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>' : '') : '<div class="empty">אפשר לשאול כל דבר על העסק, לבקש משימה, הערה, קישור לתשלום או חשבונית, ולצלם חשבונית או תעודת משלוח של ספק.</div>';
+  askShown = askHist.length; askWaitOn = askBusy; askHist.forEach(function (m) { delete m.optsNew; });
   log.scrollTop = log.scrollHeight;
   $('askChips').classList.toggle('hidden', askHist.length > 0);
   $('askSend').disabled = askBusy; $('askCam').disabled = askBusy;
@@ -2075,14 +2197,18 @@ $('askLog').addEventListener('click', function (e) {
   if (b.dataset.t9) { askClose(); go('card', b.dataset.t9); }
   else if (b.dataset.opt) askSend(b.dataset.opt);
   else if (b.dataset.ok) askApprove(b.dataset.ok);
+  else if (b.dataset.pay) askPayOpen(askActAt(b.dataset.pay));
+  else if (b.dataset.paywa) askPayWa(askActAt(b.dataset.paywa));
   else if (b.dataset.no) { var a = askActAt(b.dataset.no); if (a && a.state !== 'busy' && a.state !== 'done') { a.state = 'off'; askRender(); } }
   else if (b.dataset.chat) { askClose(); go('chat', b.dataset.chat); }
   else if (b.dataset.copy) { var c = askActAt(b.dataset.copy); if (c && c.link && navigator.clipboard) navigator.clipboard.writeText(c.linkText || c.link).then(function () { toast('הועתק'); }, function () { toast('לא הצלחתי להעתיק'); }); }
 });
+$('askPayBack').addEventListener('click', function () { askPayShut(); askRender(); });
+$('askPayWa').addEventListener('click', function () { askPayWa(askPayA); });
 $('askCam').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; askPhoto(f); });
 $('askForm').addEventListener('submit', function (e) { e.preventDefault(); askSend($('askQ').value); });
 $('askQ').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && deskKeys()) { e.preventDefault(); askSend($('askQ').value); } });
-$('askNew').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askPre = ''; askChipsDraw(); askRender(); $('askQ').focus(); });
+$('askNew').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askShown = 0; askPre = ''; askChipsDraw(); askRender(); $('askQ').focus(); });
 $('askClose').addEventListener('click', askClose);
 $('askSheet').addEventListener('click', function (e) { if (e.target === $('askSheet')) askClose(); });
 $('deskAsk').addEventListener('click', function () { askOpen(); });
