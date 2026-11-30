@@ -113,6 +113,9 @@ var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
 var FN = SB_URL + '/functions/v1/crm-receive', BUCKET = 'goods-receipts', MAX = 4;
 var $ = function (id) { return document.getElementById(id); };
+/* ready reasons, so the office taps instead of typing (Aviv 30.11.2026) */
+function whyChips(inputId, list) { return '<div class="row" style="flex-wrap:wrap;gap:6px;margin:0 0 8px">' + list.map(function (t) { return '<button class="btn small" type="button" data-fill="' + inputId + '">' + esc(t) + '</button>'; }).join('') + '</div>'; }
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-fill]'); if (!b) return; var i = document.getElementById(b.dataset.fill); if (i) { i.value = b.textContent; i.dispatchEvent(new Event('input', { bubbles: true })); } });
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function money(n) { return '₪' + Number(n || 0).toLocaleString('he-IL', { maximumFractionDigits: 2 }); }
 function qn(n) { return Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }); }
@@ -517,13 +520,13 @@ function onInv(e) {
       var bad = (x && !x.error && x.data) || [];
       var btns = '<div class="row" style="margin-top:8px"><button class="btn small brass" type="button" data-iact="ok2" data-id="' + id + '">' + (bad.length ? 'לאשר בכל זאת' : 'כן, לאשר') + '</button><button class="btn small" type="button" data-iact="x" data-id="' + id + '">ביטול</button></div>';
       slot.innerHTML = bad.length
-        ? '<p class="err" style="margin:10px 0 4px">לא תואם להזמנת הרכש:</p><ul style="margin:0 0 8px;padding-inline-start:18px">' + bad.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><label class="f">למה לאשר בכל זאת?<input type="text" id="okWhy' + id + '" maxlength="200" autocomplete="off"></label>' + btns + '<p class="err" id="okE' + id + '" role="alert" style="margin:6px 0 0"></p>'
+        ? '<p class="err" style="margin:10px 0 4px">לא תואם להזמנת הרכש:</p><ul style="margin:0 0 8px;padding-inline-start:18px">' + bad.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><p style="font-weight:600;margin:0 0 6px">למה לאשר בכל זאת?</p>' + whyChips('okWhy' + id, ['בדקתי מול הספק, זה נכון', 'המחיר התעדכן אצל הספק', 'זו הכמות שהגיעה בפועל', 'זו לא סחורה: שירות או הוצאה']) + '<label class="f">או לכתוב<input type="text" id="okWhy' + id + '" maxlength="200" autocomplete="off"></label>' + btns + '<p class="err" id="okE' + id + '" role="alert" style="margin:6px 0 0"></p>'
         : '<p style="margin:10px 0 6px">לאשר את החשבונית על ' + money(v.total) + '? אחרי האישור אי אפשר לתקן אותה, רק לדחות.</p>' + btns;
       if (bad.length) $('okWhy' + id).focus();
     }, function () { b.disabled = false; });
     return;
   }
-  if (a === 'no') { slot.innerHTML = '<label class="f">למה דוחים את החשבונית?<input type="text" id="why' + id + '" maxlength="200" autocomplete="off"></label><div class="row" style="margin-top:8px"><button class="btn small red" type="button" data-iact="no2" data-id="' + id + '">לדחות</button><button class="btn small" type="button" data-iact="x" data-id="' + id + '">ביטול</button></div><p class="err" id="whyE' + id + '" role="alert" style="margin:6px 0 0"></p>'; $('why' + id).focus(); return; }
+  if (a === 'no') { slot.innerHTML = '<p style="font-weight:600;margin:0 0 6px">למה דוחים את החשבונית?</p>' + whyChips('why' + id, ['חשבונית כפולה', 'לא הזמנו את זה', 'המחיר לא נכון', 'הסחורה לא הגיעה']) + '<label class="f">או לכתוב<input type="text" id="why' + id + '" maxlength="200" autocomplete="off"></label><div class="row" style="margin-top:8px"><button class="btn small red" type="button" data-iact="no2" data-id="' + id + '">לדחות</button><button class="btn small" type="button" data-iact="x" data-id="' + id + '">ביטול</button></div><p class="err" id="whyE' + id + '" role="alert" style="margin:6px 0 0"></p>'; $('why' + id).focus(); return; }
   if (a === 'x') { slot.innerHTML = ''; return; }
   if (a === 're') {
     if (invBusy) return; invBusy = true; b.disabled = true;

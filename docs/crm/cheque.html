@@ -55,6 +55,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
 .go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
 .go[disabled]{opacity:.6}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.chips:empty{display:none}
+.chip{font:inherit;font-size:17px;font-weight:600;min-height:48px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
 .go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
 a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .shot{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#000;cursor:zoom-in}
@@ -122,10 +125,10 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 <main id="wrap" class="hidden">
   <div class="box" id="listBoxB"></div>
   <div class="box">
-    <div id="inBox"><label for="pName">מי הלקוח</label><input id="pName" autocomplete="off"><p class="muted small" id="dealLine" style="margin-top:6px"></p>
+    <div id="inBox"><label for="pName">מי הלקוח</label><div class="chips" id="pplC" role="group" aria-label="לקוחות עם הזמנה פתוחה"></div><input id="pName" autocomplete="off" placeholder="לבחור למעלה, או לכתוב שם"><p class="muted small" id="dealLine" style="margin-top:6px"></p>
       <span style="font-weight:600;display:block;margin:12px 0 6px" id="gL">הלקוח לקח סחורה היום?</span>
       <div class="grid2" role="group" aria-labelledby="gL"><button type="button" class="opt" data-g="no" aria-pressed="false">לא לקח</button><button type="button" class="opt" data-g="yes" aria-pressed="false">כן, לקח</button></div>
-      <div id="gBox" class="hidden" style="margin-top:10px"><label for="gText">מה בדיוק לקח</label><input id="gText" autocomplete="off" placeholder="למשל: 2 ברזים וכיור"></div></div>
+      <div id="gBox" class="hidden" style="margin-top:10px"><div class="chips" id="leftC" role="group" aria-label="מה עוד לא נמסר בהזמנה"></div><label for="gText">מה בדיוק לקח</label><input id="gText" autocomplete="off" placeholder="למשל: 2 ברזים וכיור"></div></div>
     <div id="outBox" class="hidden"><label for="pSup">לאיזה ספק</label><select id="pSup"></select></div>
     <div class="err" id="saveErr" role="alert"></div>
     <button class="go" type="button" id="saveBtn">לשמור</button>
@@ -181,7 +184,7 @@ function start() {
   });
 }
 function reset() {
-  list = []; cur = null; dir = deal ? 'in' : null; $('pSup').value = ''; took = null; $('gText').value = ''; $('gBox').classList.add('hidden'); document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+  list = []; cur = null; pick = null; dir = deal ? 'in' : null; $('pSup').value = ''; took = null; $('gText').value = ''; $('gBox').classList.add('hidden'); document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
   $('forLine').textContent = deal ? 'תשלום על הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : '') : '';
   $('pName').value = deal && deal.customer_name ? deal.customer_name : ''; $('shootErr').textContent = ''; drawList(); show('shoot');
 }
@@ -277,11 +280,27 @@ function openWrap() {
   $('inBox').classList.toggle('hidden', out); $('outBox').classList.toggle('hidden', !out); $('saveErr').textContent = '';
   $('dealLine').textContent = deal ? 'נרשם על הזמנה ' + deal.deal_no : '';
   $('saveBtn').textContent = list.length === 1 ? 'לשמור את הצ׳ק' : 'לשמור ' + list.length + ' צ׳קים';
+  if (!out && !deal && !pick) { var nm0 = $('pName').value.trim(); pplLoad(nm0.length >= 2 ? nm0 : ''); }
   show('wrap');
 }
 $('moreBtn').addEventListener('click', function () { show('shoot'); });
+/* who gave the cheque: a tap instead of typing (Aviv 30.11.2026). Customers with an open order, latest first; two typed
+   letters narrow the list. The chosen order is saved with the cheque and offers its undelivered lines as the goods. */
+var ppl = [], pick = null, pplT = null;
+function pplLoad(q) { if (deal) return; sb.rpc('crm_pay_people', { p_q: q || null }).then(function (r) { if (r.error || !me) return; ppl = r.data || []; if (q && !ppl.length) return pplLoad(''); pplDraw(); }); }
+function pplDraw() {
+  $('pplC').innerHTML = pick || deal ? '' : ppl.slice(0, 8).map(function (x, i) { return '<button type="button" class="chip" data-ppl="' + i + '">' + esc(x.name) + (x.deal_no ? ' · ' + esc(x.deal_no) : '') + '</button>'; }).join('');
+  if (!deal) $('dealLine').textContent = pick && pick.deal_no ? 'נרשם על הזמנה ' + pick.deal_no : '';
+  $('leftC').innerHTML = pick && (pick.left || []).length ? pick.left.slice(0, 12).map(function (l, i) { return '<button type="button" class="chip" data-left="' + i + '" aria-pressed="false">' + esc((Number(l.q) || 1) + ' × ' + l.d) + '</button>'; }).join('') : '';
+}
+$('pplC').addEventListener('click', function (e) { var b = e.target.closest('[data-ppl]'); if (!b) return; pick = ppl[Number(b.dataset.ppl)]; if (!pick) return; $('pName').value = pick.name; $('saveErr').textContent = ''; pplDraw(); });
+$('leftC').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-left]'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  $('gText').value = Array.prototype.filter.call($('leftC').children, function (x) { return x.getAttribute('aria-pressed') === 'true'; }).map(function (x) { return x.textContent; }).join(', '); $('saveErr').textContent = '';
+});
+$('pName').addEventListener('input', function () { var v = this.value.trim(); if (pick && v !== pick.name) { pick = null; pplDraw(); } clearTimeout(pplT); pplT = setTimeout(function () { pplLoad(v.length >= 2 ? v : ''); }, 250); });
 var took = null;
-document.querySelectorAll('[data-g]').forEach(function (b) { b.addEventListener('click', function () { took = b.dataset.g === 'yes'; document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('gBox').classList.toggle('hidden', !took); $('saveErr').textContent = ''; if (took) $('gText').focus(); }); });
+document.querySelectorAll('[data-g]').forEach(function (b) { b.addEventListener('click', function () { took = b.dataset.g === 'yes'; document.querySelectorAll('[data-g]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('gBox').classList.toggle('hidden', !took); $('saveErr').textContent = ''; if (took && !$('leftC').children.length) $('gText').focus(); }); });
 $('saveBtn').addEventListener('click', function () {
   if (busy || !list.length) return;
   var out = list[0].dir === 'out', name = out ? (suppliers.filter(function (s) { return s.id === $('pSup').value; })[0] || {}).name || '' : $('pName').value.trim();
@@ -289,7 +308,7 @@ $('saveBtn').addEventListener('click', function () {
   if (!out && took === null) { $('saveErr').textContent = 'לסמן אם הלקוח לקח סחורה היום.'; return; }
   if (!out && took && $('gText').value.trim().length < 3) { $('saveErr').textContent = 'לכתוב מה הלקוח לקח.'; return; }
   busy = true; $('saveBtn').disabled = true; $('saveBtn').textContent = 'שומר…';
-  var body = { direction: list[0].dir, party_name: name, supplier_id: out ? $('pSup').value : '', deal_id: !out && deal ? deal.id : '', tail9: !out && deal && deal.customer_tail9 ? deal.customer_tail9 : '', goods_taken: !out && !!took, goods: !out && took ? $('gText').value.trim() : '',
+  var body = { direction: list[0].dir, party_name: name, supplier_id: out ? $('pSup').value : '', deal_id: out ? '' : deal ? deal.id : pick && pick.deal_id && pick.name === name ? pick.deal_id : '', tail9: out ? '' : deal && deal.customer_tail9 ? deal.customer_tail9 : pick && pick.tail9 && pick.name === name ? pick.tail9 : '', goods_taken: !out && !!took, goods: !out && took ? $('gText').value.trim() : '',
     cheques: list.map(function (x) { return { amount: x.amount, due_date: x.due_date, cheque_no: x.cheque_no, bank: x.bank, branch: x.branch, account: x.account, image_path: x.image_path, read: x.read, fixed: x.fixed }; }) };
   sb.rpc('crm_cheques_save', { p: body }).then(function (r) {
     if (r.error) throw new Error(r.error.message || 'שגיאה');
