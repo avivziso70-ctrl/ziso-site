@@ -1082,7 +1082,7 @@ async function deliveryDone(R: Refs, a: any, C: Ctx) {
   const items = ((row.items || []) as any[]).map((x) => `${Number(x.q)} × ${cut(x.d, 50)}`).join(" · ");
   return addAct(C, { kind: "dlvstep", title: inst ? `ההתקנה אצל ${name} בוצעה` : `הסחורה של ${name} נמסרה${part ? " (חלק)" : ""}`,
     lines: [`הזמנה ${deal.deal_no} · ${inst ? "התקנה" : HOWT[row.how] || "הובלה"}${row.carrier ? " · " + row.carrier : ""}`, ...(inst || !items ? [] : [part ? "נמסר רק חלק: אחרי האישור מסמנים בהזמנה מה בדיוק נמסר" : "מסומן כנמסר: " + items]),
-      inst ? "ההתקנה נסגרת." : "המשרד מקבל משימה להוציא חשבונית מס על מה שנמסר.", ...(note ? ["הערה: " + note] : [])],
+      inst ? "ההתקנה נסגרת" : "המשרד מקבל משימה להוציא חשבונית מס על מה שנמסר", ...(note ? ["הערה: " + note] : [])],
     ...(due > 1 && !inst ? { warn: `נשארה יתרה לגבייה: ${nis2(due)}` } : {}), do: { id: row.id, all: !part, note: note || null, deal_id: deal.id } });
 }
 
