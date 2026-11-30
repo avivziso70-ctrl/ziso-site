@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   if (req.method !== "POST") return json(req, { ok: false, error: "POST" }, 405);
   try {
-    // A server-side check may pass x-hook-token (crm_push_keys) with the photo itself in "image" (base64 JPEG); it saves nothing.
+    // A server-side check may pass x-hook-token (crm_push_keys) and "ref" (a commit of this repo): it reads the made-up sample crm-ai/cheque/check.jpg and saves nothing.
     const hook = req.headers.get("x-hook-token");
     let email = "";
     if (hook) {
@@ -64,7 +64,11 @@ Deno.serve(async (req) => {
     if (body.action !== "read") return json(req, { ok: false, error: "פעולה לא מוכרת" }, 400);
     const path = hook ? "check" : String(body.path || "");
     let buf: Buffer;
-    if (hook) buf = Buffer.from(String(body.image || ""), "base64");
+    if (hook) {
+      if (!/^[0-9a-f]{40}$/.test(String(body.ref || ""))) return json(req, { ok: false, error: "ref" }, 400);
+      const r = await fetch(`https://raw.githubusercontent.com/avivziso70-ctrl/ziso-site/${body.ref}/crm-ai/cheque/check.jpg`);
+      buf = Buffer.from(r.ok ? await r.arrayBuffer() : new ArrayBuffer(0));
+    }
     else {
       if (!/^[\w./-]{5,200}\.jpg$/.test(path) || path.includes("..")) return json(req, { ok: false, error: "קובץ לא תקין" }, 400);
       const { data, error } = await admin.storage.from("cheques").download(path);
