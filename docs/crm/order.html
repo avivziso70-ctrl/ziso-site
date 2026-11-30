@@ -78,11 +78,19 @@ body.shy .cost{display:none!important}
 .cat{margin-top:6px}
 .cat>h3{display:flex;align-items:baseline;gap:8px;font:700 15px var(--body);color:var(--brass);margin:14px 0 2px;padding-bottom:4px;border-bottom:1px solid var(--line2);letter-spacing:.2px}
 .cat>h3 .grow{color:var(--brass)}.cat>h3 .num{color:var(--mute);font-weight:600}
-.ln{display:grid;grid-template-columns:minmax(0,1fr) 92px 112px 104px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 132px 112px 104px 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)}
 .ln .d b{display:block;font-weight:600;line-height:1.3}
 .ln .d .mute{font-size:13px}
 .ln input{min-height:42px;padding:8px 10px;text-align:center}
 .ln .tot{font-weight:700;text-align:left;white-space:nowrap}
+.newp{grid-column:1/-1;background:var(--st-o-bg);color:var(--st-o);border-radius:10px;padding:10px 12px;margin-top:2px}
+.npdone{grid-column:1/-1;margin:0}
+.newp p{margin:0 0 8px}.newp p:empty{display:none}.newp label{font-size:14px;display:block}.newp select,.newp input{display:block;margin-top:3px;min-height:44px;text-align:start}
+.newp select{max-width:100%;width:auto}.newp .row{align-items:flex-end;margin-bottom:8px}
+.stp{display:flex;gap:4px;align-items:stretch}
+.stp input{flex:1;min-width:0;width:auto;padding:8px 2px}
+.stp button{flex:0 0 38px;font:inherit;font-size:22px;font-weight:700;line-height:1;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:inherit;cursor:pointer;padding:0;touch-action:manipulation}
+.chips.big button{font-size:16px;min-height:44px;padding:0 16px}.chips.big{flex-wrap:wrap;overflow:visible}
 .ln .more{grid-column:1/-1;background:var(--raise);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-top:2px}
 .ln .more .row label{font-size:14px;color:var(--mute)}
 .ln .more input,.ln .more select{min-height:40px;width:auto}
@@ -130,7 +138,7 @@ details.sec>.bd{padding:0 16px 16px}
 @media (max-width:720px){
   .ln{grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"d m" "q q";row-gap:6px}
   .ln .d{grid-area:d}.ln .mbtn{grid-area:m}
-  .ln .qwrap{grid-area:q;display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px;align-items:end}
+  .ln .qwrap{grid-area:q;display:grid;grid-template-columns:minmax(128px,1.3fr) 1.1fr auto;gap:8px;align-items:end}
   .ln .lbl{display:block}.ln.colh{display:none}
   .ln .tot{text-align:right;padding-bottom:10px}
   #bar .cost{display:none}
@@ -215,6 +223,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
         <div id="cuFind">
           <div class="row" style="flex-wrap:nowrap"><input id="cuQ" type="search" placeholder="חיפוש לקוח: שם או טלפון" autocomplete="off" aria-label="חיפוש לקוח"><button class="btn brass" id="cuNew" type="button">+ לקוח חדש</button></div>
           <ul id="cuList" class="pick hidden"></ul>
+          <div id="cuRecent" class="hidden"><p class="mute small" style="margin:10px 0 0">כתבו לנו לאחרונה. נגיעה אחת בוחרת:</p><div class="chips big" id="cuChips"></div></div>
         </div>
         <div id="cuShow" class="hidden"></div>
         <form id="cuForm" class="hidden" autocomplete="off">
@@ -261,6 +270,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
       <div class="hd"><h2 id="hNotes">הערות</h2></div>
       <div class="bd form">
         <label class="wide">הערה פנימית לצוות <span class="small">(הלקוח לא רואה)</span><textarea id="inNote" rows="3" maxlength="2000" placeholder="מה חשוב לזכור בהזמנה: העדפות, תיאומים, מה סוכם בטלפון"></textarea></label>
+        <div class="wide chips big" id="inChips" data-into="inNote" style="padding-top:0" aria-label="הערות מוכנות"></div>
         <label class="wide">הערה שהלקוח רואה בראש הדף שלו <span class="small">(לא חובה)</span><textarea id="pubNote" rows="2" maxlength="400" placeholder="למשל: הארון הגיע מוקדם, נתאם אספקה אחת לכל המוצרים"></textarea></label>
       </div>
     </section>
@@ -276,6 +286,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
         <label>טלפון<input id="dvPhone" inputmode="tel" autocomplete="off" class="ltr"></label>
         <label class="wide">כתובת מלאה<input id="dvAddr" autocomplete="off" placeholder="רחוב, מספר, עיר"></label>
         <label class="wide">הערה למסירה (לא חובה)<input id="dvNote" autocomplete="off" placeholder="קומה, קוד כניסה, שעות"></label>
+        <div class="wide chips big" id="dvChips" data-into="dvNote" style="padding-top:0" aria-label="הערות מוכנות"></div>
       </div>
     </div></details>
 
@@ -517,6 +528,7 @@ window.addEventListener('pagehide', function () { flush(); });
 function cuMode(m) {
   $('cuFind').classList.toggle('hidden', m !== 'find'); $('cuShow').classList.toggle('hidden', m !== 'show'); $('cuForm').classList.toggle('hidden', m !== 'form');
   $('cuEdit').classList.toggle('hidden', m !== 'show'); $('cuSwap').classList.toggle('hidden', m !== 'show');
+  if (m === 'find') cuRecent();
 }
 function loadCust() {
   if (!deal.customer_tail9) { cust = null; $('cuQ').value = ''; $('cuList').classList.add('hidden'); cuMode(deal.customer_name ? 'show' : 'find'); drawCu(); return; }
@@ -543,9 +555,26 @@ function drawCu() {
     f('כתובת', [c.address, c.city].filter(Boolean).join(', ')) + f('איש קשר', c.contact_name) + f('לקוח בפריוריטי', c.cust_no, 'ltr') + '</div>' +
     (cust && !cust.email && !cust.vat_id ? '<p class="mute small" style="margin:6px 0 0">חסרים אימייל או ח"פ? "עריכת פרטים".</p>' : '');
 }
+/* least typing (Aviv 30.11.2026): whoever wrote to us last is one tap away; typing a name is the last resort */
+var cuPpl = null;
+function cuRecentShow() { $('cuRecent').classList.toggle('hidden', !(cuPpl && cuPpl.length) || !!$('cuQ').value.trim()); }
+function cuRecent() {
+  if (cuPpl) { cuRecentShow(); return; }
+  cuPpl = [];
+  sb.rpc('crm_inbox', { p_search: null, p_limit: 80 }).then(function (r) {
+    cuPpl = (r.data || []).filter(function (c) { return !c.nc && c.name && c.tail9; }).sort(function (a, b) { return new Date(b.last_ts || 0) - new Date(a.last_ts || 0); }).slice(0, 8);
+    $('cuChips').innerHTML = cuPpl.map(function (c, i) { return '<button type="button" data-cp="' + i + '">' + esc(c.name) + '</button>'; }).join('');
+    cuRecentShow();
+  }, function () { cuPpl = null; });
+}
+$('cuChips').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-cp]'), c = b && cuPpl[Number(b.dataset.cp)]; if (!c) return;
+  useCustomer(c.tail9, c.name, c.phone || '0' + c.tail9, c.cust_no || '');
+  setTimeout(function () { $('q').focus(); }, 50);
+});
 var cuT = null;
 $('cuQ').addEventListener('input', function () {
-  var q = $('cuQ').value.trim(); clearTimeout(cuT);
+  var q = $('cuQ').value.trim(); clearTimeout(cuT); cuRecentShow();
   if (q.length < 2) { $('cuList').classList.add('hidden'); return; }
   cuT = setTimeout(function () {
     sb.rpc('crm_search', { p_q: q, p_limit: 8 }).then(function (r) {
@@ -613,6 +642,7 @@ function drawDv() {
   if (to === 'customer') { if (!dv.name) dv.name = deal.customer_name || ''; if (!dv.phone) dv.phone = fmtPhone(deal.customer_phone || (deal.customer_tail9 ? '0' + deal.customer_tail9 : '')); if (!dv.address && cust && cust.address) dv.address = [cust.address, cust.city].filter(Boolean).join(', '); }
   [['dvName', 'name'], ['dvPhone', 'phone'], ['dvAddr', 'address'], ['dvNote', 'note']].forEach(function (f) { if (document.activeElement !== $(f[0])) $(f[0]).value = dv[f[1]] || ''; });
   $('dvSum').textContent = to === 'customer' ? '· לבית הלקוח' + (dv.address ? ': ' + dv.address : '') : '· לבית העסק';
+  noteChips();
 }
 document.querySelectorAll('input[name=dv]').forEach(function (r) { r.addEventListener('change', function () { deal.deliver_to = r.value; drawDv(); closeAsk(); touch(); }); });
 [['dvName', 'name'], ['dvPhone', 'phone'], ['dvAddr', 'address'], ['dvNote', 'note']].forEach(function (f) { $(f[0]).addEventListener('input', function () { deal.deliver[f[1]] = $(f[0]).value; closeAsk(); touch(); }); });
@@ -908,13 +938,15 @@ function lineHtml(l, i) {
   var pic = l.price_id && picPath[l.price_id];
   var h = '<div class="ln" data-i="' + i + '" data-lid="' + esc(l.lid) + '"><div class="d">' + (pic ? '<button type="button" class="thumb" data-p="' + esc(pic) + '" data-t="' + esc(l.desc) + '" data-m="' + esc([l.sku, l.size, (suppliers[l.supplier_id] || {}).name].filter(Boolean).join(' · ')) + '" aria-label="הגדלת התמונה"><img alt="" loading="lazy"></button>' : '') + '<div class="tx"><b>' + esc(l.desc) + (l.size ? ' ' + esc(l.size) : '') + '</b><span class="mute intl">' + (l.sku ? '<span class="ltr">' + esc(l.sku) + '</span> · ' : '') + esc((suppliers[l.supplier_id] || {}).name || '') + stockTxt(l.sku) +
       '<span class="cost"> · ' + (l.cost == null ? 'עלות לא ידועה' : '<label class="pctl">רווח <input type="number" step="any" inputmode="decimal" class="pct ' + pctCls(l) + '" data-f="pct" value="' + pctOf(l) + '" aria-label="אחוז רווח על העלות"' + (l.so ? ' disabled' : '') + '>%</label> <span class="' + (p < 0 ? 'err' : 'ok') + '" data-o="pr">' + money(p * q) + '</span>') + '</span></span>' + (st ? ' ' + st : '') + (l.note ? '<span class="lnote">✎ ' + esc(l.note) + '</span>' : '') + '</div></div>' +
-    '<div class="qwrap"><label><span class="lbl">כמות' + (l.unit ? ' (' + esc(l.unit) + ')' : '') + '</span><input type="number" min="0.01" step="any" inputmode="decimal" data-f="qty" value="' + esc(l.qty) + '"' + (locked ? ' disabled' : '') + ' aria-label="כמות"></label>' +
+    '<div class="qwrap"><label><span class="lbl">כמות' + (l.unit ? ' (' + esc(l.unit) + ')' : '') + '</span><span class="stp">' + (locked ? '' : '<button type="button" data-step="-1" aria-label="להוריד אחד">−</button>') + '<input type="number" min="0.01" step="any" inputmode="decimal" data-f="qty" value="' + esc(l.qty) + '"' + (locked ? ' disabled' : '') + ' aria-label="כמות">' + (locked ? '' : '<button type="button" data-step="1" aria-label="להוסיף אחד">+</button>') + '</span></label>' +
     '<label><span class="lbl">מחיר ליח\' כולל מע"מ</span><input type="number" min="0" step="any" inputmode="decimal" data-f="sell" value="' + esc(l.sell) + '" aria-label="מחיר ליחידה כולל מע&quot;מ"><span class="cost cunit">עלות ' + (l.cost == null ? '?' : money(l.cost)) + ' ליח\' לפני מע"מ</span></label>' +
     '<span class="tot num" data-o="tot">' + money((Number(l.sell) || 0) * q) + '</span></div>' +
     '<button type="button" class="btn small icon ghost mbtn" data-more="1" aria-expanded="' + open + '" aria-label="עוד על ' + esc(l.desc) + '">⋯</button>';
+  if (npOn(l)) h += npHtml(l);
+  else if (npSaid[l.lid]) h += '<p class="npdone small ' + npSaid[l.lid][0] + '" role="status">' + esc(npSaid[l.lid][1]) + '</p>';
   if (open) h += '<div class="more"><div class="row">' +
       '<label>קטגוריה <select data-f="cat">' + CATS.map(function (c) { return '<option value="' + c[0] + '"' + (l.cat === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></label>' +
-      (l.free ? '<label class="cost">עלות לפני מע"מ <input type="number" min="0" step="any" inputmode="decimal" data-f="cost" value="' + esc(l.cost == null ? '' : l.cost) + '" style="width:110px"></label>' : '') +
+      (l.free && !npOn(l) ? '<label class="cost">עלות לפני מע"מ <input type="number" min="0" step="any" inputmode="decimal" data-f="cost" value="' + esc(l.cost == null ? '' : l.cost) + '" style="width:110px"></label>' : '') +
       (l.delivered_at ? '' : '<label>צפי הגעה <input type="date" data-f="eta" value="' + esc(l.eta || '') + '"></label>') +
       '<label>נמסר (מתוך ' + esc(l.qty) + ') <input type="number" min="0" step="any" inputmode="decimal" data-f="dq" value="' + esc(l.delivered_qty || '') + '" style="width:84px"></label>' +
       (l.delivered_at ? '<span class="st green">נמסר הכול</span>' : Number(l.delivered_qty) > 0 ? '<span class="st yellow">נמסר חלק</span>' : '') + '</div>' +
@@ -924,6 +956,79 @@ function lineHtml(l, i) {
       '<button type="button" class="btn small" data-case-new="1">שינוי / פגום / החזרה</button>' + (locked ? '' : '<button type="button" class="btn small red" data-del="1">הסרה</button>') + '</div>' + caseHtml(l) + '</div>';
   return h + '</div>';
 }
+/* ---------- a new product, straight from the order (Aviv 30.11.2026: "לברר היטב כמה מחיר עלות, מחיר מכירה, אחוזי רווח,
+   ולזכור להבא את המוצר") ----------
+   A line that is not in any price list asks once for the supplier, the supplier's code and our cost. "לשמור את המוצר" keeps
+   it through crm_item_learn (crm-ai/crm_item_learn.sql), so the next search finds it and the line can go on a supplier order.
+   A code that already exists at that supplier ties the line to the price list row and takes the cost from there. Never a guess. */
+var npDraft = {}, npSaid = {}, NP_LAST = 'ziso-np-sup';
+function npOn(l) { return !!l.free && !l.sku && !l.po_no && !l.so; }
+function npSupOptions(cur) {
+  var ids = Object.keys(suppliers), top = [], seen = {}, last = '';
+  try { last = localStorage.getItem(NP_LAST) || ''; } catch (e) { }
+  deal.lines.forEach(function (x) { if (x.supplier_id && suppliers[x.supplier_id] && !seen[x.supplier_id]) { seen[x.supplier_id] = 1; top.push(x.supplier_id); } });
+  if (last && suppliers[last] && !seen[last]) { seen[last] = 1; top.push(last); }
+  var o = function (id) { return '<option value="' + esc(id) + '"' + (String(cur || '') === String(id) ? ' selected' : '') + '>' + esc(suppliers[id].name || '') + '</option>'; };
+  var rest = ids.sort(function (a, b) { return String(suppliers[a].name || '').localeCompare(String(suppliers[b].name || ''), 'he'); });
+  return '<option value="">לבחור ספק</option>' + (top.length ? '<optgroup label="הכי סביר">' + top.map(o).join('') + '</optgroup><optgroup label="כל הספקים">' + rest.map(o).join('') + '</optgroup>' : rest.map(o).join(''));
+}
+function npSum(l) {
+  var c = Number(l.cost), sl = Number(l.sell);
+  if (!(c > 0) || !(sl > 0)) return '';
+  var pct = pctOf(l);
+  return 'מחיר ללקוח ' + money(sl) + ' · רווח ' + pct + '% על העלות' + (pct < PCT_BAD ? ' · רווח נמוך מאוד, לבדוק את המחיר' : pct < PCT_LOW ? ' · רווח נמוך' : '');
+}
+function npHtml(l) {
+  var d = npDraft[l.lid] || {};
+  return '<div class="newp" data-np-box="1"><p><b>מוצר חדש, לא במחירון.</b> ממלאים פעם אחת, והמערכת זוכרת אותו להבא.</p><div class="row">' +
+    '<label>ספק <select data-np="sup">' + npSupOptions(d.sup) + '</select></label>' +
+    '<label>מק"ט אצל הספק <input data-np="code" class="ltr" maxlength="60" autocomplete="off" value="' + esc(d.code || '') + '" placeholder="מהחשבונית או מהקטלוג" style="width:150px"></label>' +
+    '<label>עלות לפני מע"מ <input type="number" min="0" step="any" inputmode="decimal" data-f="cost" value="' + esc(l.cost == null ? '' : l.cost) + '" style="width:110px"></label></div>' +
+    '<p class="small ' + (pctOf(l) !== '' && pctOf(l) < PCT_LOW ? 'warn' : 'mute') + '" data-np-sum="1">' + esc(npSum(l)) + '</p>' +
+    '<p class="err small" data-np-err="1" role="alert">' + esc(d.err || '') + '</p>' +
+    '<button type="button" class="btn brass" data-np-save="1"' + (d.busy ? ' disabled' : '') + '>לשמור את המוצר</button></div>';
+}
+function npLine(el) { var row = el.closest('.ln'); return row ? deal.lines[Number(row.dataset.i)] : null; }
+$('lines').addEventListener('input', function (e) {
+  var row = e.target.closest('.ln'), box = row && row.querySelector('[data-np-box]'); if (!box) return;
+  var l = npLine(e.target); if (!l) return;
+  var k = e.target.dataset.np;
+  if (k) { var d = npDraft[l.lid] = npDraft[l.lid] || {}; d[k] = e.target.value; d.err = ''; }
+  box.querySelector('[data-np-err]').textContent = '';
+  /* after the line's own handler has taken the new cost or price */
+  setTimeout(function () { var sm = box.querySelector('[data-np-sum]'); if (sm) { sm.textContent = npSum(l); sm.className = 'small ' + (pctOf(l) !== '' && pctOf(l) < PCT_LOW ? 'warn' : 'mute'); } }, 0);
+});
+$('lines').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-np-save]'); if (!b) return;
+  var l = npLine(b); if (!l) return;
+  var d = npDraft[l.lid] = npDraft[l.lid] || {}, code = String(d.code || '').trim(), box = b.closest('[data-np-box]');
+  var fail = function (t) { d.err = t; d.busy = false; b.disabled = false; box.querySelector('[data-np-err]').textContent = t; };
+  if (!d.sup) return fail('לבחור ספק.');
+  if (code.length < 2) return fail('לכתוב את המק"ט של הספק, מהחשבונית או מהקטלוג שלו.');
+  if (!(Number(l.cost) > 0)) return fail('לכתוב את העלות לפני מע"מ.');
+  if (!(Number(l.sell) > 0)) return fail('לכתוב בשורה את המחיר ללקוח.');
+  d.busy = true; b.disabled = true; d.err = ''; box.querySelector('[data-np-err]').textContent = '';
+  var lid = l.lid, cols = 'id,supplier_id,supplier_code,description,size,unit,price,vat_included';
+  var done = function (r, known) {
+    var x = deal.lines.filter(function (y) { return y.lid === lid; })[0]; if (!x) return;
+    var typed = Number(x.cost), list = netCost(r);
+    x.price_id = r.id; x.supplier_id = r.supplier_id; x.sku = r.supplier_code; if (r.unit) x.unit = r.unit; delete x.free;
+    if (known) { x.cost = list; x.src = 'מחירון הספק' + (Math.abs(list - typed) > 0.5 ? ' (הוקלד ' + money(typed) + ', במחירון ' + money(list) + ')' : ''); if (!x.note) x.note = 'במחירון: ' + String(r.description || '').slice(0, 120); }
+    else x.src = 'מוצר חדש שנשמר מההזמנה';
+    try { localStorage.setItem(NP_LAST, String(r.supplier_id)); } catch (e2) { }
+    var off = known && Math.abs(list - typed) > 0.5;
+    npSaid[lid] = [off ? 'warn' : 'ok', known ? 'המק"ט הזה כבר במחירון של הספק, והשורה חוברה אליו.' + (off ? ' העלות עודכנה לפי המחירון: ' + money(list) + ' (הוקלד ' + money(typed) + '). לבדוק את המחיר ללקוח.' : '') : '✓ המוצר נשמר. בפעם הבאה הוא יופיע בחיפוש.'];
+    delete npDraft[lid]; recentAdd(r.id); closeAsk(); draw(); touch();
+  };
+  sb.from('sp_prices').select(cols).eq('supplier_id', d.sup).eq('status', 'active').ilike('supplier_code', code.replace(/[%_\\]/g, '\\$&')).limit(1).then(function (r) {
+    if (r.error) throw r.error;
+    if (r.data && r.data[0]) { done(r.data[0], true); return; }
+    return sb.rpc('crm_item_learn', { p: { supplier_id: d.sup, code: code, desc: l.desc, size: l.size || '', cost: Number(l.cost) } }).then(function (q) {
+      if (q.error) throw q.error;
+      return sb.from('sp_prices').select(cols).eq('id', q.data).single().then(function (z) { if (z.error || !z.data) throw (z.error || new Error('no row')); done(z.data, false); });
+    });
+  }).then(null, function () { fail('לא נשמר. לבדוק חיבור ולנסות שוב.'); });
+});
 function draw() {
   var by = {};
   deal.lines.forEach(function (l, i) { (by[l.cat || 'other'] = by[l.cat || 'other'] || []).push(i); });
@@ -1004,6 +1109,15 @@ $('lines').addEventListener('input', function (e) {
   var cs = $('lines').querySelector('[data-catsum="' + (l.cat || 'other') + '"]');
   if (cs) cs.textContent = money(deal.lines.reduce(function (s, x) { return s + ((x.cat || 'other') === (l.cat || 'other') ? (Number(x.sell) || 0) * (Number(x.qty) || 0) : 0); }, 0));
   closeAsk(); drawBar(); drawPlan(); touch();
+});
+/* quantity by tapping: plus and minus next to the number (never below 1; a typed fraction stays a fraction) */
+$('lines').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-step]'); if (!b) return;
+  e.preventDefault();
+  var inp = b.parentNode.querySelector('[data-f=qty]'); if (!inp || inp.disabled) return;
+  var v = Math.round(((Number(inp.value) || 0) + Number(b.dataset.step)) * 100) / 100;
+  if (v < 1) return;
+  inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true }));
 });
 $('lines').addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' || !e.target.dataset.f || (e.target.dataset.f !== 'qty' && e.target.dataset.f !== 'sell')) return;
@@ -1316,8 +1430,21 @@ function drawShare() {
   $('shWa').href = 'https://wa.me/972' + deal.customer_tail9 + '?text=' + encodeURIComponent('שלום' + (first ? ' ' + first : '') + ', כאן זיסו קרמיקה. זה הדף האישי של ההזמנה שלך: מצב כל מוצר, מועדים, תשלומים ומסמכים, מתעדכן חי. בכניסה מקלידים את 4 הספרות האחרונות של הטלפון.\n' + url);
   $('shSeen').textContent = deal.seen_at ? 'הלקוח פתח את הדף ' + deal.seen_count + ' פעמים, לאחרונה ' + fmtTime(deal.seen_at) + '.' : 'הלקוח עוד לא פתח את הדף.';
 }
-function drawNotes() { if (document.activeElement !== $('pubNote')) $('pubNote').value = deal.public_note || ''; if (document.activeElement !== $('inNote')) $('inNote').value = deal.internal_note || ''; }
+function drawNotes() { if (document.activeElement !== $('pubNote')) $('pubNote').value = deal.public_note || ''; if (document.activeElement !== $('inNote')) $('inNote').value = deal.internal_note || ''; noteChips(); }
 $('inNote').addEventListener('input', function () { deal.internal_note = $('inNote').value; touch(); });
+/* ready notes: a tap adds the sentence to the note (a second tap takes it out), nothing to type */
+var NOTE_CHIPS = { inChips: ['דחוף', 'הלקוח אוסף בעצמו', 'לתאם הובלה', 'לתאם התקנה', 'מחכה לאישור הלקוח', 'להתקשר לפני אספקה'], dvChips: ['קומת קרקע', 'יש מעלית', 'בלי מעלית', 'להתקשר חצי שעה לפני'] };
+function noteChips() { if (!NOTE_CHIPS) return; Object.keys(NOTE_CHIPS).forEach(function (id) { var box = $(id), v = $(box.dataset.into).value; box.innerHTML = NOTE_CHIPS[id].map(function (t) { return '<button type="button" aria-pressed="' + (v.indexOf(t) >= 0) + '">' + esc(t) + '</button>'; }).join(''); }); }
+Object.keys(NOTE_CHIPS).forEach(function (id) {
+  $(id).addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var el = $($(id).dataset.into), t = b.textContent, v = el.value;
+    if (v.indexOf(t) >= 0) v = v.replace(t, '').replace(/\.(\s*\.)+/g, '.').replace(/(^|\n)[ .]+/g, '$1').replace(/ {2,}/g, ' ').trim();
+    else v = (v.trim() ? v.replace(/[\s.]+$/, '') + '. ' : '') + t;
+    el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); noteChips();
+  });
+  $($(id).dataset.into).addEventListener('input', function () { clearTimeout(noteChips.t); noteChips.t = setTimeout(noteChips, 400); });
+});
 $('shMake').addEventListener('click', function () {
   if (!deal.customer_tail9) { $('shErr').textContent = 'קודם בוחרים לקוח מכרטיס לקוח, עם טלפון.'; $('cuQ').focus(); return; }
   var a = new Uint8Array(18); crypto.getRandomValues(a);
