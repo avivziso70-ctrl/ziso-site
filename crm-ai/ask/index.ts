@@ -1439,9 +1439,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
   } catch (e) { return "שגיאה בקריאת הנתונים: " + String((e as any)?.message || e).slice(0, 160); }
 }
 
-const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות זיסו קרמיקה (אולם תצוגה לריצוף, חיפוי, כלים סניטריים וארונות אמבטיה, טירת כרמל). אנשי הצוות (המשפחה שמנהלת את העסק) שואלים שאלות חופשיות על העסק: לקוחות, מה סוכם איתם, הזמנות, אספקות והובלות, סחורה, פגישות, וגם כסף: בנק, תזרים, שיקים, ספקים וחובות.
-עכשיו: ${nowIL()} (תאריך ${todayISO()}).
-לוח ימים: ${calLine()}.
+const SYSTEM_STATIC = `את/ה "קלוד", העוזר הפנימי של צוות זיסו קרמיקה (אולם תצוגה לריצוף, חיפוי, כלים סניטריים וארונות אמבטיה, טירת כרמל). אנשי הצוות (המשפחה שמנהלת את העסק) שואלים שאלות חופשיות על העסק: לקוחות, מה סוכם איתם, הזמנות, אספקות והובלות, סחורה, פגישות, וגם כסף: בנק, תזרים, שיקים, ספקים וחובות.
 
 איך לענות:
 - לענות רק ממה שנמצא בכלים. קודם לחפש, אחר כך לענות. לשאלה על אדם: find_customer ואז customer_file. אם יש כמה לקוחות עם שם דומה ולא ברור מי, לשאול את איש הצוות למי הכוונה ולהציג את האפשרויות (שם ועיר).
@@ -1485,6 +1483,21 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - שורה בשיחה שמתחילה ב"[" (למשל "[הוכן לאישור: ...]" או "[אושר ובוצע: ...]") היא רישום של המערכת על מה שקרה לכרטיס, לא דברים שלך.
 - מה שעוד אין לו כלי (לשלוח הודעה ללקוח או לספק, חשבונית זיכוי, קבלה, שינוי מחיר, הזמנה מספק): לומר בפשטות שאת זה עדיין עושים במסך הרגיל, ולא להכין במקומו משהו אחר.
 - אם שואלים משהו שלא קשור לעסק, לענות בקצרה ולהחזיר לעניין.`;
+// Prompt caching (Aviv 30.11.2026, API cost): tools + the fixed instructions are the same on every call, so they are cached
+// (cache read = 0.1x the input price). Only the clock and the day calendar change, so they come after the cached part.
+const TOOLS_C: any[] = TOOLS.map((t, i) => (i === TOOLS.length - 1 ? { ...t, cache_control: { type: "ephemeral" } } : t));
+const SYSTEM = () => [
+  { type: "text", text: SYSTEM_STATIC, cache_control: { type: "ephemeral" } },
+  { type: "text", text: `עכשיו: ${nowIL()} (תאריך ${todayISO()}).\nלוח ימים: ${calLine()}.` },
+];
+// The last message is marked too, so the next step of the same question (after a tool answer) reads the whole
+// conversation so far from the cache instead of paying for it again.
+const cached = (messages: any[]) => messages.map((m, i) => {
+  if (i !== messages.length - 1) return m;
+  const content = typeof m.content === "string" ? [{ type: "text", text: m.content }] : [...m.content];
+  content[content.length - 1] = { ...content[content.length - 1], cache_control: { type: "ephemeral" } };
+  return { ...m, content };
+});
 
 // Repeated next to every question and every batch of data: a rule only in the system prompt was not enough.
 const HE = "לענות בעברית פשוטה בלבד, בלי מילים באנגלית.";
@@ -1528,7 +1541,7 @@ Deno.serve(async (req: Request) => {
     const outs: string[] = [];
     for (const st of body.steps.slice(0, 6)) outs.push(await runTool(R, String(st?.tool || ""), st?.input || {}, who, C));
     // The hash lets a deploy be compared with the repo file (tool texts and the fixed part of the instructions).
-    const dg = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(TOOLS) + "\u0001" + SYSTEM().split("\n").slice(3).join("\n"))));
+    const dg = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(TOOLS) + "\u0001" + SYSTEM_STATIC.split("\n").slice(1).join("\n"))));
     // Where the runtime lets the function read its own file, the whole source is fingerprinted as well.
     let src: string | null = null;
     try { const raw = await Deno.readFile(new URL(import.meta.url)); src = [...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))].map((x) => x.toString(16).padStart(2, "0")).join(""); } catch (_) { src = null; }
@@ -1587,7 +1600,7 @@ Deno.serve(async (req: Request) => {
   const messages: any[] = [...history, { role: "user", content: memLine + ctxLine + q + "\n\n(" + HE + ")" }];
 
   const client = new Anthropic();
-  let tin = 0, tout = 0, steps = 0, answer = "", stop = "";
+  let cr = 0, cw = 0; let tin = 0, tout = 0, steps = 0, answer = "", stop = "";
   let fixed: string[] = [];
   const used: string[] = [];
   // Latin words that came from the data or the question (order numbers, SKUs, brands) are allowed in the answer.
@@ -1597,11 +1610,11 @@ Deno.serve(async (req: Request) => {
     for (; steps < MAX_STEPS; steps++) {
       const last = steps === MAX_STEPS - 1;
       const res: any = await client.messages.create({
-        model: MODEL, max_tokens: 3000, system: SYSTEM(), tools: TOOLS, messages,
+        model: MODEL, max_tokens: 3000, system: SYSTEM(), tools: TOOLS_C, messages: cached(messages),
         thinking: { type: "disabled" }, output_config: { effort: "medium" },
         ...(last ? { tool_choice: { type: "none" } } : {}),
       } as any);
-      tin += res.usage?.input_tokens || 0; tout += res.usage?.output_tokens || 0; stop = res.stop_reason;
+      tin += res.usage?.input_tokens || 0; tout += res.usage?.output_tokens || 0; stop = res.stop_reason; cr += res.usage?.cache_read_input_tokens || 0; cw += res.usage?.cache_creation_input_tokens || 0;
       if (res.stop_reason === "tool_use") {
         messages.push({ role: "assistant", content: res.content });
         const calls = res.content.filter((b: any) => b.type === "tool_use"); C.opts = [];
@@ -1628,15 +1641,15 @@ Deno.serve(async (req: Request) => {
       if (!fixed.length) fixed = foreign.slice(0, 8);
       messages.push({ role: "assistant", content: answer }, { role: "user", content: "התשובה הזו לא בעברית פשוטה: יש בה מילים באנגלית (" + foreign.slice(0, 6).join(", ") + "). כתוב את אותה תשובה מחדש בעברית בלבד, עם שמות הלקוחות והפריטים בדיוק כפי שהם מופיעים בנתונים. בלי הקדמה ובלי הסבר על התיקון." });
       const fix: any = await client.messages.create({
-        model: MODEL, max_tokens: 3000, system: SYSTEM(), tools: TOOLS, messages, tool_choice: { type: "none" },
+        model: MODEL, max_tokens: 3000, system: SYSTEM(), tools: TOOLS_C, messages: cached(messages), tool_choice: { type: "none" },
         thinking: { type: "disabled" }, output_config: { effort: "medium" },
       } as any);
-      tin += fix.usage?.input_tokens || 0; tout += fix.usage?.output_tokens || 0;
+      tin += fix.usage?.input_tokens || 0; tout += fix.usage?.output_tokens || 0; cr += fix.usage?.cache_read_input_tokens || 0; cw += fix.usage?.cache_creation_input_tokens || 0;
       const t = (fix.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
       if (fix.stop_reason === "refusal" || !t) break;
       answer = t;
     }
-    await admin.from("crm_audit").insert({ who, action: "ai_ask", detail: { q: scrub(q).slice(0, 300), model: MODEL, in: tin, out: tout, steps: steps + 1, tools: used, ...(fixed.length ? { hebrew_fix: fixed } : {}), ...(C.acts.length ? { proposed: C.acts.map((a) => ({ kind: a.kind, title: a.title })) } : {}) } });
+    await admin.from("crm_audit").insert({ who, action: "ai_ask", detail: { q: scrub(q).slice(0, 300), model: MODEL, in: tin, out: tout, cache_read: cr, cache_write: cw, steps: steps + 1, tools: used, ...(fixed.length ? { hebrew_fix: fixed } : {}), ...(C.acts.length ? { proposed: C.acts.map((a) => ({ kind: a.kind, title: a.title })) } : {}) } });
     if (!answer && stop !== "refusal" && C.acts.length) answer = 'הכנתי. נשאר ללחוץ "אשר".';
     if (stop === "refusal" || !answer) return json(req, { ok: false, error: "לא הצלחתי לענות על זה, נסו לנסח אחרת" }, 502);
     // Refs are internal: strip any that slipped into the text.
