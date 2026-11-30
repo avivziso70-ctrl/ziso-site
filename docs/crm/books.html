@@ -168,7 +168,7 @@ var SCREENS = [
   ['overview', 'סקירה וסגירת חודש'], ['find', 'חיפוש כללי'], ['bank', 'התאמת בנק'], ['match', 'בנק מול מסמכים'], ['cards', 'התאמת כרטיסי אשראי'], ['cardtx', 'סליקה: עסקה מול קבלה'], null,
   ['customers', 'לקוחות'], ['collect', 'גבייה'], ['suppliers', 'ספקים'], ['payplan', 'תשלומים לספקים'], ['cheques', 'שיקים לפירעון'], ['docs', 'חשבוניות וקבלות'], ['supinv', 'חשבוניות ספק'], null,
   ['vat', 'מע"מ ומוסדות'], ['owners', 'חו"ז בעלים'], ['missing', 'תנועות שדורשות מסמך'], null,
-  ['ledger', 'כרטסת מיומן פריוריטי'], ['journal', 'יומן ומאזן בוחן'], ['accounts', 'אינדקס חשבונות'], null, ['sandbox', 'תרגול (לא משפיע על הספרים)'], ['readers', 'הרשאות ורישום גישה', true]
+  ['reports', 'רווח והפסד ומאזן'], ['ledger', 'כרטסת מיומן פריוריטי'], ['journal', 'יומן ומאזן בוחן'], ['accounts', 'אינדקס חשבונות'], null, ['sandbox', 'תרגול (לא משפיע על הספרים)'], ['readers', 'הרשאות ורישום גישה', true]
 ];
 
 /* ---------- table helper ---------- */
@@ -403,7 +403,7 @@ V.suppliers = function (sub) {
 /* ---------- ledger from the Priority journal 2026 (history data, loaded nightly) ---------- */
 function ledCover(c) {
   c = c || {}; if (!c.lines) return '<div class="note">היומן מפריוריטי עוד לא נטען.</div>';
-  return '<div class="note">נטענו עד עכשיו ' + num(c.entries) + ' פקודות יומן (' + num(c.lines) + ' שורות), מתאריך ' + day(c.from) + ' עד ' + day(c.to) + '. שאר השנה ויתרות הפתיחה נטענות בלילות הקרובים, ולכן היתרות כאן חלקיות עד שהטעינה תסתיים. עודכן ' + esc(when(c.loaded_at)) + '.</div>';
+  return '<div class="note">ביומן ' + num(c.entries) + ' פקודות (' + num(c.lines) + ' שורות) מפריוריטי, מתאריך ' + day(c.from) + ' עד ' + day(c.to) + '. פקודות חדשות נטענות כמה פעמים ביום. עודכן ' + esc(when(c.loaded_at)) + '.</div>';
 }
 function ledEntry(no) {
   var dlg = $('dlg'); dlg.innerHTML = '<div class="empty" role="status">טוען…</div>'; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
@@ -437,6 +437,33 @@ V.ledger = function (sub) {
     var rows, f = 'all', view = function () { rows = filt(all.filter(function (x) { return f === 'all' || (f === 'party') === !!x.party; }), $('q').value, ['account', 'name']); $('t').innerHTML = table(cols, rows, { click: 1, empty: 'אין חשבונות להצגה' }); onRow(rows, function (x) { show('ledger', x); }); };
     view(); $('q').oninput = view; $('x').onclick = function () { csv('trial-balance-priority', cols, rows); };
     main.querySelectorAll('[data-lf]').forEach(function (b) { b.onclick = function () { f = b.dataset.lf; main.querySelectorAll('[data-lf]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); view(); }; });
+  });
+};
+
+/* ---------- profit and loss, balance accounts (from the Priority journal + opening balances 31.12.2025) ---------- */
+var PGRP = { income: 'הכנסות', cogs: 'עלות המכירות', payroll: 'שכר', expense: 'הוצאות' }, BGRP = { asset: 'נכסים', liability: 'התחייבויות', equity: 'הון' };
+V.reports = function () {
+  return sb.rpc('books_reports').then(function (r) {
+    if (r.error) throw r.error; var d = r.data, M = d.months || [], P = (d.pnl || []).map(function (x) { x.show = x.grp === 'income' ? -Number(x.amount) : Number(x.amount); x.gname = PGRP[x.grp]; return x; }), B = (d.balance || []).map(function (x) { x.gname = BGRP[x.grp]; return x; });
+    var tot = function (k) { return M.reduce(function (a, x) { return a + Number(x[k] || 0); }, 0); }, mode = 'months', rows, cols;
+    var C = {
+      months: [{ k: 'month', t: 'חודש' }, { k: 'income', t: 'הכנסות', f: 'money', n: 1, sum: 1 }, { k: 'cogs', t: 'קניות ועלות המכירות', f: 'money', n: 1, sum: 1 }, { k: 'payroll', t: 'שכר', f: 'money', n: 1, sum: 1 }, { k: 'expenses', t: 'הוצאות אחרות', f: 'money', n: 1, sum: 1 }, { k: 'result', t: 'תוצאה', f: 'money', n: 1, sum: 1 }],
+      pnl: [{ k: 'gname', t: 'קבוצה' }, { k: 'account', t: 'חשבון', f: function (x) { return x.account === 'PAYROLL' ? '' : esc(x.account); }, raw: function (x) { return x.account === 'PAYROLL' ? '' : x.account; } }, { k: 'name', t: 'שם החשבון' }, { k: 'n', t: 'תנועות', f: 'num', n: 1 }, { k: 'show', t: 'סכום מתחילת השנה', f: 'money', n: 1 }],
+      balance: [{ k: 'gname', t: 'קבוצה' }, { k: 'account', t: 'חשבון', f: function (x) { return /^[A-Z]+$/.test(x.account) ? '' : esc(x.account); }, raw: function (x) { return /^[A-Z]+$/.test(x.account) ? '' : x.account; } }, { k: 'name', t: 'שם החשבון' },
+        { k: 'opening', t: 'יתרה 31.12.2025', f: function (x) { return x.opening == null ? 'לא מפורט' : money(x.opening); }, raw: function (x) { return x.opening; }, n: 1 }, { k: 'movement', t: 'תנועה 2026', f: 'money', n: 1 }, { k: 'closing', t: 'יתרה היום', f: function (x) { return x.closing == null ? '' : money(x.closing); }, raw: function (x) { return x.closing; }, n: 1 }]
+    };
+    var lead = { months: 'הכנסות והוצאות לכל חודש, בלי מע"מ. חודש שהשכר שלו עוד לא נרשם בפריוריטי נראה רווחי יותר ממה שהוא.', pnl: 'כל חשבון הכנסה והוצאה מתחילת השנה. לחיצה על שורה פותחת את הכרטסת של החשבון.', balance: 'חשבונות המאזן: היתרה בסוף 2025, התנועה השנה והיתרה היום. יתרה בפלוס היא יתרת חובה. לקוחות וספקים מוצגים כסכום אחד, הפירוט במסכי הלקוחות והספקים.' };
+    main.innerHTML = head('רווח והפסד ומאזן', 'הדוחות נבנים מיומן 2026 של פריוריטי ומיתרות הפתיחה של 31.12.2025. לקריאה בלבד.') + ledCover(d.coverage) +
+      '<div class="note">טיוטה לעבודה, לא דוח כספי: הנתונים לפני ספירת מלאי, פחת ופקודות סוף שנה של רואה החשבון. חשבונות ההכנסות וההוצאות תואמים לפריוריטי. בחשבונות המאזן נשארו כמה חשבונות (בנק, שיקים לפירעון, מע"מ) שעוד לא תואמים ונמצאים בבדיקה.</div>' +
+      '<div class="tiles">' + tile('הכנסות מתחילת השנה', money(tot('income')), 'בלי מע"מ') + tile('קניות ועלות המכירות', money(tot('cogs'))) + tile('שכר', money(tot('payroll')), 'סכום אחד, בלי פירוט') + tile('הוצאות אחרות', money(tot('expenses'))) + tile('תוצאה לפני מלאי ופחת', money(tot('result')), tot('result') >= 0 ? 'עודף' : 'הפסד') + '</div>' +
+      '<div class="bar"><span role="group" aria-label="סוג הדוח">' + [['months', 'לפי חודש'], ['pnl', 'לפי חשבון'], ['balance', 'חשבונות המאזן']].map(function (c) { return '<button class="chip" type="button" data-rm="' + c[0] + '" aria-pressed="' + (c[0] === 'months') + '">' + c[1] + '</button>'; }).join('') + '</span><button class="btn small" type="button" id="x">הורדה לאקסל</button></div><p class="mute small" id="rl"></p><div id="t"></div>';
+    var view = function () {
+      rows = mode === 'months' ? M : mode === 'pnl' ? P : B; cols = C[mode]; $('rl').textContent = lead[mode];
+      $('t').innerHTML = table(cols, rows, { click: mode !== 'months', empty: 'אין נתונים להצגה' });
+      if (mode !== 'months') onRow(rows, function (x) { if (x.account === 'CUSTOMERS') return show('customers'); if (x.account === 'SUPPLIERS') return show('suppliers'); show('ledger', { account: x.account, name: x.name }); });
+    };
+    view(); $('x').onclick = function () { csv('report-' + mode, cols, rows); };
+    main.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { mode = b.dataset.rm; main.querySelectorAll('[data-rm]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); view(); }; });
   });
 };
 
