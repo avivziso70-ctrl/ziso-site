@@ -626,7 +626,7 @@ async function weeklyBrief() {
 }
 
 // ---------- actions the model may prepare (nothing here writes) ----------
-type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "go"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
+type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "go" | "wadoc" | "share"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
 type Ctx = { acts: Act[]; staff: { email: string; name: string }[]; who: string };
 const PRICE_LIST = 'בסיס כולל מע"מ', DOC_ISSUER = "אילת", MAX_ACTS = 3;
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -913,6 +913,58 @@ async function chequeScreen(R: Refs, a: any, C: Ctx) {
   return "מוצג לאיש הצוות כפתור למסך צילום הצ׳ק. לענות בשורה אחת: לוחצים על הכפתור ומצלמים את הצ׳ק. לא לבקש ממנו להקליד את פרטי הצ׳ק כאן.";
 }
 
+// Documents to the customer on WhatsApp (Aviv 30.11.2026: "לשלוח מסמכים קבלות חשבוניות הזמנות... בוואטסאפ ישירות ללקוח").
+// A receipt / tax invoice is the copy from Priority: the press inserts a crm_doc_requests row (channel 'wa-bot'), the office robot
+// prints the copy and wa-doc-deliver sends it to the number on the customer's own card. WhatsApp lets a business send a file
+// only within 24 hours of the customer's last message, so that is checked first and said plainly.
+const waOpen = async (tail9: string) => {
+  const { data } = await admin.from("wa_messages").select("ts").like("phone", "%" + tail9).eq("dir", "in").eq("source", "live").order("ts", { ascending: false }).limit(1);
+  return !!data?.[0] && Date.now() - new Date(data[0].ts).getTime() < 23 * 36e5;
+};
+const DOCK: Record<string, string> = { receipt: "קבלה", invoice: "חשבונית מס" };
+async function suggestSendDoc(R: Refs, a: any, C: Ctx) {
+  const p = R.look(a.ref); if (!p) return "חסר לקוח. קודם find_customer ואז להעביר את ה-ref.";
+  if (!p.tail9) return "ללקוח הזה אין מספר טלפון במערכת, אז אי אפשר לשלוח לו בוואטסאפ. אפשר להדפיס (print_document).";
+  const want = a.kind === "invoice" ? "invoice" : a.kind === "receipt" ? "receipt" : null;
+  const doc = String(a.doc || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (doc && !/^[A-Z]{2}\d{6,12}$/.test(doc)) return "מספר המסמך לא נראה תקין (למשל RC269001075).";
+  if (doc.startsWith("ON")) return `${doc} הוא מסמך ביטול. אותו שולחים מכרטיס הלקוח אחרי הדפסה בפריוריטי.`;
+  // only the customer's own documents: his Priority numbers by the phone on the card
+  const { data: pcs } = await admin.from("priority_customers").select("cust_no").eq("tail9", p.tail9).limit(5);
+  const custs = [...new Set([...(pcs || []).map((x: any) => String(x.cust_no)), ...(p.cust ? [String(p.cust)] : [])])];
+  if (!custs.length) return "לא מצאתי את הלקוח הזה בפריוריטי לפי הטלפון שבכרטיס, אז אין לי מסמך שלו לשלוח.";
+  const since = addDays(todayISO(), -365);
+  const pick = async (table: string, k: string) => {
+    let q: any = admin.from(table).select("doc,date,amount,cust_name").in("cust_no", custs).not("doc", "like", "ON%");
+    q = doc ? q.eq("doc", doc) : q.gt("amount", 0).gte("date", since);
+    const { data } = await q.order("date", { ascending: false }).order("doc", { ascending: false }).limit(3);
+    return (data || []).map((d: any) => ({ ...d, kind: k }));
+  };
+  const found = [...(!want || want === "receipt" ? await pick("priority_receipts", "receipt") : []), ...(!want || want === "invoice" ? await pick("priority_invoices", "invoice") : [])]
+    .sort((x, y) => String(y.date).localeCompare(String(x.date)));
+  const name = cut(p.name || "הלקוח", 40);
+  if (!found.length) return doc ? `המסמך ${doc} לא נמצא אצל ${name} (הקבלות והחשבוניות מתעדכנות מפריוריטי פעם ביום).` : `לא מצאתי ${want ? DOCK[want] : "קבלה או חשבונית"} של ${name} בשנה האחרונה.`;
+  if (!doc && !want && found.length > 1) return `איזה מסמך לשלוח ל${name}? לשאול את איש הצוות ולחזור עם doc:\n` + found.slice(0, 5).map((d) => `- ${DOCK[d.kind]} ${d.doc} · ${day(d.date)} · ${nis2(d.amount)}`).join("\n");
+  const d = found[0];
+  if (!(await waOpen(p.tail9))) return `אי אפשר לשלוח עכשיו ל${name} קובץ בוואטסאפ: הוא לא כתב למספר העסקי ב-24 השעות האחרונות, וואטסאפ מאפשר לעסק לשלוח קובץ רק בחלון הזה. מה כן אפשר: להדפיס את ${DOCK[d.kind]} ${d.doc} (print_document), או שהלקוח ישלח לנו הודעה ואז לשלוח. לומר את זה לאיש הצוות כמו שזה, ולא להבטיח ללקוח שנשלח.`;
+  const { data: sentRows } = await admin.from("crm_doc_requests").select("id,delivered_at,status,requested_at").eq("doc", d.doc).eq("channel", "wa-bot").gte("requested_at", new Date(Date.now() - 6 * 36e5).toISOString()).limit(3);
+  if ((sentRows || []).some((r: any) => r.delivered_at)) return `${DOCK[d.kind]} ${d.doc} כבר נשלחה ל${name} בוואטסאפ בשעות האחרונות.`;
+  if ((sentRows || []).some((r: any) => r.status === "queued")) return `${DOCK[d.kind]} ${d.doc} כבר בדרך ל${name}: הרובוט במשרד מכין את ההעתק והיא תישלח לבד.`;
+  return addAct(C, { kind: "wadoc", title: `לשלוח ל${name} בוואטסאפ`, lines: [`העתק ${DOCK[d.kind]} ${d.doc} · ${day(d.date)} · ${nis2(d.amount)}`, "למספר שבכרטיס: 0" + p.tail9.slice(0, 2) + "-" + p.tail9.slice(2), "הרובוט במשרד מוציא העתק מפריוריטי והוא נשלח ללקוח לבד, בדרך כלל תוך כמה דקות. מסמך שעוד לא הודפס בפריוריטי לא יישלח, ותקבלו על זה הודעה."],
+    do: { doc: d.doc, kind: d.kind, tail9: p.tail9, deliver_to: "972" + p.tail9 } });
+}
+// The order itself goes to the customer as the link to his personal order page (order.html "דף ללקוח"): every product, dates, payments.
+async function suggestSendOrder(R: Refs, a: any, C: Ctx) {
+  const p = a.ref ? R.look(a.ref) : undefined;
+  const { deal, err } = await dealFor(a, p); if (err) return err;
+  if (!deal) return "לא ברור איזו הזמנה לשלוח. לציין מספר הזמנה (deal_no), או לקוח שיש לו הזמנה פתוחה אחת.";
+  if (!deal.customer_tail9) return `בהזמנה ${deal.deal_no} אין לקוח עם טלפון. קודם בוחרים לקוח במסך ההזמנה.`;
+  const open = await waOpen(deal.customer_tail9);
+  return addAct(C, { kind: "share", title: `לשלוח ל${cut(deal.customer_name || "לקוח", 40)} את ההזמנה ${deal.deal_no}`, lines: ["קישור לדף האישי של ההזמנה: מצב כל מוצר, מועדים, תשלומים ומסמכים, מתעדכן חי. בלי מק״טים ובלי מחירי עלות.", "לוואטסאפ של הלקוח: 0" + deal.customer_tail9.slice(0, 2) + "-" + deal.customer_tail9.slice(2),
+    open ? "נשלח מהמספר העסקי מיד אחרי האישור." : "הלקוח לא כתב לנו ב-24 השעות האחרונות, אז אחרי האישור ייפתח וואטסאפ עם ההודעה מוכנה, ושולחים אותה משם."],
+    do: { deal_id: deal.id, deal_no: deal.deal_no, tail9: deal.customer_tail9, cust_name: deal.customer_name || null, direct: open } });
+}
+
 const str = (d: string) => ({ type: "string", description: d });
 const TOOLS = [
   { name: "find_customer", description: "חיפוש לקוח, ליד או איש קשר לפי שם (או חלק ממנו) או מספר טלפון. מחזיר רשימה עם ref קצר (L1, L2...) לכל תוצאה. תמיד הצעד הראשון כשהשאלה על אדם מסוים.", input_schema: { type: "object", properties: { query: str("שם, חלק משם, או ספרות של טלפון") }, required: ["query"] } },
@@ -949,6 +1001,8 @@ const TOOLS = [
   { name: "suggest_payment", description: "לרשום תשלום שהתקבל מלקוח (מזומן, צ׳ק, העברה/ביט, או אשראי שכבר חויב במסוף בחנות), לאישור של איש הצוות. אחרי האישור אילת מקבלת משימה להוציא קבלה. לחיוב אשראי מרחוק = suggest_pay_link.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), deal_no: str("מספר הזמנה D0000, אם נאמר"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ, כפי שנאמר" }, method: { type: "string", enum: ["cash", "cheque", "transfer", "card_terminal"], description: "cash מזומן, cheque צ׳ק, transfer העברה או ביט, card_terminal אשראי במסוף" }, payments: { type: "integer", description: "תשלומים באשראי במסוף, 1 עד 12" }, reason: str("עבור מה, אם אין מספר הזמנה"), goods_taken: { type: "boolean", description: "האם הלקוח לקח סחורה היום. חובה לדעת: אם איש הצוות לא אמר, לא למלא ולשאול אותו" }, taken: { type: "array", description: "מה נלקח מתוך שורות ההזמנה, לפי המספר ברשימה שהכלי מחזיר", items: { type: "object", properties: { n: { type: "integer", description: "מספר השורה בהזמנה" }, qty: { type: "number" } }, required: ["n", "qty"] } }, goods: str("סחורה שנלקחה ואינה בשורות ההזמנה, במילים") }, required: ["amount", "method"] } },
   { name: "suggest_supplier_order", description: "להכין הזמנת רכש לספק, לאישור של איש הצוות. שתי דרכים: deal_no = כל מה שעוד לא הוזמן בהזמנת לקוח (מתחלק לבד לפי ספק); או lines עם מוצרים מ-catalog_search וכמויות, בשביל לקוח (ref) או למלאי (stock). ההזמנה נשלחת לספק רק אחרי לחיצה על אשר, בערוץ של הספק (וואטסאפ או מייל).", input_schema: { type: "object", properties: { deal_no: str("מספר הזמנת לקוח D0000"), lines: { type: "array", items: { type: "object", properties: { item_id: { type: "integer", description: "המספר (#) מ-catalog_search" }, qty: { type: "number" } }, required: ["item_id", "qty"] } }, ref: str("ref של הלקוח שבשבילו מזמינים, אם אין מספר הזמנה"), stock: { type: "boolean", description: "true רק אם איש הצוות אמר שזה למלאי" }, note: str("הערה לספק, אם נאמרה") } } },
   { name: "cheque_photo", description: "כשרוצים לרשום צ׳ק (שהתקבל מלקוח, או צ׳ק שלנו לספק): מציג לאיש הצוות כפתור למסך צילום הצ׳ק. פרטי צ׳ק לא מקלידים בצ׳אט.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח, אם נאמר"), deal_no: str("מספר הזמנה D0000, אם נאמר") } } },
+  { name: "send_document", description: "לשלוח ללקוח בוואטסאפ העתק של קבלה או חשבונית מס מפריוריטי, לאישור של איש הצוות. ref = הלקוח (חובה). doc = מספר המסמך אם נאמר; בלי מספר: kind (receipt או invoice) שולח את האחרון מהסוג הזה. נשלח רק למספר שבכרטיס של אותו לקוח. כשמבקשים להדפיס ולא לשלוח: print_document.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), doc: str("מספר מסמך, למשל RC269001075"), kind: { type: "string", enum: ["receipt", "invoice"] } }, required: ["ref"] } },
+  { name: "send_order", description: "לשלוח ללקוח בוואטסאפ את ההזמנה שלו (קישור לדף האישי של ההזמנה: מוצרים, מועדים, תשלומים), לאישור של איש הצוות. deal_no = מספר ההזמנה, או ref של לקוח עם הזמנה פתוחה אחת.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה, למשל D0012") } } },
   { name: "suggest_task", description: "להכין משימה או תזכורת לאישור של איש הצוות. לא יוצר כלום עד שלוחצים אשר. להשתמש כשמבקשים 'תזכיר לי', 'תרשום משימה', 'שמישהו יתקשר ל'.", input_schema: { type: "object", properties: { text: str("מה צריך לעשות, במשפט קצר וברור"), due: str("מתי להזכיר, בצורה YYYY-MM-DD HH:MM לפי לוח הימים. בלי שעה = 09:00. להשאיר ריק אם לא נאמר מתי"), ref: str("ref של הלקוח שהמשימה נוגעת אליו, אם יש"), for: str("שם איש הצוות שהמשימה בשבילו, אם נאמר. בלי זה, המשימה של מי שביקש") }, required: ["text"] } },
   { name: "suggest_note", description: "להכין הערה בתיק של לקוח, לאישור של איש הצוות. לא נשמר עד שלוחצים אשר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), text: str("ההערה, כפי שאיש הצוות אמר אותה") }, required: ["ref", "text"] } },
   { name: "suggest_pay_link", description: "להכין חיוב באשראי דרך המסוף שלנו בטרנזילה, לאישור של איש הצוות: דף תשלום מאובטח שאפשר להקליד בו את הכרטיס עם הלקוח באולם, או לשלוח כקישור בוואטסאפ (איש הצוות שולח בעצמו). נקשר להזמנה של הלקוח אם יש. הסכום רק כפי שאיש הצוות אמר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ" }, description: str("עבור מה התשלום, בכמה מילים"), payments: { type: "integer", description: "מספר תשלומים, 1 עד 12 (ברירת מחדל 1)" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), goods_taken: { type: "boolean", description: "רק כשהלקוח באולם: האם לקח סחורה היום" }, taken: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, qty: { type: "number" } }, required: ["n", "qty"] } }, goods: str("סחורה שנלקחה, במילים") }, required: ["ref", "amount"] } },
@@ -987,6 +1041,8 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "open_checks") out = await openChecks(a || {});
     else if (name === "print_status") out = await printStatus();
     else if (name === "price_list") out = await priceList(a || {});
+    else if (name === "send_document") out = await suggestSendDoc(R, a || {}, C);
+    else if (name === "send_order") out = await suggestSendOrder(R, a || {}, C);
     else if (name === "suggest_task") out = suggestTask(R, a || {}, C);
     else if (name === "suggest_note") out = suggestNote(R, a || {}, C);
     else if (name === "suggest_pay_link") out = await suggestPay(R, a || {}, C);
@@ -1027,6 +1083,8 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - פעולות: אפשר להכין (לא לבצע) כמה סוגי פעולות, וכל אחד מוצג לאיש הצוות ככרטיס עם כפתור "אשר". שום דבר לא נוצר לפני שלוחצים אשר. משימה או תזכורת = suggest_task. הערה בתיק לקוח = suggest_note. קישור לתשלום באשראי = suggest_pay_link. "תוציא חשבונית" או "תכין הצעת מחיר" ללקוח על פריט = קודם find_customer, אחר כך price_list לכל פריט, ואז suggest_customer_doc. הזמנה חדשה ("הזמנה ל...", "כהן לוקח 2 ברזים...") = find_customer, catalog_search לכל פריט, ואז suggest_order. תשלום שהתקבל ("משה קיבל 2,000 במזומן מ...", "הגיעה העברה מ...") = suggest_payment.
 - הזמנות: מק״ט ועלות רק מהמחירון. אם יש כמה מוצרים דומים ולא ברור איזה (צבע, מידה, ספק), לשאול את איש הצוות שאלה אחת קצרה עם 2-4 אפשרויות. מוצר שלא נמצא: לשאול ספק, מק״ט אצל הספק, כמה עולה לנו לפני מע״מ ובכמה מוכרים, ואז new_item; לעולם לא לנחש מחיר או מק״ט. מחיר מכירה בלי שנאמר = עלות + 40%. רווח מתחת ל-25% = להזהיר. לשאול רק מה שחסר, ולא לשאול על מה שכבר נאמר.
 - הזמנה לספק ("תזמין מהספקים את D0012", "תזמין מדיאור 3 ברזים למלאי") = suggest_supplier_order. להזמנת לקוח קיימת מספיק מספר ההזמנה. בלי הזמנת לקוח: catalog_search לכל מוצר, ולשאול אם זה ללקוח (מי) או למלאי אם לא נאמר. לא לשלוח לספק שום דבר אחר מכאן.
+- מסמך ללקוח ("תשלח לו את הקבלה", "תשלח את החשבונית בוואטסאפ") = send_document; "תשלח לו את ההזמנה" = send_order. וואטסאפ עדיף על כל ערוץ אחר. "תדפיס" = print_document (המדפסת במשרד הראשי). שום דבר לא נשלח ללקוח בלי לחיצה של איש הצוות על "אשר". הצעת מחיר נשלחת בלי מק״טים.
+- "מה פתוח", "מה תקוע", "מה לא מסתדר", "מה מחכה לי" = open_checks.
 - צ׳ק (קיבלנו צ׳ק מלקוח, נתנו צ׳ק לספק, "לרשום צ׳ק") = cheque_photo, ולא suggest_payment: את הצ׳ק מצלמים והפרטים נקראים ממנו.
 - תשלום שהתקבל: אם נאמרו ממי, כמה ובאיזה אמצעי, להכין מיד את suggest_payment (find_customer ואז הכלי), בלי לפתוח את התיק ובלי לחקור. "עבור מה" = מה שאיש הצוות אמר (למשל "מקדמה על ברזים"); הזמנה פתוחה לא חובה. לשאול רק אם חסר סכום, אמצעי תשלום או ממי, ותמיד את השאלה הזו אם לא נאמר: "הלקוח לקח סחורה היום? מה בדיוק?". לא לקח = קבלה מיד. לקח = חשבונית מס בדיוק על מה שנלקח, גם אם שילם יותר (עסקה גדולה שנמסרת בחלקים: היתר נשאר כמקדמה בהזמנה ומקבל חשבונית כשיסופק). לא להניח שלקח או שלא לקח.
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בדף התשלום. החזר כספי או זיכוי לא מכינים מכאן: מפנים למסך הקופה.

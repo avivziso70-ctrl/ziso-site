@@ -1775,8 +1775,8 @@ function aiFn(body, fn) {
    the regular screens use. The camera button sends a supplier's invoice or delivery note to crm-receive, exactly as
    the "הגיעה סחורה" screen does. The conversation lives in memory only and is gone on reload or "שיחה חדשה". ---------- */
 var askHist = [], askBusy = false, askWait = '';
-var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תכין חשבונית ל', 'מי מחכה לסחורה השבוע?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק' };
+var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח' };
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai;
   var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
@@ -1852,6 +1852,35 @@ function askDo(a) {
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
     return d.goods_taken ? 'התשלום נרשם. המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'התשלום נרשם. המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
   });
+  /* A document to the customer on WhatsApp (Aviv 30.11.2026): the same queue the card uses. The office robot prints the copy
+     from Priority and wa-doc-deliver sends it to the card's own number. Nothing leaves before this press. */
+  if (a.kind === 'wadoc') return sb.from('crm_doc_requests').insert({ doc: d.doc, kind: d.kind, tail9: d.tail9, channel: 'wa-bot', deliver_to: d.deliver_to, note: 'נשלח מהצ׳אט' }).then(function (r) {
+    if (r.error) throw r.error;
+    sb.rpc('crm_log', { p_action: 'bot_wa_doc', p_tail9: d.tail9, p_detail: { doc: d.doc, kind: d.kind } });
+    a.msg = 'בדרך ללקוח. הרובוט במשרד מוציא את ההעתק והוא נשלח בוואטסאפ לבד, בדרך כלל תוך כמה דקות. אם משהו נתקע זה יופיע ב"מעגלים פתוחים".';
+  });
+  /* The order to the customer: the link to his personal order page (the same link order.html makes), sent from the business
+     number when WhatsApp allows it, otherwise WhatsApp opens with the message ready. */
+  if (a.kind === 'share') {
+    var mk = new Uint8Array(18); crypto.getRandomValues(mk);
+    var tok = btoa(String.fromCharCode.apply(null, mk)).replace(/\+/g, '-').replace(/\//g, '_');
+    return sb.from('crm_deals').select('id,share_token,customer_tail9,customer_name').eq('id', d.deal_id).maybeSingle().then(function (r) {
+      if (r.error || !r.data) throw new Error('ההזמנה לא נמצאה');
+      if (r.data.customer_tail9 !== d.tail9) throw new Error('הלקוח בהזמנה השתנה. לבקש שוב');
+      if (r.data.share_token) return r.data.share_token;
+      return sb.from('crm_deals').update({ share_token: tok, shared_at: new Date().toISOString(), shared_by: me.email }).eq('id', d.deal_id).is('share_token', null).select('share_token').maybeSingle().then(function (u) {
+        if (u.error || !u.data) throw new Error('לא הצליח ליצור קישור'); return u.data.share_token;
+      });
+    }).then(function (t) {
+      var url = 'https://www.zisoceramics.com/my/#' + t, first = String(d.cust_name || '').trim().split(/\s+/)[0];
+      var text = 'שלום' + (first ? ' ' + first : '') + ', כאן זיסו קרמיקה. זה הדף האישי של ההזמנה שלך: מצב כל מוצר, מועדים, תשלומים ומסמכים, מתעדכן חי. בכניסה מקלידים את 4 הספרות האחרונות של הטלפון.\n' + url;
+      var wa = 'https://wa.me/972' + d.tail9 + '?text=' + encodeURIComponent(text);
+      sb.rpc('crm_log', { p_action: 'bot_share_order', p_tail9: d.tail9, p_detail: { deal_no: d.deal_no, direct: !!d.direct } });
+      var manual = function () { a.msg = 'הקישור מוכן. לוחצים כאן, וואטסאפ נפתח עם ההודעה, ושולחים.'; a.href = wa; a.blank = true; a.hrefText = 'לפתוח וואטסאפ ולשלוח'; };
+      if (!d.direct) { manual(); return; }
+      return callSend({ phone: '0' + d.tail9, text: text }).then(function () { a.msg = 'נשלח ללקוח בוואטסאפ מהמספר העסקי.'; a.phone = '0' + d.tail9; }, manual);
+    });
+  }
   /* A purchase order: the same crm-po create the order page calls on "כן, לשלוח". One call per supplier; the lines of a
      customer order get their order number, as on the order page. */
   if (a.kind === 'po') {
