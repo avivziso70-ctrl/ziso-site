@@ -556,6 +556,24 @@ async function printStatus() {
   return ["בקשות הדפסה אחרונות:", ...(data || []).map((p: any) => `- ${fmt(p.requested_at)} · ${p.kind === "receipt" ? "קבלה" : "חשבונית"} ${p.doc} · ${cut(p.cust_name || "", 30)} · ${PST[p.status] || p.status}${p.printed_at ? " " + fmt(p.printed_at) : ""}${p.note ? " · " + cut(p.note, 100) : ""}`)].join("\n");
 }
 
+// Everything that is still open or does not agree (Aviv 17.11 + 30.11.2026): the open loops and the cross-checks, from crm_open_loops().
+async function openChecks(a: any) {
+  const { data, error } = await admin.rpc("crm_open_loops");
+  if (error) throw error;
+  const ow = clean(a.owner, 30);
+  let rows = (data || []) as any[];
+  if (ow) rows = rows.filter((r) => String(r.owner || "").includes(ow));
+  if (!rows.length) return ow ? `אין כרגע שום דבר פתוח אצל ${ow}.` : "אין כרגע שום דבר פתוח: כל המעגלים סגורים והבדיקות הצולבות תקינות.";
+  const age = (t: string) => { const h = Math.max(0, (Date.now() - new Date(t).getTime()) / 36e5); return h < 1 ? "פחות משעה" : h < 48 ? Math.round(h) + " שעות" : Math.round(h / 24) + " ימים"; };
+  const line = (r: any) => `- ${r.label}: ${cut(r.title, 300)}${r.amount != null ? " · " + nis(r.amount) : ""} · אחראי: ${r.owner || "משרד"} · פתוח ${age(r.opened_at)}`;
+  const stuck = rows.filter((r) => r.stuck), open = rows.filter((r) => !r.stuck);
+  const L = [`מה פתוח עכשיו: ${rows.length} דברים, מהם ${stuck.length} דורשים טיפול.`];
+  if (stuck.length) L.push("## דורש טיפול עכשיו", ...stuck.slice(0, 25).map(line));
+  if (open.length) L.push("## פתוח, עוד בזמן", ...open.slice(0, 15).map(line));
+  L.push("לענות קצר: קודם מה דורש טיפול, לכל שורה מה בדיוק לא תואם ומי אחראי. לא להמציא סיבות שלא כתובות כאן.");
+  return L.join("\n");
+}
+
 // How fresh each data set is, so answers can say "נכון ל...".
 async function dataFreshness() {
   const [{ data }, snap, bank] = await Promise.all([
@@ -922,6 +940,7 @@ const TOOLS = [
   { name: "data_freshness", description: "מתי עודכן כל סוג מידע במערכת (בנק, קבלות, שיקים, חובות, תמונת התזרים). לשאלות כמו 'עד מתי הנתונים מעודכנים'.", input_schema: { type: "object", properties: {} } },
   { name: "visitors", description: "כמה אנשים נכנסו לאולם התצוגה לפי יום ושעה (מונה חדש בכניסה). ברירת מחדל: 7 הימים האחרונים.", input_schema: { type: "object", properties: { from: str("YYYY-MM-DD"), to: str("YYYY-MM-DD") } } },
   { name: "print_document", description: "הדפסה במדפסת המשרד של קבלה או חשבונית מפריוריטי. להשתמש מיד כשמבקשים להדפיס, בלי שאלות הבהרה: 'קבלה אחרונה' = kind receipt בלי מספר ובלי לקוח (הקבלה האחרונה שהופקה). 'הקבלה של X' = customer X (המסמך האחרון שלו). אם יש מספר מסמך, doc. הכלי מוצא את המסמך בעצמו.", input_schema: { type: "object", properties: { doc: str("מספר המסמך בפריוריטי, אם נאמר"), customer: str("שם הלקוח או חלק ממנו, אם נאמר"), kind: { type: "string", enum: ["receipt", "invoice"], description: "קבלה או חשבונית, אם נאמר" }, copies: { type: "integer", description: "כמה עותקים, 1 עד 3 (ברירת מחדל 1)" } } } },
+  { name: "open_checks", description: "מה פתוח ומה לא תקין עכשיו בעסק: מעגלים שלא נסגרו (תשלום בלי קבלה, הזמנת רכש שספק לא אישר, סחורה שלא הגיעה, חשבונית ספק שחסרה) ובדיקות צולבות שלא מסתדרות (חשבונית ספק בלי הזמנת רכש, מק״ט או מחיר שלא תואם להזמנה או למחירון, חיוב על יותר ממה שהגיע, לקוח שלקח סחורה מעבר למה ששילם). להשתמש בשאלות כמו 'מה פתוח', 'מה תקוע', 'מה לא מסתדר', 'מה מחכה לי'. owner = שם איש צוות כדי לראות רק את שלו.", input_schema: { type: "object", properties: { owner: { type: "string" } } } },
   { name: "print_status", description: "מה מצב בקשות ההדפסה האחרונות (בתור, הודפס, נכשל).", input_schema: { type: "object", properties: {} } },
   { name: "weekly_brief", description: "הסיכום השבועי האחרון של העסק (מכירות, לידים, מה דורש טיפול).", input_schema: { type: "object", properties: {} } },
   { name: "price_list", description: "מחירון ללקוח מפריוריטי: מחיר מכירה ליחידה כולל מע״מ לפי שם פריט או מק״ט. משמש לפני הכנת חשבונית או הצעת מחיר, ולשאלות 'כמה עולה ללקוח'.", input_schema: { type: "object", properties: { text: str("שם פריט, חלק ממנו, או מק״ט") }, required: ["text"] } },
@@ -965,6 +984,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "visitors") out = await visitors(a || {});
     else if (name === "weekly_brief") out = await weeklyBrief();
     else if (name === "print_document") out = await printDocument(a || {}, who);
+    else if (name === "open_checks") out = await openChecks(input);
     else if (name === "print_status") out = await printStatus();
     else if (name === "price_list") out = await priceList(a || {});
     else if (name === "suggest_task") out = suggestTask(R, a || {}, C);
