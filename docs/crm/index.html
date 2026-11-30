@@ -2512,7 +2512,7 @@ function loopsSect(L, row) {
       var t = esc(l.title) + (l.amount != null ? ' · ' + amt(l.amount) : '');
       if (l.tail9) t = '<a href="#card/' + esc(l.tail9) + '">' + t + '</a>';
       return row(l.stuck ? 'תקוע' : 'פתוח', l.stuck ? 'late' : 'warm', t, esc(l.label) + ' · ' + esc(l.owner || '') + ' · פתוח ' + age(l.opened_at) + (l.stuck ? '' : ' · צריך להיסגר עד ' + esc(dayWord(l.due_at)) + ' ' + esc(fmtTime(l.due_at))), LOOP_GO[l.link] ? '<a class="btn small" href="' + LOOP_GO[l.link] + '">לפתוח</a>' : '');
-    }).join('') : '<div class="small muted">כל המעגלים סגורים ✓</div>') + '</div>';
+    }).join('') + '<a class="btn small" href="status.html">התמונה המלאה: מה פתוח היום</a>' : '<div class="small muted">כל המעגלים סגורים ✓</div>') + '</div>';
 }
 function homeRender() {
   if (!homeData || !me) return;
@@ -2665,6 +2665,6 @@ $('pushX').addEventListener('click', function () { $('pushBar').classList.add('h
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
-<script src="nav.js?v=3012"></script>
+<script src="nav.js?v=3013"></script>
 </body>
 </html>

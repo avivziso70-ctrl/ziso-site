@@ -1205,7 +1205,10 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "visitors") out = await visitors(a || {});
     else if (name === "weekly_brief") out = await weeklyBrief();
     else if (name === "print_document") out = await printDocument(a || {}, who);
-    else if (name === "open_checks") out = await openChecks(a || {});
+    else if (name === "open_checks") {
+      out = await openChecks(a || {});
+      if (!/^אין כרגע/.test(out) && C.acts.length < MAX_ACTS && !C.acts.some((x: any) => x.do && x.do.href === "status.html")) C.acts.push({ id: "a" + (C.acts.length + 1), kind: "go", title: "מה פתוח היום", lines: ["כל מה שפתוח במסך אחד, עם כפתור לכל דבר."], do: { href: "status.html", label: "למסך מה פתוח היום" } });
+    }
     else if (name === "print_status") out = await printStatus();
     else if (name === "price_list") out = await priceList(a || {});
     else if (name === "send_document") out = await suggestSendDoc(R, a || {}, C);
