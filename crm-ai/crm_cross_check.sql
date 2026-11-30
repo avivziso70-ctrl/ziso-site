@@ -113,7 +113,7 @@ language sql stable security definer set search_path to 'public' as $$
       select array_remove(array_cat(
         (select array_agg(x.p order by x.n) from (
           select e.n, case
-              when coalesce(btrim(e.l ->> 'sku'), '') = '' then 'שורה ' || e.n || ' בלי מק״ט'
+              when coalesce(nullif(btrim(e.l ->> 'sku'), ''), nullif(btrim(e.l ->> 'item'), ''), '') = '' then 'שורה ' || e.n || ' בלי מק״ט'
               when p.id is not null and nullif(e.l ->> 'cost', '') is not null and abs((e.l ->> 'cost')::numeric - lp.v) > greatest(0.05, lp.v * 0.005)
                 then 'שורה ' || e.n || ' (' || (e.l ->> 'sku') || '): עלות בהזמנה ₪' || to_char((e.l ->> 'cost')::numeric, 'FM999,990.00') || ', במחירון הספק ₪' || to_char(lp.v, 'FM999,990.00')
               when coalesce(nullif(e.l ->> 'cost', '')::numeric, 0) > 0 and coalesce(nullif(e.l ->> 'sell', '')::numeric, 0) / 1.18 < (e.l ->> 'cost')::numeric * 1.25

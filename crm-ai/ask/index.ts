@@ -1537,7 +1537,18 @@ Deno.serve(async (req: Request) => {
     const parts: string[] = [], scr = withRefs(clean(cx.screen, 40)), lab = withRefs(clean(cx.label, 100));
     if (lab) parts.push(lab);
     if (/^D\d{4,6}$/i.test(String(cx.deal_no || "")) && !lab.includes(String(cx.deal_no).toUpperCase())) parts.push("הזמנה " + String(cx.deal_no).toUpperCase());
-    const t9 = String(cx.tail9 || "").replace(/\D/g, "").slice(-9);
+    let t9 = String(cx.tail9 || "").replace(/\D/g, "").slice(-9);
+    // the order on screen, read fresh, so "מה פתוח פה?" is answered from the order itself and not from the whole business
+    if (/^D\d{4,6}$/i.test(String(cx.deal_no || ""))) try {
+      const { deal, paid } = await dealFor({ deal_no: cx.deal_no });
+      if (deal) {
+        const ls = Array.isArray(deal.lines) ? deal.lines : [], left = Math.max(0, (Number(deal.total_sell) || 0) - paid);
+        const { data: dv } = await admin.from("crm_deliveries").select("kind,how,day,status").eq("deal_id", deal.id).is("cancelled_at", null).limit(3);
+        const how = (dv || []).map((x: any) => [clean(x.kind, 20), clean(x.how, 20), x.day ? String(x.day) : "", clean(x.status, 12)].filter(Boolean).join(" ")).join("; ");
+        if (!t9 && deal.customer_tail9) { t9 = String(deal.customer_tail9); cx.cust_name = cx.cust_name || deal.customer_name; }
+        parts.push(`מצב ההזמנה: ${deal.status}, ${ls.length} שורות, סה״כ ${nis2(Number(deal.total_sell) || 0)}, שולם ${nis2(paid)}, נשאר ${nis2(left)}, הובלה: ${how || "עוד לא נקבע"}`);
+      }
+    } catch (_) { /* the screen still works without the summary */ }
     if (t9.length === 9) parts.push("הלקוח: [לקוח " + R.get(t9, null, clean(cx.cust_name, 40) || null) + "]");
     if (Number(cx.taking_id) > 0) parts.push("תשלום taking_id " + Number(cx.taking_id));
     if (scr || parts.length) ctxLine = `[המסך שפתוח עכשיו אצל איש הצוות: ${scr || "מסך במערכת"}${parts.length ? " · " + parts.join(" · ") : ""}. "פה", "זה", "הזאת", "הלקוח", "ההזמנה" בלי פירוט = מה שעל המסך הזה. אם השאלה על משהו אחר, עונים על מה שנשאל.]\n`;
