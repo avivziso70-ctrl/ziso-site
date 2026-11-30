@@ -1775,14 +1775,14 @@ function aiFn(body, fn) {
    the regular screens use. The camera button sends a supplier's invoice or delivery note to crm-receive, exactly as
    the "הגיעה סחורה" screen does. The conversation lives in memory only and is gone on reload or "שיחה חדשה". ---------- */
 var askHist = [], askBusy = false, askWait = '';
-var ASK_EX = ['מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תכין חשבונית ל', 'מתי האספקה ל', 'מי מחכה לסחורה השבוע?', 'אילו פגישות יש היום?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר' };
+var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תכין חשבונית ל', 'מי מחכה לסחורה השבוע?', 'מה המצב בבנק?'];
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר והקישור נוצר', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם' };
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai;
   var h = '<div class="act ' + (st === 'done' ? 'done' : st === 'off' ? 'off' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
   if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
-  else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link ? '<div class="acts">' + (a.phone ? '<button class="btn brass" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
+  else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '">' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn brass" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
   else if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p><div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
   else h += '<p class="hint">בוטל. לא נוצר כלום.</p>';
   return h + '</div>';
@@ -1814,6 +1814,33 @@ function askDo(a) {
     drafts[c.phone] = (drafts[c.phone] ? drafts[c.phone] + '\n' : '') + txt; storeDrafts(); a.phone = c.phone;
     if (cur === c.phone) { $('draft').value = drafts[c.phone]; autosize(); }
     return 'הקישור מוכן ומחכה בטיוטה בשיחה עם הלקוח. נשאר לפתוח את השיחה ולשלוח.';
+  });
+  /* A new order: the same crm_deals row the order page creates. A product that was not in any price list is first kept in
+     the supplier price list (crm_item_learn), so the line carries a real catalog id and the next search finds it. */
+  if (a.kind === 'order') {
+    var ls = (d.lines || []).map(function (l) { var c = {}; for (var k in l) if (k !== 'learn') c[k] = l[k]; c.lid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return c; });
+    var learn = Promise.all((d.lines || []).map(function (l, i) {
+      if (!l.learn) return null;
+      return sb.rpc('crm_item_learn', { p: { supplier_id: l.supplier_id, code: l.sku, desc: l.desc, size: l.size || '', cost: l.cost } }).then(function (r) { if (r.error) throw r.error; ls[i].price_id = r.data; });
+    }));
+    return learn.then(function () { return askEnsureCust(d); }).then(function () {
+      return sb.from('crm_deals').insert({ customer_name: d.cust_name || null, customer_tail9: d.tail9 || null, customer_phone: d.tail9 ? '0' + d.tail9 : null, cust_no: d.cust_no || null, lines: ls, markup: 40,
+        total_cost: d.total_cost, total_sell: d.total_sell, internal_note: d.note || null, by: me.email, by_name: me.name || d.by_name || null }).select('id,deal_no').single();
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      a.href = 'order.html?d=' + r.data.id; a.hrefText = 'לפתוח את ההזמנה ' + r.data.deal_no;
+      sb.rpc('crm_log', { p_action: 'bot_order', p_tail9: d.tail9 || null, p_detail: { deal_no: r.data.deal_no, lines: ls.length, total: d.total_sell } });
+      return 'הזמנה ' + r.data.deal_no + ' נפתחה. הצעד הבא: לקבל מקדמה, ואז להזמין מהספקים.';
+    });
+  }
+  /* A payment taken: the same crm_takings row the till and the order page write. Its trigger opens the receipt task. */
+  if (a.kind === 'taking') return askEnsureCust(d).then(function () {
+    return sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: d.method, payer_name: d.payer_name, tail9: d.tail9 || null, reason: d.reason, goods_taken: !!d.goods_taken, goods: d.goods || null, payments: d.payments || 1 }).select('id').single();
+  }).then(function (r) {
+    if (r.error) throw r.error;
+    if (d.deal_id) { a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (d.deal_no || ''); }
+    sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
+    return 'התשלום נרשם. אילת קיבלה משימה להוציא קבלה, והרישום ייסגר לבד כשהקבלה תופיע בפריוריטי.';
   });
   return Promise.reject(new Error('פעולה לא מוכרת'));
 }

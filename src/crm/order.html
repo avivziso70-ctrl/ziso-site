@@ -149,6 +149,9 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 .paylist .off{color:var(--mute)}.paylist .off b{text-decoration:line-through;font-weight:600}
 .tkc{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:6px 0 12px;background:var(--raise)}
 #v-list details.old{margin-top:18px}#v-list details.old summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+/* next step: one line that always says what to do now on this order, with one button */
+.nx{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--brass-soft);border:1px solid var(--line)}
+.nx .k{font-size:14px;color:var(--mute)}.nx b{flex:1;min-width:180px;font-size:17px}.nx .btn{min-height:44px}.nx.fin{background:var(--raise)}.nx.fin b{color:var(--green)}
 /* deal advisor: beside the order on a wide screen, above the search box on a phone */
 .toprow{margin:12px 0 0}
 .adv{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:14px 0}
@@ -201,6 +204,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
     <p class="row toprow"><button class="btn small" id="back" type="button">→ כל ההזמנות</button><span class="mute" id="saved" role="status" aria-live="polite"></span></p>
 
     <div class="cxb hidden" id="cxBanner" role="status"></div>
+    <div class="nx hidden" id="nx" role="status" aria-live="polite"></div>
 
     <!-- customer -->
     <section class="panel" aria-labelledby="hCu">
@@ -925,6 +929,37 @@ function draw() {
   }).join('') : '<p class="mute" style="margin:4px 0">הרשימה ריקה. מתחילים לחפש מוצר בשורה למטה.</p>';
   drawBar(); drawPlan(); loadPics($('lines'));
 }
+/* The next step on this order, from its own state (Aviv 30.11.2026: forms and chat both lead the staff to the end).
+   Money first: an order is not sent to suppliers before a first payment is taken. */
+function drawNext() {
+  var el = $('nx'); if (!deal || deal.status === 'cancelled') { el.classList.add('hidden'); return; }
+  var t = totals(deal), paid = paidSum(), due = r2(t.sell - paid), gs = groups();
+  var auto = gs.filter(function (g) { return g.ok; }).length, manual = gs.length - auto;
+  var live = takings.filter(function (x) { return !x.cancelled_at; });
+  var waitPay = live.filter(function (x) { return x.method === 'card_link' && !x.paid_at; }).length;
+  var waitRc = live.filter(function (x) { return !x.closed_at && !(x.method === 'card_link' && !x.paid_at); }).length;
+  var waitGoods = deal.lines.filter(function (l) { return l.po_no && !l.delivered_at && (pos[l.po_id] || {}).receive_state !== 'full'; }).length;
+  var s;
+  if (!(deal.customer_name || '').trim()) s = ['לבחור לקוח', 'לבחירת לקוח', 'cu'];
+  else if (!deal.lines.length) s = ['להוסיף מוצרים להזמנה', 'לחיפוש מוצר', 'q'];
+  else if (waitPay) s = ['מחכים שהלקוח ישלם בקישור. יסומן כאן לבד'];
+  else if (paid <= 0 && t.sell > 0) s = ['לקבל מקדמה מהלקוח', 'קבלת תשלום', 'pay'];
+  else if (auto) s = ['להזמין מהספקים: ' + auto + (auto === 1 ? ' ספק מוכן' : ' ספקים מוכנים'), 'להזמנה מהספקים', 'po'];
+  else if (manual) s = ['להזמין ידנית: ' + manual + (manual === 1 ? ' ספק' : ' ספקים') + ' בלי איש קשר במערכת', 'לפרטים', 'po'];
+  else if (waitGoods) s = ['מחכים לסחורה מהספק (' + waitGoods + ' מוצרים). כשהיא מגיעה מצלמים במסך "הגיעה סחורה"'];
+  else if (due > 0) s = ['לגבות את היתרה: ' + money(due), 'קבלת תשלום', 'pay'];
+  else if (waitRc) s = ['המשרד מוציא קבלה. ייסגר כאן לבד כשהקבלה תופיע'];
+  else s = ['הכול סגור: שולם, הוזמן וסופק', null, null, 1];
+  el.className = 'nx' + (s[3] ? ' fin' : '');
+  el.innerHTML = '<span class="k">' + (s[3] ? '' : 'הצעד הבא') + '</span><b>' + esc(s[0]) + '</b>' + (s[1] ? '<button type="button" class="btn brass" data-nx="' + s[2] + '">' + esc(s[1]) + '</button>' : '');
+}
+$('nx').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-nx]'); if (!b) return; var k = b.dataset.nx;
+  if (k === 'pay') openPay();
+  else if (k === 'q') { $('q').scrollIntoView({ block: 'center' }); $('q').focus(); }
+  else if (k === 'cu') { $('cuQ').scrollIntoView({ block: 'center' }); $('cuQ').focus(); }
+  else if (k === 'po') { $('secPo').open = true; $('secPo').scrollIntoView({ block: 'start' }); }
+});
 function paidSum() { return r2(takings.reduce(function (s, t) { return s + (t.cancelled_at || (t.method === 'card_link' && !t.paid_at) ? 0 : Number(t.amount) || 0); }, 0)); }
 function drawBar() {
   var t = totals(deal), paid = paidSum(), due = r2(t.sell - paid);
@@ -932,6 +967,7 @@ function drawBar() {
   $('bProfit').textContent = t.unknown ? 'לא ידוע' : money(Math.round(t.profit)) + ' (' + t.pct + '%)'; $('bP').classList.toggle('neg', !t.unknown && t.profit < 0);
   $('bDue').textContent = due < 0 ? 'זיכוי ' + money(-due) : money(due); $('bDueW').classList.toggle('zero', due <= 0 && t.sell > 0);
   $('bDueW').querySelector('.k').textContent = paid > 0 ? 'שולם ' + money(paid) + ' · נשאר' : 'נשאר לתשלום';
+  drawNext();
 }
 $('lines').addEventListener('input', function (e) {
   var row = e.target.closest('.ln'), f = e.target.dataset.f; if (!row || !f) return;
