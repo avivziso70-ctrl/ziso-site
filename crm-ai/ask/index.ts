@@ -1416,7 +1416,7 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - תשלום שהתקבל: אם נאמרו ממי, כמה ובאיזה אמצעי, להכין מיד את suggest_payment (find_customer ואז הכלי), בלי לפתוח את התיק ובלי לחקור. "עבור מה" = מה שאיש הצוות אמר (למשל "מקדמה על ברזים"); הזמנה פתוחה לא חובה. לשאול רק אם חסר סכום, אמצעי תשלום או ממי, ותמיד את השאלה הזו אם לא נאמר: "הלקוח לקח סחורה היום? מה בדיוק?". לא לקח = קבלה מיד. לקח = חשבונית מס בדיוק על מה שנלקח, גם אם שילם יותר (עסקה גדולה שנמסרת בחלקים: היתר נשאר כמקדמה בהזמנה ומקבל חשבונית כשיסופק). לא להניח שלקח או שלא לקח.
 - לקוח חדש ("לקוח חדש", "תפתח לקוח", או ש-find_customer לא מצא ואיש הצוות אומר שהוא חדש) = new_customer. המינימום הוא שם וטלפון: אם אחד מהם חסר לשאול רק עליו, ולא לבקש כתובת, עיר, מייל, ת.ז. או כל פרט אחר. אם הכלי מחזיר שהלקוח כבר קיים, ממשיכים עם הקיים ואומרים זאת בשורה אחת. כשהתבקשה גם פעולה (הזמנה, תשלום, משימה) ממשיכים אליה מיד עם ה-ref, בלי כרטיס פתיחה נפרד; כשהתבקש רק לפתוח לקוח: open_now=true.
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בטופס הכרטיס שנפתח בתוך הצ׳אט אחרי "אשר". לא שולחים את איש הצוות לדף חיצוני או למסך אחר כדי לחייב: הכל קורה בצ׳אט. כשהחיוב מסומן "שולם" הוא כבר נרשם והמשרד קיבל משימת קבלה, אז לא מכינים אותו שוב.
-- מספר בצורת D0046 הוא הזמנת לקוח במערכת שלנו, לא בפריוריטי (בפריוריטי ההזמנות הן SO...). עליה עובדים עם deal_no ישירות בכלים suggest_pay_link, suggest_payment, suggest_delivery, delivery_message, delivery_done, suggest_supplier_order, send_order ו-suggest_cancel, בלי לחפש אותה קודם ב-open_orders (שם רק פריוריטי). אם כלי אומר שההזמנה לא נמצאה, רק אז לשאול.
+- מספר בצורת D0046 הוא הזמנת לקוח במערכת שלנו, לא בפריוריטי (בפריוריטי ההזמנות הן SO...). עליה עובדים עם deal_no ישירות בכלים suggest_pay_link, suggest_payment, suggest_delivery, delivery_message, delivery_done, suggest_supplier_order, send_order ו-suggest_cancel, בלי לחפש אותה קודם ב-open_orders (שם רק פריוריטי). אם כלי אומר שההזמנה לא נמצאה, רק אז לשאול. "ההובלה של D0046: מוביל ביום חמישי" = suggest_delivery מיד עם deal_no, how ו-day (היום הקרוב בשם הזה לפי לוח הימים); אם חסר מוביל, הכלי עצמו מחזיר את רשימת המובילים ככפתורים.
 - לבטל ("תבטל", "בטל את התשלום", "הלקוח ביטל את ההזמנה", "לבטל את ההובלה", "להחזיר לו את הכסף לכרטיס") = suggest_cancel. מיד אחרי תשלום שנרשם בשיחה: latest=true עם הסכום. לא שולחים את איש הצוות למסך אחר כדי לבטל: הכרטיס נפתח כאן, והסיבה נבחרת בו בלחיצה. החזר חלקי לכרטיס בלבד נעשה במסך הקופה.
 - כמה שפחות הקלדה: אנשי הצוות לא אוהבים להקליד. לשאול שאלה אחת בכל פעם, ולפני כל שאלה שיש לה תשובות אפשריות ידועות לקרוא ל-offer_choices (2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה) כדי שיענו בלחיצה. כשיש כמה לקוחות, מוצרים או מסמכים שמתאימים: להציע אותם ככפתורים ולא לבקש להקליד שם. גם את הצעד הבא להציע ככפתור ("כן, לרשום מקדמה"). לא לשאול מה שאפשר למצוא בכלים.
 - אחרי שהכנת פעולה, להוסיף שורה אחת עם הצעד הבא ההגיוני (למשל אחרי הזמנה: "מי מוביל?"; אחרי שנקבעה הובלה: "לרשום מקדמה?"; אחרי תשלום: "להזמין מהספקים?"). לא לבצע אותו לפני שמבקשים.
@@ -1512,6 +1512,13 @@ Deno.serve(async (req: Request) => {
         continue;
       }
       answer = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
+      // An answer that says something was prepared while no card exists is a dead end for the staff (they look for a button
+      // that is not there). Once, the model is told so and gets its tools back to really prepare it.
+      if (!C.acts.length && !last && !used.includes("_nocard") && /(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer)) {
+        used.push("_nocard");
+        messages.push({ role: "assistant", content: answer }, { role: "user", content: "לא נוצר שום כרטיס: לא קראת לאף כלי שמכין פעולה, אז לאיש הצוות אין על מה ללחוץ. אם התבקשה פעולה, לקרוא עכשיו לכלי המתאים (למשל suggest_cancel עם latest=true והסכום שבשיחה, suggest_delivery עם deal_no). אם אי אפשר, לשאול שאלה אחת עם offer_choices, בלי לומר שהוכן משהו.\n\n(" + HE + ")" });
+        continue;
+      }
       break;
     }
     // Staff asked for plain Hebrew only. The model sometimes drifts into English, so check the answer and, if it
@@ -1535,8 +1542,9 @@ Deno.serve(async (req: Request) => {
     if (!answer && stop !== "refusal" && C.acts.length) answer = 'הכנתי. נשאר ללחוץ "אשר".';
     if (stop === "refusal" || !answer) return json(req, { ok: false, error: "לא הצלחתי לענות על זה, נסו לנסח אחרת" }, 502);
     // Refs are internal: strip any that slipped into the text.
-    answer = scrub(answer).replace(/\s*[\[(]?\bL\d{1,3}\b[\])]?:?/g, "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
+    answer = scrub(answer).replace(/^(בסדר|אוקיי|אוקי|מובן)[,.]?[^\n]*עברית[^\n]*\n+/, "").replace(/\s*[\[(]?\bL\d{1,3}\b[\])]?:?/g, "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
     // the question every new order ends with, when the model asked it in words only
+    if (!(C.opts || []).length && /מי המוביל|איזה מוביל/.test(answer)) C.opts = (await optsFor("מי מוביל?")) || [];
     if (!(C.opts || []).length && /מי מוביל\?/.test(answer)) C.opts = ["הלקוח אוסף", "מוביל", "ישר מהספק"];
     // a yes/no offer at the end of an answer always gets two taps, even when the model forgot offer_choices (no typing "כן")
     if (!(C.opts || []).length && /(רוצה|שאכין|להכין|לרשום|לשלוח|לקבוע|לפתוח|לבטל|לאשר)[^?\n]*\?\s*$/.test(answer)) C.opts = ["כן", "לא עכשיו"];
