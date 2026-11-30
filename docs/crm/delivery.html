@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>הובלות והתקנות · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* "הובלות והתקנות" (Aviv 30.11.2026): one list of every delivery, pickup and installation, so none is missed and the
+   customer always knows the day. One card per job, one main button per card: the next step. Same tokens as cheque.html. */
+:root{
+  --wall:#0f1113;--surface:#1d2024;--graphite:#22262a;--line:#3a3f45;
+  --ink:#f2efe8;--mute:#b9b3a7;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --red:#e07a6a;--red-soft:#3a1f1b;--green:#8fc9a0;--green-soft:#1d2e22;--amber:#e3b86a;--amber-soft:#3a2f17;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+/* Light is the look of the whole system since 19.11.2026 (home.html); it no longer follows the device. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid #47734a}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header .who{margin-inline-start:auto;font-size:16px;color:var(--mute)}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.f.unc input{border-color:var(--amber);background:var(--amber-soft)}
+.f .why{font-size:16px;font-weight:700;color:var(--amber);margin-top:4px}.f .why:empty{display:none}
+#fAmount{font-size:36px;font-weight:700;text-align:center;direction:ltr}
+.ltr{direction:ltr;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.opt{font:inherit;font-weight:700;font-size:19px;min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;padding:8px}
+.opt[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go[disabled]{opacity:.6}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.shot{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#000;cursor:zoom-in}
+.shot.big{position:fixed;inset:0;z-index:50;width:100vw;height:100vh;object-fit:contain;border-radius:0;cursor:zoom-out}
+.row{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.row:last-child{border-bottom:0}
+.row b{font-size:20px}.row .grow{flex:1}.row button{font:inherit;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:96px;resize:vertical}
+.grp{display:grid;gap:10px}
+.grp>h2{margin:8px 0 0;font-size:20px;display:flex;align-items:baseline;gap:8px}.grp>h2 .n{font-size:16px;color:var(--mute);font-weight:600}
+.grp.late>h2{color:var(--red)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:8px}
+.card.late{border:2px solid var(--red)}
+.card .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.card .top b{font-size:21px}
+.chip{font-size:15px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--brass-soft);color:var(--brass)}
+.when{font-size:20px;font-weight:700}.when.none{color:var(--amber)}
+.ticks{font-size:16px;color:var(--green);font-weight:600}.ticks:empty{display:none}
+.card .go{font-size:21px;min-height:62px}
+.more{display:flex;gap:6px;flex-wrap:wrap}
+.lnk{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.pre{white-space:pre-wrap;background:var(--wall);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;line-height:1.5}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--brass);text-decoration:none;font-size:18px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.empty{text-align:center;color:var(--mute);padding:20px 8px}
+.done{text-align:center}.done .big{font-size:64px;line-height:1;color:var(--green)}
+.spin{text-align:center;font-weight:700;font-size:22px;padding:28px 0}
+details.old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>הובלות והתקנות</h1><span class="who" id="who"></span><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2>כניסה</h2>
+    <p class="muted small" style="margin-bottom:12px">פעם אחת בלבד. אחר כך הטלפון זוכר.</p>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw" style="margin-top:12px">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit" style="margin-top:16px">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"><div class="box"><p class="spin">טוען…</p></div></main>
+
+<!-- the list -->
+<main id="board" class="hidden"></main>
+
+<!-- how the goods reach the customer / an installation -->
+<main id="edit" class="hidden">
+  <button class="back" type="button" data-back>חזרה לרשימה</button>
+  <div class="box">
+    <h2 id="eTitle"></h2>
+    <p class="muted small" id="eSub"></p>
+    <div id="eHowBox"><span style="font-weight:600;display:block;margin-bottom:6px" id="howL">איך הסחורה מגיעה ללקוח?</span>
+      <div class="grp" role="group" aria-labelledby="howL">
+        <button type="button" class="opt" data-how="pickup" aria-pressed="false">הלקוח אוסף מאיתנו</button>
+        <button type="button" class="opt" data-how="carrier" aria-pressed="false">מוביל</button>
+        <button type="button" class="opt" data-how="supplier" aria-pressed="false">ישר מהספק ללקוח</button>
+      </div></div>
+    <div id="eWhoBox" class="hidden"><label for="eWho" id="eWhoL">מי מוביל?</label><select id="eWho"></select>
+      <div id="eNewBox" class="hidden grp" style="margin-top:10px">
+        <div><label for="eNewName">שם</label><input id="eNewName" autocomplete="off"></div>
+        <div><label for="eNewPhone">נייד שלו (נשמר לפעם הבאה)</label><input id="eNewPhone" class="ltr" inputmode="tel" autocomplete="off" placeholder="050-0000000"></div>
+      </div></div>
+    <div id="eRest" class="hidden grp">
+      <div><label for="eDay">באיזה יום? (אם עוד לא סוכם, משאירים ריק)</label><input id="eDay" type="date"></div>
+      <div><label for="eWin">בין אילו שעות? (לא חובה)</label><input id="eWin" autocomplete="off" placeholder="למשל 10:00 עד 13:00"></div>
+      <div id="eAddrBox"><label for="eAddr">כתובת הלקוח</label><input id="eAddr" autocomplete="off" placeholder="רחוב, מספר, עיר"></div>
+      <div id="ePayBox"><label for="eFee" id="eFeeL">כמה עולה ההובלה? (לא חובה)</label><input id="eFee" class="ltr" inputmode="decimal" autocomplete="off" placeholder="₪">
+        <span style="font-weight:600;display:block;margin:12px 0 6px" id="payL">למי הלקוח משלם על זה?</span>
+        <div class="grid2" role="group" aria-labelledby="payL"><button type="button" class="opt" data-pay="direct" aria-pressed="true" id="payDirect">ישירות למוביל</button><button type="button" class="opt" data-pay="us" aria-pressed="false">דרכנו</button></div></div>
+      <div><label for="eCoord">מי מתאם עם הלקוח?</label><select id="eCoord"></select></div>
+      <div><label for="eNote">הערה (לא חובה)</label><input id="eNote" autocomplete="off" placeholder="קומה, מעלית, קוד כניסה"></div>
+    </div>
+    <p class="warn" id="eWarn" role="status"></p>
+    <div class="err" id="eErr" role="alert"></div>
+    <button class="go hidden" type="button" id="eSave">שמירה</button>
+    <button class="go line hidden" type="button" id="eCancel">לבטל את ההובלה הזאת</button>
+  </div>
+</main>
+
+<!-- a WhatsApp message to the carrier / installer or to the customer: nothing leaves before the press -->
+<main id="send" class="hidden">
+  <button class="back" type="button" data-back>חזרה לרשימה</button>
+  <div class="box">
+    <h2 id="sTitle"></h2>
+    <div class="pre" id="sText"></div>
+    <p class="muted small" id="sNote"></p>
+    <div class="err" id="sErr" role="alert"></div>
+    <button class="go hidden" type="button" id="sGo">לשלוח בוואטסאפ</button>
+    <a class="go hidden" id="sOpen" href="#" target="_blank" rel="noopener">לפתוח וואטסאפ ולשלוח</a>
+    <button class="go line hidden" type="button" id="sMark">שלחתי, לסמן</button>
+  </div>
+</main>
+
+<!-- delivered -->
+<main id="fin" class="hidden">
+  <button class="back" type="button" data-back>חזרה לרשימה</button>
+  <div class="box">
+    <h2 id="fTitle"></h2>
+    <p class="muted" id="fSub"></p>
+    <div><label for="fNote">הערה (לא חובה)</label><input id="fNote" autocomplete="off" placeholder="למשל: חסר פריט, נמסר לשכן"></div>
+    <div class="err" id="fErr" role="alert"></div>
+    <button class="go" type="button" id="fAll">כן, הכול נמסר</button>
+    <button class="go line" type="button" id="fPart">נמסר רק חלק</button>
+  </div>
+</main>
+
+<main id="after" class="hidden"><div class="box done"><p class="big" aria-hidden="true">✓</p><h2 id="aT"></h2><p id="aP" class="muted"></p><p class="warn" id="aW"></p>
+  <button class="go" type="button" id="aNext"></button><button class="go line hidden" type="button" id="aInst">יש גם התקנה</button><a class="go line hidden" id="aDeal" href="#">חזרה להזמנה</a></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var FN = SB_URL + '/functions/v1/';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 0 }); };
+var DID = Number(new URLSearchParams(location.search).get('d')) || 0;
+var me = null, B = null, E = null, S = null, F = null, busy = false;
+var VIEWS = ['login', 'wait', 'board', 'edit', 'send', 'fin', 'after'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
+var say = function (t) { $('live').textContent = ''; setTimeout(function () { $('live').textContent = t; }, 50); };
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function dayText(d) { var p = String(d).split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return 'יום ' + DAYS[dt.getUTCDay()] + ' ' + p[2] + '/' + p[1]; }
+function addDays(d, n) { var p = String(d).split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return dt.toISOString().slice(0, 10); }
+/* the database answers in plain Hebrew after a short code ("DLV_PHONE: ...") */
+function rpcErr(e) { var m = String((e && e.message) || e || ''); var i = m.indexOf(': '); return /^DLV/.test(m) && i > 0 ? m.slice(i + 2) : (/staff only/.test(m) ? 'הכניסה פגה. לרענן את הדף ולהיכנס שוב.' : 'לא הצליח. לבדוק חיבור ולנסות שוב.'); }
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    if (r.error) { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(function () { show('wait'); load(); }, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
+
+/* ---------- the list ---------- */
+function load(keep) {
+  return sb.rpc('crm_delivery_board', { p_deal: DID || null }).then(function (r) {
+    if (!me) return;
+    if (r.error) { $('board').innerHTML = '<div class="box"><p class="err">' + esc(rpcErr(r.error)) + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); return; }
+    B = r.data || { rows: [], missing: [], carriers: [], staff: [] };
+    var mine = (B.staff || []).filter(function (s) { return s.email === String(me.email).toLowerCase(); })[0];
+    $('who').textContent = mine ? mine.name : '';
+    draw(); if (!keep) show('board');
+  }, function () { $('board').innerHTML = '<div class="box"><p class="err">אין חיבור.</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); });
+}
+var KIND = function (r) { return r.kind === 'install' ? 'התקנה' : r.how === 'pickup' ? 'הלקוח אוסף' : r.how === 'supplier' ? 'ישר מהספק' : 'הובלה'; };
+/* the next step of one job: the first thing still missing */
+function steps(r) {
+  var a = [];
+  if (r.status === 'todo') { a.push(['edit', r.kind === 'install' ? 'לקבוע מועד התקנה' : r.how === 'pickup' ? 'לקבוע מתי אוסף' : 'לקבוע מועד']); if (r.how === 'pickup' && !r.told_at && r.customer_tail9) a.push(['tell', 'להודיע ללקוח שמוכן']); a.push(['fin', r.kind === 'install' ? 'בוצע' : 'נמסר']); return a; }
+  if (r.late) { a.push(['fin', r.kind === 'install' ? 'ההתקנה בוצעה' : r.how === 'pickup' ? 'הלקוח אסף' : 'נמסר']); a.push(['edit', 'נדחה, לקבוע מועד חדש']); return a; }
+  if (r.carrier_id && !r.sent_at) a.push(['carrier', 'לשלוח פרטים ל' + r.carrier]);
+  if (!r.told_at && r.customer_tail9) a.push(['tell', 'להודיע ללקוח']);
+  a.push(['fin', r.kind === 'install' ? 'ההתקנה בוצעה' : r.how === 'pickup' ? 'הלקוח אסף' : 'נמסר']);
+  a.push(['edit', 'שינוי']);
+  return a;
+}
+function card(r) {
+  var st = r.status === 'done' ? [] : steps(r), items = (r.items || []).map(function (x) { return Number(x.q) + ' × ' + x.d; }).join(' · ');
+  var ticks = []; if (r.sent_at) ticks.push('✓ ' + (r.carrier || 'המוביל') + ' קיבל פרטים'); if (r.told_at) ticks.push('✓ הלקוח יודע');
+  return '<article class="card' + (r.late ? ' late' : '') + '" data-id="' + r.id + '">' +
+    '<div class="top"><b>' + esc(r.customer_name || 'לקוח') + '</b><span class="chip">' + esc(KIND(r)) + (r.carrier ? ' · ' + esc(r.carrier) : '') + '</span></div>' +
+    (r.status === 'done' ? '<div class="ticks">✓ ' + (r.kind === 'install' ? 'בוצע' : 'נמסר') + '</div>'
+      : '<div class="when' + (r.day ? '' : ' none') + '">' + (r.day ? esc(dayText(r.day)) + (r.win ? ', ' + esc(r.win) : '') : (r.ready ? 'הסחורה מוכנה, עוד לא נקבע מועד' : 'מחכים לסחורה, עוד לא נקבע מועד')) + '</div>') +
+    (r.address && r.how !== 'pickup' ? '<div class="muted small">' + esc(r.address) + '</div>' : '') +
+    (items && r.status !== 'done' ? '<div class="small">' + esc(items) + '</div>' : '') +
+    '<div class="muted small">הזמנה ' + esc(r.deal_no) + (r.coord_name ? ' · מתאם: ' + esc(r.coord_name) : '') + (r.fee ? ' · ' + (r.kind === 'install' ? 'התקנה ' : 'הובלה ') + money(r.fee) + (r.pay === 'us' ? ' דרכנו' : ' ישירות') : '') + (r.note ? ' · ' + esc(r.note) : '') + '</div>' +
+    (r.status !== 'done' && r.kind === 'delivery' && Number(r.due) > 1 ? '<p class="warn">נשארה יתרה של ' + money(r.due) + '. לגבות לפני שהסחורה יוצאת.</p>' : '') +
+    (r.status !== 'done' ? '<div class="ticks">' + esc(ticks.join(' · ')) + '</div>' : '') +
+    (st.length ? '<button class="go" type="button" data-act="' + st[0][0] + '">' + esc(st[0][1]) + '</button>' : '') +
+    '<div class="more">' + st.slice(1).map(function (s) { return '<button class="lnk" type="button" data-act="' + s[0] + '">' + esc(s[1]) + '</button>'; }).join('') +
+    (DID ? '' : '<a class="lnk" href="order.html?d=' + r.deal_id + '">להזמנה</a>') + '</div></article>';
+}
+function group(title, list, cls) { return list.length ? '<section class="grp ' + (cls || '') + '"><h2>' + esc(title) + ' <span class="n">' + list.length + '</span></h2>' + list.map(card).join('') + '</section>' : ''; }
+function draw() {
+  var t = B.today, tm = addDays(t, 1), R = B.rows || [], open = R.filter(function (r) { return r.status !== 'done'; });
+  var h = '';
+  if (DID && B.deal) h += '<a class="back" href="order.html?d=' + DID + '">חזרה להזמנה ' + esc(B.deal.deal_no) + '</a><div class="box"><h2>' + esc(B.deal.customer_name || 'לקוח') + ' · הזמנה ' + esc(B.deal.deal_no) + '</h2>' +
+    '<button class="go" type="button" data-new="delivery" data-deal="' + DID + '">' + (R.some(function (r) { return r.kind === 'delivery'; }) ? 'עוד הובלה להזמנה הזאת' : 'לקבוע איך הסחורה מגיעה ללקוח') + '</button>' +
+    '<button class="go line" type="button" data-new="install" data-deal="' + DID + '">לקבוע התקנה</button></div>';
+  if (!DID && (B.missing || []).length) h += '<section class="grp late"><h2>עוד לא נקבע איך מגיע ללקוח <span class="n">' + B.missing.length + '</span></h2>' + B.missing.map(function (m) {
+    return '<article class="card"><div class="top"><b>' + esc(m.customer_name || 'לקוח') + '</b><span class="chip">הזמנה ' + esc(m.deal_no) + '</span></div><div class="muted small">' + Number(m.items) + ' מוצרים' + (m.by_name ? ' · פתח: ' + esc(m.by_name) : '') + '</div>' +
+      '<button class="go" type="button" data-new="delivery" data-deal="' + m.deal_id + '" data-name="' + esc(m.customer_name || 'לקוח') + '">לקבוע</button></article>'; }).join('') + '</section>';
+  h += group('עבר התאריך', open.filter(function (r) { return r.late; }), 'late');
+  h += group('היום', open.filter(function (r) { return r.day === t; }));
+  h += group('מחר', open.filter(function (r) { return r.day === tm; }));
+  h += group('בהמשך', open.filter(function (r) { return r.day && r.day > tm; }));
+  h += group('בלי מועד', open.filter(function (r) { return !r.day; }));
+  var done = R.filter(function (r) { return r.status === 'done'; });
+  if (done.length) h += '<details class="old"><summary>נמסר בשבוע האחרון (' + done.length + ')</summary><div class="grp">' + done.map(card).join('') + '</div></details>';
+  if (!open.length && !(B.missing || []).length && !DID) h += '<div class="box"><p class="empty">אין הובלות או התקנות פתוחות.<br>קובעים הובלה בסוף כל הזמנה: במסך ההזמנה, או בצ׳אט עם קלוד.</p><a class="go line" href="order.html">למסך ההזמנות</a></div>';
+  $('board').innerHTML = h;
+}
+function rowOf(el) { var c = el.closest('[data-id]'); if (!c) return null; var id = Number(c.dataset.id); return (B.rows || []).filter(function (r) { return r.id === id; })[0] || null; }
+$('board').addEventListener('click', function (e) {
+  if (e.target.closest('[data-reload]')) { show('wait'); load(); return; }
+  var n = e.target.closest('[data-new]');
+  if (n) { openEdit({ deal_id: Number(n.dataset.deal), kind: n.dataset['new'], customer_name: n.dataset.name || (B.deal && B.deal.customer_name) || 'לקוח' }); return; }
+  var b = e.target.closest('[data-act]'); if (!b) return; var r = rowOf(b); if (!r) return;
+  if (b.dataset.act === 'edit') openEdit(r);
+  else if (b.dataset.act === 'carrier' || b.dataset.act === 'tell') openSend(r, b.dataset.act);
+  else if (b.dataset.act === 'fin') openFin(r);
+});
+document.addEventListener('click', function (e) { if (e.target.closest('[data-back]')) { show('wait'); load(); } });
+
+/* ---------- set or change one job ---------- */
+function press(sel, attr, val) { document.querySelectorAll(sel).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset[attr] === val)); }); }
+function openEdit(r) {
+  E = { id: r.id || null, deal_id: r.deal_id, kind: r.kind || 'delivery', how: r.how || null, pay: r.pay && r.pay !== 'none' ? r.pay : 'direct', name: r.customer_name || 'לקוח' };
+  var inst = E.kind === 'install';
+  $('eTitle').textContent = inst ? 'התקנה אצל ' + E.name : (E.id ? 'ההובלה של ' : 'הסחורה של ') + E.name;
+  $('eSub').textContent = r.deal_no ? 'הזמנה ' + r.deal_no : '';
+  $('eHowBox').classList.toggle('hidden', inst);
+  $('eDay').value = r.day || ''; $('eDay').min = B.today; $('eWin').value = r.win || ''; $('eNote').value = r.note || '';
+  $('eAddr').value = r.address || (B.deal && B.deal.address) || ''; $('eFee').value = r.fee || '';
+  $('eCoord').innerHTML = (B.staff || []).map(function (s) { return '<option value="' + esc(s.email) + '">' + esc(s.name) + '</option>'; }).join('');
+  $('eCoord').value = r.coord || String(me.email).toLowerCase();
+  $('eNewName').value = ''; $('eNewPhone').value = ''; $('eErr').textContent = ''; $('eWarn').textContent = '';
+  $('eCancel').classList.toggle('hidden', !E.id); $('eCancel').textContent = inst ? 'לבטל את ההתקנה הזאת' : 'לבטל את ההובלה הזאת';
+  E.carrier_id = r.carrier_id || null;
+  drawEdit(); show('edit');
+}
+function drawEdit() {
+  var inst = E.kind === 'install', how = E.how, ready = inst || !!how;
+  press('[data-how]', 'how', how || ''); press('[data-pay]', 'pay', E.pay);
+  var needWho = inst || how === 'carrier' || how === 'supplier';
+  $('eWhoBox').classList.toggle('hidden', !needWho);
+  if (needWho) {
+    $('eWhoL').textContent = inst ? 'מי מתקין?' : how === 'supplier' ? 'הנהג של הספק (לא חובה)' : 'מי מוביל?';
+    var order = inst ? ['installer'] : how === 'supplier' ? ['driver', 'carrier'] : ['carrier', 'driver'];
+    var list = (B.carriers || []).filter(function (c) { return order.indexOf(c.kind) >= 0; }).sort(function (a, b) { return order.indexOf(a.kind) - order.indexOf(b.kind); });
+    var keep = $('eWho').value || (E.carrier_id ? String(E.carrier_id) : '');
+    $('eWho').innerHTML = '<option value="">' + (how === 'supplier' && !inst ? 'לא יודעים עדיין' : 'לבחור…') + '</option>' + list.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') + '<option value="new">מישהו חדש…</option>';
+    $('eWho').value = keep; if ($('eWho').value !== keep) $('eWho').value = '';
+    $('eNewBox').classList.toggle('hidden', $('eWho').value !== 'new');
+  }
+  $('eRest').classList.toggle('hidden', !ready); $('eSave').classList.toggle('hidden', !ready);
+  $('eAddrBox').classList.toggle('hidden', how === 'pickup'); $('ePayBox').classList.toggle('hidden', how === 'pickup');
+  $('eFeeL').textContent = inst ? 'כמה עולה ההתקנה? (לא חובה)' : 'כמה עולה ההובלה? (לא חובה)';
+  $('payDirect').textContent = inst ? 'ישירות למתקין' : 'ישירות למוביל';
+  document.querySelector('label[for=eDay]').textContent = how === 'pickup' ? 'באיזה יום הוא אוסף? (אם עוד לא סוכם, משאירים ריק)' : 'באיזה יום? (אם עוד לא סוכם, משאירים ריק)';
+}
+$('edit').addEventListener('click', function (e) {
+  var h = e.target.closest('[data-how]'), p = e.target.closest('[data-pay]');
+  if (h) { E.how = h.dataset.how; $('eWho').value = ''; E.carrier_id = null; drawEdit(); }
+  if (p) { E.pay = p.dataset.pay; drawEdit(); }
+});
+$('eWho').addEventListener('change', function () { $('eNewBox').classList.toggle('hidden', $('eWho').value !== 'new'); if ($('eWho').value === 'new') $('eNewName').focus(); });
+$('eSave').addEventListener('click', function () {
+  if (busy) return; $('eErr').textContent = '';
+  var inst = E.kind === 'install', who = $('eWho').value, fee = $('eFee').value.replace(/[^\d.]/g, '');
+  var p = { deal_id: E.deal_id, kind: E.kind, day: $('eDay').value || '', win: $('eWin').value, note: $('eNote').value, coord: $('eCoord').value };
+  if (E.id) p.id = E.id; if (!inst) p.how = E.how;
+  if (inst || E.how !== 'pickup') { p.address = $('eAddr').value; p.pay = E.pay; p.fee = fee; }
+  if (inst || E.how === 'carrier' || E.how === 'supplier') {
+    if (who === 'new') { p.carrier_name = $('eNewName').value.trim(); p.carrier_phone = $('eNewPhone').value; if (!p.carrier_name || !p.carrier_phone) { $('eErr').textContent = 'צריך שם ונייד של ' + (inst ? 'המתקין' : 'המוביל') + '.'; return; } }
+    else p.carrier_id = who || '';
+  }
+  busy = true; $('eSave').disabled = true; $('eSave').textContent = 'שומר…';
+  sb.rpc('crm_delivery_save', { p: p }).then(function (r) {
+    if (r.error) throw r.error;
+    var d = r.data || {};
+    $('aT').textContent = inst ? 'ההתקנה נרשמה' : 'נרשם';
+    $('aP').textContent = d.day ? (inst ? 'התקנה ב' : E.how === 'pickup' ? 'איסוף ב' : 'הובלה ב') + dayText(d.day) + '. הצעד הבא ברשימה: ' + (d.carrier ? 'לשלוח פרטים ל' + d.carrier + ' ולהודיע ללקוח.' : 'להודיע ללקוח.')
+      : 'עוד בלי מועד. המערכת תזכיר לתאם כשהסחורה מוכנה.';
+    $('aW').textContent = (d.warn || []).join(' · ');
+    $('aNext').textContent = 'לרשימה'; $('aInst').classList.toggle('hidden', inst || !!E.id); $('aInst').dataset.deal = E.deal_id; $('aInst').dataset.name = E.name;
+    $('aDeal').classList.toggle('hidden', !DID); $('aDeal').href = 'order.html?d=' + (DID || E.deal_id);
+    show('after'); say('נשמר'); load(true);
+  }).catch(function (e) { $('eErr').textContent = rpcErr(e); })
+    .then(function () { busy = false; $('eSave').disabled = false; $('eSave').textContent = 'שמירה'; });
+});
+$('eCancel').addEventListener('click', function () {
+  if (busy || !E.id) return;
+  if ($('eCancel').dataset.sure !== String(E.id)) { $('eCancel').dataset.sure = String(E.id); $('eCancel').textContent = 'בטוח? לחיצה נוספת מבטלת'; return; }
+  busy = true;
+  sb.rpc('crm_delivery_step', { p_id: E.id, p_to: 'cancelled' }).then(function (r) { if (r.error) throw r.error; $('eCancel').dataset.sure = ''; show('wait'); return load(); })
+    .catch(function (e) { $('eErr').textContent = rpcErr(e); }).then(function () { busy = false; });
+});
+$('aNext').addEventListener('click', function () { show('wait'); load(); });
+$('aInst').addEventListener('click', function () { openEdit({ deal_id: Number($('aInst').dataset.deal), kind: 'install', customer_name: $('aInst').dataset.name }); });
+
+/* ---------- a message on WhatsApp: from the business number when WhatsApp allows it (the person wrote to us in the last
+   24 hours), otherwise WhatsApp opens with the message ready and the staff member sends it ---------- */
+function callSend(payload) {
+  return sb.auth.getSession().then(function (s) {
+    var tok = s.data.session && s.data.session.access_token; if (!tok) throw new Error('לא מחובר');
+    return fetch(FN + 'wa-send', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || ('שגיאה ' + r.status)); return j; }); });
+  });
+}
+function openSend(r, who) {
+  var t9 = who === 'carrier' ? r.carrier_tail9 : r.customer_tail9;
+  S = { id: r.id, who: who, tail9: t9, text: '', direct: false };
+  $('sTitle').textContent = who === 'carrier' ? 'הודעה ל' + (r.carrier || 'מוביל') : 'הודעה ל' + (r.customer_name || 'לקוח');
+  $('sText').textContent = 'מכין…'; $('sNote').textContent = ''; $('sErr').textContent = '';
+  ['sGo', 'sOpen', 'sMark'].forEach(function (x) { $(x).classList.add('hidden'); });
+  show('send');
+  Promise.all([
+    sb.rpc('crm_delivery_text', { p_id: r.id, p_for: who === 'carrier' ? 'carrier' : 'customer' }),
+    t9 ? sb.from('wa_messages').select('ts').like('phone', '%' + t9).eq('dir', 'in').eq('source', 'live').order('ts', { ascending: false }).limit(1) : Promise.resolve({ data: [] })
+  ]).then(function (rs) {
+    if (!S || S.id !== r.id) return;
+    if (rs[0].error || !rs[0].data) { $('sText').textContent = ''; $('sErr').textContent = 'ההודעה לא הוכנה. לחזור ולנסות שוב.'; return; }
+    S.text = rs[0].data; $('sText').textContent = S.text;
+    if (!t9) { $('sErr').textContent = 'אין מספר נייד, אז אי אפשר לשלוח מכאן.'; return; }
+    var last = rs[1].data && rs[1].data[0];
+    S.direct = !!last && Date.now() - new Date(last.ts).getTime() < 23 * 36e5;
+    $('sOpen').href = 'https://wa.me/972' + t9 + '?text=' + encodeURIComponent(S.text);
+    if (S.direct) { $('sGo').classList.remove('hidden'); $('sNote').textContent = 'יישלח מהמספר של העסק מיד אחרי הלחיצה.'; }
+    else { $('sOpen').classList.remove('hidden'); $('sMark').classList.remove('hidden'); $('sNote').textContent = 'וואטסאפ ייפתח עם ההודעה מוכנה. שולחים שם, חוזרים לכאן ולוחצים "שלחתי".'; }
+  });
+}
+function markSent() { return sb.rpc('crm_delivery_step', { p_id: S.id, p_to: S.who === 'carrier' ? 'sent' : 'told' }).then(function (r) { if (r.error) throw r.error; say('סומן'); show('wait'); return load(); }); }
+$('sGo').addEventListener('click', function () {
+  if (busy || !S) return; busy = true; $('sGo').disabled = true; $('sGo').textContent = 'שולח…'; $('sErr').textContent = '';
+  callSend({ phone: '0' + S.tail9, text: S.text }).then(markSent, function () {
+    $('sGo').classList.add('hidden'); $('sOpen').classList.remove('hidden'); $('sMark').classList.remove('hidden');
+    $('sNote').textContent = 'לא נשלח מהמספר של העסק. אפשר לפתוח וואטסאפ עם ההודעה מוכנה, לשלוח שם, ולחזור ללחוץ "שלחתי".';
+  }).catch(function (e) { $('sErr').textContent = rpcErr(e); }).then(function () { busy = false; $('sGo').disabled = false; $('sGo').textContent = 'לשלוח בוואטסאפ'; });
+});
+$('sMark').addEventListener('click', function () { if (busy || !S) return; busy = true; markSent().catch(function (e) { $('sErr').textContent = rpcErr(e); }).then(function () { busy = false; }); });
+
+/* ---------- delivered ---------- */
+function openFin(r) {
+  F = r; var inst = r.kind === 'install';
+  $('fTitle').textContent = inst ? 'ההתקנה אצל ' + (r.customer_name || 'לקוח') + ' בוצעה?' : r.how === 'pickup' ? (r.customer_name || 'הלקוח') + ' אסף את הסחורה?' : 'הסחורה של ' + (r.customer_name || 'לקוח') + ' נמסרה?';
+  $('fSub').textContent = inst ? '' : (r.items || []).map(function (x) { return Number(x.q) + ' × ' + x.d; }).join(' · ');
+  $('fAll').textContent = inst ? 'כן, בוצעה' : 'כן, הכול נמסר'; $('fPart').classList.toggle('hidden', inst);
+  $('fNote').value = ''; $('fErr').textContent = ''; show('fin');
+}
+function fin(all) {
+  if (busy || !F) return; busy = true; $('fErr').textContent = '';
+  sb.rpc('crm_delivery_step', { p_id: F.id, p_to: 'done', p_note: $('fNote').value || null, p_all: all }).then(function (r) {
+    if (r.error) throw r.error; var d = r.data || {};
+    $('aT').textContent = F.kind === 'install' ? 'ההתקנה נסגרה' : 'נמסר ונסגר';
+    $('aP').textContent = F.kind === 'install' ? (d.task_id ? 'המשרד קיבל משימה להוציא מסמך על דמי ההתקנה.' : '') : all ? 'המוצרים סומנו בהזמנה כנמסרו. המשרד קיבל משימה להוציא חשבונית מס.' : 'המשרד קיבל משימה. לסמן בהזמנה מה בדיוק נמסר.';
+    $('aW').textContent = Number(d.due) > 1 ? 'נשארה יתרה לגבייה: ' + money(d.due) : '';
+    $('aNext').textContent = 'לרשימה'; $('aInst').classList.add('hidden');
+    $('aDeal').classList.toggle('hidden', all && !DID); $('aDeal').href = 'order.html?d=' + F.deal_id; $('aDeal').textContent = all ? 'חזרה להזמנה' : 'לסמן בהזמנה מה נמסר';
+    show('after'); say('נסגר'); load(true);
+  }).catch(function (e) { $('fErr').textContent = rpcErr(e); }).then(function () { busy = false; });
+}
+$('fAll').addEventListener('click', function () { fin(true); });
+$('fPart').addEventListener('click', function () { fin(false); });
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=3011"></script>
+</body>
+</html>
