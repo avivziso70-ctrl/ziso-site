@@ -154,6 +154,11 @@ async function customerFile(R: Refs, ref: string, nMsgs: number) {
     admin.from("priority_aging").select("total,d30,d60,d90,d90p,future").in("cust_no", cn).limit(2),
   ]) : [none, none, none, none, none, none, none].map(() => ({ data: [] as any[] }));
   const calls = t9 ? await callsText(t9, [], new Date(Date.now() - 365 * 864e5).toISOString(), 15) : [];
+  // the CRM's own orders (D0000) and the money recorded on them: the work of the showroom happens here, not in Priority
+  const [dlR, tkR] = t9 ? await Promise.all([
+    admin.from("crm_deals").select("id,deal_no,status,total_sell,created_at,lines").eq("customer_tail9", t9).order("created_at", { ascending: false }).limit(6),
+    admin.from("crm_takings").select("id,at,amount,method,deal_id,paid_at,closed_at,doc_no,cancelled_at,cancel_note").eq("tail9", t9).order("at", { ascending: false }).limit(10),
+  ]) : [{ data: [] as any[] }, { data: [] as any[] }];
 
   const name = crm?.name || pc[0]?.name || leads[0]?.name || p.name || "(בלי שם)";
   if (!p.name) p.name = name;
@@ -169,6 +174,12 @@ async function customerFile(R: Refs, ref: string, nMsgs: number) {
   if (tasks.length) L.push("## משימות", ...tasks.map((t: any) => `- ${cut(t.text, 160)}${t.due ? " · עד " + fmt(t.due) : ""}${t.assigned_to ? " · אחראי: " + String(t.assigned_to).split("@")[0] : ""}${t.done_at ? " · בוצעה" : " · פתוחה"}`));
   const notes = (notesR as any).data || [];
   if (notes.length) L.push("## הערות פנימיות", ...notes.map((n: any) => `- ${fmt(n.at)} (${String(n.by || "").split("@")[0]}): ${cut(n.text, 300)}`));
+  const deals = (dlR as any).data || [], tks = (tkR as any).data || [];
+  const DST: Record<string, string> = { open: "פתוחה", won: "נסגרה בהצלחה", closed: "סגורה", cancelled: "בוטלה" };
+  const paidOn = (id: number) => tks.filter((t: any) => t.deal_id === id && !t.cancelled_at && !(t.method === "card_link" && !t.paid_at)).reduce((x: number, t: any) => x + Number(t.amount), 0);
+  if (deals.length) L.push("## הזמנות במערכת שלנו (D0000: עובדים עליהן עם deal_no)", ...deals.map((d: any) => { const pd = paidOn(d.id), ls = (d.lines || []) as any[]; return `- ${d.deal_no} מ-${day(d.created_at)} · ${DST[d.status] || d.status} · ${nis2(d.total_sell)} · שולם ${nis2(pd)}${Number(d.total_sell) - pd > 1 && d.status !== "cancelled" ? " · יתרה " + nis2(Number(d.total_sell) - pd) : ""} · ${ls.length} שורות${ls.length ? ", נמסרו " + ls.filter((l) => l.delivered_at).length : ""}`; }));
+  const MT: Record<string, string> = { card_link: "אשראי בטופס", card_terminal: "אשראי במסוף", cash: "מזומן", cheque: "צ׳ק", transfer: "העברה" };
+  if (tks.length) L.push("## תשלומים שנרשמו במערכת", ...tks.map((t: any) => `- ${fmt(t.at)} · ${nis2(t.amount)} ${MT[t.method] || t.method} · ${t.cancelled_at ? "בוטל" + (t.cancel_note ? " (" + cut(t.cancel_note, 60) + ")" : "") : t.method === "card_link" && !t.paid_at ? "ממתין לתשלום" : t.closed_at ? "יצאה קבלה " + (t.doc_no || "") : "התקבל, מחכה לקבלה"}${t.deal_id ? " · " + (deals.find((d: any) => d.id === t.deal_id)?.deal_no || "הזמנה") : ""}`));
   const open = (openR as any).data || [];
   if (open.length) { L.push("## הזמנות פתוחות (פריוריטי)"); for (const o of open) L.push(`- הזמנה ${o.so} מ-${day(o.date)}${o.open_total != null ? " · יתרה פתוחה " + nis(o.open_total) : ""}`, ...orderLines(o.lines)); }
   const ord = (ordR as any).data || [];
@@ -666,7 +677,8 @@ async function optsFor(out: string): Promise<string[] | null> {
 function addAct(C: Ctx, a: Omit<Act, "id">) {
   if (C.acts.length >= MAX_ACTS) return `אפשר להכין עד ${MAX_ACTS} פעולות בבקשה אחת. לבקש את השאר בנפרד.`;
   C.acts.push({ id: "a" + (C.acts.length + 1), ...a });
-  return `הוכן לאישור, עוד לא בוצע. כך זה יוצג לאיש הצוות: ${a.title}: ${a.lines.join(" · ")}${a.warn ? " · שימו לב: " + a.warn : ""}. לענות בשורה אחת מה הוכן, ושצריך ללחוץ "אשר" כדי שזה ייווצר.`;
+  const how = a.kind === "cancel" ? 'שבכרטיס בוחרים סיבה בלחיצה ולוחצים על הכפתור האדום' : 'שצריך ללחוץ "אשר" כדי שזה ייווצר';
+  return `הוכן לאישור, עוד לא בוצע. כך זה יוצג לאיש הצוות: ${a.title}: ${a.lines.join(" · ")}${a.warn ? " · שימו לב: " + a.warn : ""}. לענות בשורה אחת מה הוכן, ו${how}.`;
 }
 const asker = (C: Ctx) => C.staff.find((s) => s.email === C.who);
 const staffNames = (C: Ctx) => C.staff.map((s) => s.name).filter(Boolean).join(", ");
@@ -730,6 +742,8 @@ const telShow = (d: string) => d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3
 async function newCustomer(R: Refs, a: any, C: Ctx) {
   const name = clean(a.name, 60); let d = String(a.phone ?? "").replace(/\D/g, "");
   if (d.startsWith("972")) d = "0" + d.slice(3);
+  // a mobile number typed in the question reaches the model only as a ref ("[לקוח L1]"), so the ref stands for the phone
+  if (!/^0\d{8,9}$/.test(d)) { const m = /L\d{1,3}/i.exec(String(a.ref || "") + " " + String(a.phone || "")); const p = m ? R.look(m[0]) : undefined; if (p?.tail9) d = "0" + p.tail9; }
   if (name.length < 2 && !/^0\d{8,9}$/.test(d)) return "כדי לפתוח לקוח חדש צריך שני דברים: שם ומספר טלפון. לבקש אותם מאיש הצוות, ושום דבר מעבר לזה.";
   if (name.length < 2) return "חסר שם הלקוח. לבקש רק את השם (מספיק שם פרטי ומשפחה).";
   if (!/^0\d{8,9}$/.test(d)) return "חסר מספר טלפון תקין (למשל 050-1234567). לבקש מאיש הצוות רק את המספר. בלי טלפון לא פותחים לקוח.";
@@ -1189,6 +1203,11 @@ async function cancelPayment(p: Person | undefined, a: any, C: Ctx) {
     if (Number(a.amount) > 0) q = q.eq("amount", Number(a.amount));
     if (a.deal_no) { const { data: dd } = await admin.from("crm_deals").select("id").eq("deal_no", clean(a.deal_no, 12).toUpperCase()).maybeSingle(); if (!dd) return `הזמנה ${a.deal_no} לא נמצאה.`; q = q.eq("deal_id", dd.id); }
     const { data } = await q; rows = data || [];
+    // not found among what this person recorded: the same amount recorded by anyone in the last three days
+    if (!rows.length && !p && Number(a.amount) > 0) {
+      const { data: any3 } = await admin.from("crm_takings").select(cols).is("cancelled_at", null).eq("amount", Number(a.amount)).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at", { ascending: false }).limit(6);
+      rows = any3 || [];
+    }
   }
   if (!rows.length) return p ? `לא נמצא תשלום פתוח של הלקוח הזה מ-60 הימים האחרונים${Number(a.amount) > 0 ? " על " + nis2(a.amount) : ""}. לשאול את איש הצוות איזה תשלום.` : "לא נמצא תשלום פתוח שאיש הצוות רשם ב-60 הימים האחרונים. לשאול של איזה לקוח.";
   if (rows.length > 1 && a.latest !== true) return ["יש כמה תשלומים פתוחים שמתאימים:", ...rows.map((t) => `- taking_id ${t.id}: ${fmt(t.at)} · ${nis2(t.amount)} ${MTH[t.method] || t.method} · ${cut(t.payer_name, 40)}`), "לשאול את איש הצוות איזה לבטל, עם כפתור לכל אחד (סכום ושם), ואז שוב suggest_cancel עם taking_id."].join("\n");
@@ -1300,7 +1319,7 @@ const TOOLS = [
   { name: "suggest_note", description: "להכין הערה בתיק של לקוח, לאישור של איש הצוות. לא נשמר עד שלוחצים אשר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), text: str("ההערה, כפי שאיש הצוות אמר אותה") }, required: ["ref", "text"] } },
   { name: "suggest_pay_link", description: "להכין חיוב באשראי דרך המסוף שלנו בטרנזילה, לאישור של איש הצוות: אחרי האישור נפתח בתוך הצ׳אט טופס מאובטח להקלדת הכרטיס (לא דף חיצוני), ולמי שלא נמצא יש כפתור שמכין קישור בוואטסאפ (איש הצוות שולח בעצמו). נקשר להזמנה של הלקוח אם יש. הסכום רק כפי שאיש הצוות אמר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ" }, description: str("עבור מה התשלום, בכמה מילים"), payments: { type: "integer", description: "מספר תשלומים, 1 עד 12 (ברירת מחדל 1)" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), goods_taken: { type: "boolean", description: "רק כשהלקוח באולם: האם לקח סחורה היום" }, taken: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, qty: { type: "number" } }, required: ["n", "qty"] } }, goods: str("סחורה שנלקחה, במילים") }, required: ["ref", "amount"] } },
   { name: "suggest_cancel", description: "להכין ביטול לאישור של איש הצוות (כרטיס אחד, הסיבה נבחרת בלחיצה על הכרטיס, ושום דבר לא משתנה לפני הלחיצה): what=payment תשלום שנרשם (בקשת אשראי שלא שולמה נעצרת; מזומן, צ׳ק, העברה או מסוף מתבטלים כרישום; חיוב ששולם בטופס הכרטיס שלנו חוזר לכרטיס של הלקוח במלואו, כמו בקופה), what=order הזמנת לקוח, what=delivery הובלה או התקנה, what=po הזמנה מספק (רק כפתור למסך שלה, כי זה שולח לספק הודעה). החזר חלקי לכרטיס = מסך הקופה.", input_schema: { type: "object", properties: { what: { type: "string", enum: ["payment", "order", "delivery", "po"] }, ref: str("ref של הלקוח, אם ידוע"), amount: { type: "number", description: "סכום התשלום, אם נאמר או נראה בשיחה" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), taking_id: { type: "number", description: "מספר התשלום מרשימה שהכלי החזיר" }, latest: { type: "boolean", description: "true = התשלום האחרון שאיש הצוות רשם (כשאמר 'תבטל' מיד אחרי שרשם תשלום בשיחה הזו)" }, kind: { type: "string", enum: ["delivery", "install"], description: "לביטול הובלה: איזו" } }, required: ["what"] } },
-  { name: "new_customer", description: "לפתוח לקוח חדש: מספיקים שם וטלפון, ושום פרט אחר לא נדרש. הכלי בודק קודם לפי הטלפון אם הלקוח כבר קיים (ואז מחזיר את ה-ref שלו במקום לפתוח חדש), ומחזיר ref שאפשר להמשיך איתו מיד להזמנה, תשלום או משימה. open_now=true רק כשאיש הצוות ביקש לפתוח לקוח ותו לא: אז מוכן כרטיס פתיחה לאישור.", input_schema: { type: "object", properties: { name: str("שם הלקוח כפי שאיש הצוות אמר"), phone: str("מספר טלפון"), city: str("עיר, רק אם איש הצוות אמר מעצמו"), open_now: { type: "boolean", description: "true = להכין כרטיס פתיחת לקוח (כשלא התבקשה פעולה נוספת)" } }, required: ["name", "phone"] } },
+  { name: "new_customer", description: "לפתוח לקוח חדש: מספיקים שם וטלפון, ושום פרט אחר לא נדרש. הכלי בודק קודם לפי הטלפון אם הלקוח כבר קיים (ואז מחזיר את ה-ref שלו במקום לפתוח חדש), ומחזיר ref שאפשר להמשיך איתו מיד להזמנה, תשלום או משימה. open_now=true רק כשאיש הצוות ביקש לפתוח לקוח ותו לא: אז מוכן כרטיס פתיחה לאישור.", input_schema: { type: "object", properties: { name: str("שם הלקוח כפי שאיש הצוות אמר"), phone: str("מספר טלפון. מספר נייד שנכתב בשאלה מגיע אליך כ-[לקוח Lx]: אז להעביר את ה-Lx ב-ref"), ref: str("ה-Lx שהופיע במקום הטלפון בשאלה"), city: str("עיר, רק אם איש הצוות אמר מעצמו"), open_now: { type: "boolean", description: "true = להכין כרטיס פתיחת לקוח (כשלא התבקשה פעולה נוספת)" } }, required: ["name"] } },
   { name: "suggest_customer_doc", description: "להכין חשבונית מס או הצעת מחיר ללקוח: לקוח, פריטים, כמויות ומחירים, לאישור של איש הצוות. אחרי האישור נוצרת משימה לאילת שמפיקה את המסמך בפריוריטי. הכלי לא מפיק מסמך. קודם find_customer ללקוח ו-price_list לכל פריט.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), kind: { type: "string", enum: ["invoice", "quote"], description: "invoice = חשבונית מס, quote = הצעת מחיר" }, lines: { type: "array", description: "שורות המסמך, עד 12", items: { type: "object", properties: { part_no: str("מק״ט מהמחירון, אם נמצא"), desc: str("תיאור הפריט"), qty: { type: "number", description: "כמות" }, unit_price: { type: "number", description: "מחיר ליחידה כולל מע״מ, רק אם איש הצוות אמר מחיר. להשאיר ריק כדי לקחת מהמחירון" } }, required: ["desc", "qty"] } }, note: str("הערה קצרה לאילת, אם נאמרה (למשל הנחה שסוכמה או אמצעי תשלום)") }, required: ["ref", "kind", "lines"] } },
 ];
 
@@ -1397,6 +1416,7 @@ const SYSTEM = () => `את/ה "קלוד", העוזר הפנימי של צוות 
 - תשלום שהתקבל: אם נאמרו ממי, כמה ובאיזה אמצעי, להכין מיד את suggest_payment (find_customer ואז הכלי), בלי לפתוח את התיק ובלי לחקור. "עבור מה" = מה שאיש הצוות אמר (למשל "מקדמה על ברזים"); הזמנה פתוחה לא חובה. לשאול רק אם חסר סכום, אמצעי תשלום או ממי, ותמיד את השאלה הזו אם לא נאמר: "הלקוח לקח סחורה היום? מה בדיוק?". לא לקח = קבלה מיד. לקח = חשבונית מס בדיוק על מה שנלקח, גם אם שילם יותר (עסקה גדולה שנמסרת בחלקים: היתר נשאר כמקדמה בהזמנה ומקבל חשבונית כשיסופק). לא להניח שלקח או שלא לקח.
 - לקוח חדש ("לקוח חדש", "תפתח לקוח", או ש-find_customer לא מצא ואיש הצוות אומר שהוא חדש) = new_customer. המינימום הוא שם וטלפון: אם אחד מהם חסר לשאול רק עליו, ולא לבקש כתובת, עיר, מייל, ת.ז. או כל פרט אחר. אם הכלי מחזיר שהלקוח כבר קיים, ממשיכים עם הקיים ואומרים זאת בשורה אחת. כשהתבקשה גם פעולה (הזמנה, תשלום, משימה) ממשיכים אליה מיד עם ה-ref, בלי כרטיס פתיחה נפרד; כשהתבקש רק לפתוח לקוח: open_now=true.
 - לקחת כסף באשראי ("תחייב את...", "קישור לתשלום", "הוא רוצה לשלם בכרטיס") = suggest_pay_link, גם כשהלקוח עומד באולם וגם מרחוק. כרטיס שכבר חויב במכשיר הסליקה שבחנות = suggest_payment עם card_terminal. מספר כרטיס לא כותבים בצ׳אט לעולם; אם איש הצוות כתב מספר כרטיס, לומר לו למחוק ולהקליד רק בטופס הכרטיס שנפתח בתוך הצ׳אט אחרי "אשר". לא שולחים את איש הצוות לדף חיצוני או למסך אחר כדי לחייב: הכל קורה בצ׳אט. כשהחיוב מסומן "שולם" הוא כבר נרשם והמשרד קיבל משימת קבלה, אז לא מכינים אותו שוב.
+- מספר בצורת D0046 הוא הזמנת לקוח במערכת שלנו, לא בפריוריטי (בפריוריטי ההזמנות הן SO...). עליה עובדים עם deal_no ישירות בכלים suggest_pay_link, suggest_payment, suggest_delivery, delivery_message, delivery_done, suggest_supplier_order, send_order ו-suggest_cancel, בלי לחפש אותה קודם ב-open_orders (שם רק פריוריטי). אם כלי אומר שההזמנה לא נמצאה, רק אז לשאול.
 - לבטל ("תבטל", "בטל את התשלום", "הלקוח ביטל את ההזמנה", "לבטל את ההובלה", "להחזיר לו את הכסף לכרטיס") = suggest_cancel. מיד אחרי תשלום שנרשם בשיחה: latest=true עם הסכום. לא שולחים את איש הצוות למסך אחר כדי לבטל: הכרטיס נפתח כאן, והסיבה נבחרת בו בלחיצה. החזר חלקי לכרטיס בלבד נעשה במסך הקופה.
 - כמה שפחות הקלדה: אנשי הצוות לא אוהבים להקליד. לשאול שאלה אחת בכל פעם, ולפני כל שאלה שיש לה תשובות אפשריות ידועות לקרוא ל-offer_choices (2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה) כדי שיענו בלחיצה. כשיש כמה לקוחות, מוצרים או מסמכים שמתאימים: להציע אותם ככפתורים ולא לבקש להקליד שם. גם את הצעד הבא להציע ככפתור ("כן, לרשום מקדמה"). לא לשאול מה שאפשר למצוא בכלים.
 - אחרי שהכנת פעולה, להוסיף שורה אחת עם הצעד הבא ההגיוני (למשל אחרי הזמנה: "מי מוביל?"; אחרי שנקבעה הובלה: "לרשום מקדמה?"; אחרי תשלום: "להזמין מהספקים?"). לא לבצע אותו לפני שמבקשים.
@@ -1518,8 +1538,12 @@ Deno.serve(async (req: Request) => {
     answer = scrub(answer).replace(/\s*[\[(]?\bL\d{1,3}\b[\])]?:?/g, "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "").replace(/[ \t]+\n/g, "\n").trim();
     // the question every new order ends with, when the model asked it in words only
     if (!(C.opts || []).length && /מי מוביל\?/.test(answer)) C.opts = ["הלקוח אוסף", "מוביל", "ישר מהספק"];
+    // a yes/no offer at the end of an answer always gets two taps, even when the model forgot offer_choices (no typing "כן")
+    if (!(C.opts || []).length && /(רוצה|שאכין|להכין|לרשום|לשלוח|לקבוע|לפתוח|לבטל|לאשר)[^?\n]*\?\s*$/.test(answer)) C.opts = ["כן", "לא עכשיו"];
     return json(req, { ok: true, answer, people: R.people().slice(0, 6), actions: C.acts, choices: /\?/.test(answer) ? (C.opts || []) : [] });
   } catch (e) {
-    return json(req, { ok: false, error: "שגיאת מודל: " + String((e as any)?.message || e).slice(0, 200) }, 502);
+    // the technical reason is kept for us; the staff get plain words and a "try again" tap on the page
+    await admin.from("crm_audit").insert({ who, action: "ai_ask_error", detail: { error: String((e as any)?.message || e).slice(0, 300) } }).then(() => {}, () => {});
+    return json(req, { ok: false, error: "התשובה נתקעה הפעם." }, 502);
   }
 });

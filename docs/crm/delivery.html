@@ -217,6 +217,7 @@ function load(keep) {
     if (!me) return;
     if (r.error) { $('board').innerHTML = '<div class="box"><p class="err">' + esc(rpcErr(r.error)) + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); return; }
     B = r.data || { rows: [], missing: [], carriers: [], staff: [] };
+    if (!B.today) B.today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
     var mine = (B.staff || []).filter(function (s) { return s.email === String(me.email).toLowerCase(); })[0];
     $('who').textContent = mine ? mine.name : '';
     draw(); dayChips(); if (!keep) show('board');
