@@ -90,8 +90,10 @@ export function compareWithPo(doc: Doc, po: Row) {
     const prices = mine.map((d) => netUnit(d, doc)).filter((x) => x != null) as number[];
     const docPrice = prices.length ? Math.max(...prices) : null;
     const qty = !mine.length ? "missing" : got == null ? "unknown" : got < p.qty - 0.001 ? "short" : got > p.qty + 0.001 ? "over" : "ok";
+    // Cross-check of the item itself (Aviv 30.11.2026): a line that was matched by its wording while the printed code differs from the ordered one.
+    const docSku = mine.map((d) => String(d.sku ?? "").trim()).find((x) => x && normSku(x) !== normSku(p.sku)) || null;
     return { i: i + 1, sku: p.sku ?? null, desc: [p.desc, p.size].filter(Boolean).join(" "), unit: p.unit ?? null, ordered: p.qty, got, po_price: p.price, doc_price: docPrice,
-      qty, price: mine.length ? priceVerdict(docPrice, p.price) : "none", sure: mine.every((d) => d.sure !== false) };
+      qty, price: mine.length ? priceVerdict(docPrice, p.price) : "none", sure: mine.every((d) => d.sure !== false), doc_sku: docSku, sku_diff: !!(docSku && normSku(p.sku)) };
   });
   const extras = doc.lines.filter((_d, j) => taken[j] < 0).map((d) => ({ sku: d.sku, desc: d.desc, got: num(d.qty), unit: d.unit, doc_price: netUnit(d, doc) }));
   return { lines, extras };
@@ -137,6 +139,10 @@ export function settle(doc: Doc, cmp: { lines: Row[]; extras: Row[] }, basis: "o
   const isInvoice = doc.doc_type === "tax_invoice" || doc.doc_type === "invoice_receipt";
   if (isInvoice && (sub ?? 0) >= ALLOC_MIN && !doc.allocation_no) flags.push("no_allocation");
   if (!supplierKnown) flags.push("supplier_unknown");
+  const skuDiff = basis === "order" ? cmp.lines.filter((l) => l.sku_diff) : [];
+  if (skuDiff.length) flags.push("sku_diff");
+  // Every delivery of goods must stand on an order in the system (Aviv 30.11.2026): no order = a person has to say which one.
+  if (basis !== "order") flags.push("no_po");
   const who = basis === "order" ? `מול הזמנה ${po!.po_no}` : basis === "pricelist" ? "מול המחירון (אין הזמנה במערכת)" : "";
   let status = gaps ? "gap" : "ok", summary: string;
   if (gaps) summary = `${head} ${who}: ${parts.join(", ")}`;
@@ -145,16 +151,18 @@ export function settle(doc: Doc, cmp: { lines: Row[]; extras: Row[] }, basis: "o
     summary = noPrices ? `${head}: הכמויות תואמות להזמנה ${po!.po_no}. במסמך אין מחירים, המחיר ייבדק בחשבונית` : `${head} תואם להזמנה ${po!.po_no}: פריטים, כמויות ומחירים`;
   } else if (basis === "pricelist") {
     const unknown = cmp.lines.filter((l) => l.price === "unknown").length, okN = cmp.lines.filter((l) => l.price === "ok" || l.price === "down").length;
-    summary = `${head}: אין הזמנה במערכת. ${okN ? many(okN, "פריט אחד", "פריטים") + " במחיר המחירון" : "אין מחירים להשוות"}${unknown ? ", " + many(unknown, "פריט אחד", "פריטים") + " לא במחירון" : ""}`;
-  } else summary = `${head} נשמר. אין הזמנה או מחירון במערכת לספק הזה, אז אין מול מה להשוות`;
+    summary = `${head}: ${okN ? many(okN, "פריט אחד", "פריטים") + " במחיר המחירון" : "אין מחירים להשוות"}${unknown ? ", " + many(unknown, "פריט אחד", "פריטים") + " לא במחירון" : ""}`;
+  } else summary = `${head} נשמר. אין מחירון של הספק הזה במערכת, אז המחירים לא נבדקו`;
   if (down) summary += `. ${many(down, "בפריט אחד המחיר נמוך", "פריטים במחיר נמוך")} מהצפוי`;
   const extra: string[] = [];
+  if (flags.includes("no_po")) extra.push("אין הזמנת רכש פתוחה במערכת לסחורה הזאת: לשייך להזמנה, או לברר מי הזמין");
+  for (const l of skuDiff.slice(0, 3)) extra.push(`בשורה ${l.i} המק״ט במסמך (${l.doc_sku}) שונה מהמק״ט שהוזמן (${l.sku}), לוודא שזה אותו מוצר`);
   if (flags.includes("supplier_unknown")) extra.push("הספק לא מזוהה במערכת");
   if (flags.includes("sum_mismatch")) extra.push('סכום השורות לא מסתדר עם סה"כ המסמך, לבדוק שהכול נקרא');
   if (flags.includes("no_allocation")) extra.push(`לא מצאתי מספר הקצאה בחשבונית מעל ${ils(ALLOC_MIN)}, לבדוק מול הנהלת החשבונות`);
   if (flags.includes("hard_to_read")) extra.push("יש מספרים שקשה לקרוא בצילום");
   if (doc.note) extra.push("הערה על המסמך: " + String(doc.note).slice(0, 120));
-  if (extra.length) { summary += ". " + extra.join(". "); if (status === "ok" && (flags.includes("sum_mismatch") || flags.includes("no_allocation") || flags.includes("supplier_unknown") || flags.includes("hard_to_read") || doc.note)) status = "check"; }
+  if (extra.length) { summary += ". " + extra.join(". "); if (status === "ok" && (flags.includes("sum_mismatch") || flags.includes("no_allocation") || flags.includes("supplier_unknown") || flags.includes("hard_to_read") || flags.includes("no_po") || flags.includes("sku_diff") || doc.note)) status = "check"; }
   return { status, gaps, flags, summary: summary.slice(0, 600) };
 }
 
