@@ -94,10 +94,10 @@ details.rest[open]>summary{display:none}
 details.rest{display:grid;gap:10px}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
 
-.step{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.step{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .step .t{flex:1;font-weight:600}.step.ok .t{color:var(--green)}.step.ok .t::before{content:"✓ "}
 .step button,.step a{font:inherit;font-weight:700;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--brass);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
-.step .doc{display:flex;gap:6px;flex:1}.step .doc input{min-height:48px;padding:8px 10px;font-size:18px}
+.step .doc{display:flex;gap:6px;flex:1 1 100%;flex-wrap:nowrap}.step .doc input{min-height:48px;padding:8px 10px;font-size:18px;min-width:0;flex:1 1 7em}.step .doc input.amt{flex:0 1 6em}.step .doc button{white-space:nowrap}
 .line{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .line:last-child{border-bottom:0}.line .d{font-weight:600;overflow-wrap:anywhere}.line .d small{display:block;color:var(--mute);font-weight:400;font-size:15px}
 .stp{display:flex;align-items:center;gap:4px}.stp button{width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--wall);font:inherit;font-size:24px;font-weight:700;color:var(--ink);cursor:pointer}
@@ -218,7 +218,8 @@ function rcard(x) {
   steps(x).forEach(function (s) {
     h += '<div class="step' + (s[0] === 'ok' ? ' ok' : '') + '"><span class="t">' + esc(s[1]) + '</span>';
     if (s[0] === 'card') h += '<a href="kupa.html#refund">לקופה</a>';
-    else if (s[0] === 'doc') h += '<span class="doc"><input placeholder="מספר" dir="ltr" data-docin="' + x.id + '" aria-label="מספר חשבונית הזיכוי"><button type="button" data-step="doc" data-id="' + x.id + '">נרשמה</button></span>';
+    else if (s[0] === 'doc') h += '<span class="doc"><input placeholder="מספר" dir="ltr" data-docin="' + x.id + '" aria-label="מספר חשבונית הזיכוי"><input class="amt" inputmode="decimal" dir="ltr" value="' + Math.max(x.goods_total || 0, x.amount || 0) + '" data-docamt="' + x.id + '" aria-label="סכום חשבונית הזיכוי כולל מע״מ" title="סכום כולל מע״מ, כמו בחשבונית"><button type="button" data-step="doc" data-id="' + x.id + '">נרשמה</button></span>';
+    else if (s[0] === 'supplier') h += '<span class="doc"><input placeholder="מספר" dir="ltr" data-supin="' + x.id + '" aria-label="מספר הזיכוי של הספק"><input class="amt" inputmode="decimal" dir="ltr" placeholder="סכום" data-supamt="' + x.id + '" aria-label="סכום הזיכוי של הספק"><button type="button" data-step="supplier" data-id="' + x.id + '">הספק זיכה</button></span>';
     else if (s[2]) h += '<button type="button" data-step="' + s[0] + '" data-id="' + x.id + '">' + esc(s[2]) + '</button>';
     h += '</div>';
   });
@@ -235,7 +236,8 @@ function draw() {
 function step(id, st, ref, btn) {
   if (btn) btn.disabled = true;
   var e = document.querySelector('[data-err="' + id + '"]'); if (e) e.textContent = '';
-  return sb.rpc('crm_return_step', { p_id: id, p_step: st, p: ref ? { ref: ref } : {} }).then(function (r) {
+  var p = typeof ref === 'object' && ref ? ref : (ref ? { ref: ref } : {});
+  return sb.rpc('crm_return_step', { p_id: id, p_step: st, p: p }).then(function (r) {
     if (r.error) { if (btn) btn.disabled = false; if (e) e.textContent = rpcErr(r.error); return; }
     var x = r.data; LIST = LIST.map(function (y) { return y.id === x.id ? x : y; }); draw();
     say(st === 'goods' ? 'נרשם שהסחורה חזרה' + (x.moved ? ' ונכנסה למלאי' : '') : st === 'cancel' ? 'ההחזרה בוטלה' : 'נרשם');
@@ -341,7 +343,8 @@ document.addEventListener('click', function (e) {
   else if (b.id === 'fGo') send();
   else if (b.dataset.step) {
     var id = Number(b.dataset.id), st = b.dataset.step, ref = null;
-    if (st === 'doc') { var inp = document.querySelector('[data-docin="' + id + '"]'); ref = inp ? inp.value.trim() : ''; if (ref.length < 2) { inp.focus(); var er = document.querySelector('[data-err="' + id + '"]'); if (er) er.textContent = 'להקליד את מספר חשבונית הזיכוי'; return; } }
+    if (st === 'doc') { var inp = document.querySelector('[data-docin="' + id + '"]'), am = document.querySelector('[data-docamt="' + id + '"]'); ref = inp ? inp.value.trim() : ''; if (ref.length < 2) { inp.focus(); var er = document.querySelector('[data-err="' + id + '"]'); if (er) er.textContent = 'להקליד את מספר חשבונית הזיכוי'; return; } ref = { ref: ref, total: am ? am.value.replace(/[^\d.]/g, '') : '' }; }
+    if (st === 'supplier') { var si = document.querySelector('[data-supin="' + id + '"]'), sa = document.querySelector('[data-supamt="' + id + '"]'); ref = { ref: si ? si.value.trim() : '', amount: sa ? sa.value.replace(/[^\d.]/g, '') : '' }; if (!ref.ref) ref = {}; }
     if (b.dataset.after) { b.disabled = true; sb.rpc('crm_return_step', { p_id: id, p_step: 'goods', p: {} }).then(function (r) { b.textContent = r.error ? rpcErr(r.error) : '✓ נרשם שהסחורה חזרה'; }); return; }
     step(id, st, ref, b);
   }
