@@ -498,7 +498,11 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
 /* The chat inside another screen (askdock.js opens index.html?embed=1#ask in a panel over it): only the chat, edge to edge */
 html.embed body>*{display:none!important}html.embed body>#askSheet,html.embed body>#login,html.embed body>svg,html.embed body>.toast,html.embed body>#toast{display:revert!important}
 html.inline #askClose{display:none}html.embed #askSheet{display:flex!important;position:fixed;inset:0;padding:0;background:var(--wall)}html.embed .askbox{width:100%;max-width:none;height:100dvh;border:0;border-radius:0;box-shadow:none}
-.askbox{display:flex;flex-direction:column}.askbox>*{flex:none}.askbox>.asklog{flex:1 1 auto;min-height:0}.askctx{flex:none;height:auto;display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:8px 12px;border-radius:12px;background:var(--brass-soft,#f3ece0);color:var(--ink);font-size:15px}.askctx b{font-weight:700}.askctx span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.askctx button{min-height:36px;min-width:36px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);cursor:pointer;font-size:15px}
+.askbox{display:flex;flex-direction:column}.askbox>*{flex:none}.askbox>.asklog{flex:1 1 auto;min-height:0}.asknote{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 16px 0;padding:10px 12px;border-radius:12px;background:var(--green-soft,#e3f1e7);color:var(--ink);font-size:15px}.asknote span{flex:1 1 220px}
+.askmem{list-style:none;margin:0;padding:0;display:grid;gap:8px}.askmem li{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff)}.askmem li span{flex:1;min-width:0}.askmem li.muted{color:var(--mute)}
+.askmem li.gone{opacity:0;transform:translateX(-24px);transition:opacity .2s ease,transform .2s ease}.askmem-what{margin:0;line-height:1.5}.askmem-h{margin:6px 0 0;font-size:17px}
+@media (max-width:479px){html.embed:not(.inline) #askTitle{display:none}}
+.askctx{flex:none;height:auto;display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:8px 12px;border-radius:12px;background:var(--brass-soft,#f3ece0);color:var(--ink);font-size:15px}.askctx b{font-weight:700}.askctx span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.askctx button{min-height:36px;min-width:36px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);cursor:pointer;font-size:15px}
 </style>
 </head>
 <body>
@@ -558,13 +562,24 @@ html.inline #askClose{display:none}html.embed #askSheet{display:flex!important;p
 
 <div id="askSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="askTitle">
   <div class="askbox">
-    <div class="askhead"><h2 id="askTitle">הצ׳אט עם קלוד</h2><button class="btn small" type="button" id="askNew">שיחה חדשה</button><button class="btn small" type="button" id="askClose">סגירה</button></div>
+    <div class="askhead"><h2 id="askTitle">הצ׳אט עם קלוד</h2><button class="btn small" type="button" id="askMemBtn" aria-label="מה קלוד זוכר עליי">מה נשמר</button><button class="btn small" type="button" id="askNew">שיחה חדשה</button><button class="btn small" type="button" id="askClose">סגירה</button></div>
+    <div class="asknote hidden" id="askNote" role="status"><span>קלוד שומר את השיחה שלך ודברים שביקשת לזכור. רק לך, רק עבודה, ואפשר למחוק.</span><button class="btn small" type="button" id="askNoteMore">מה נשמר</button><button class="btn small brass" type="button" id="askNoteOk">הבנתי</button></div>
     <div class="askctx hidden" id="askCtx"><span></span><button type="button" id="askCtxX" aria-label="לשאול על משהו אחר">✕</button></div>
     <div class="asklog" id="askLog" aria-live="polite"></div>
     <div class="askchips" id="askChips"></div>
     <div id="askHear" class="hidden" role="status"></div>
     <form id="askForm" autocomplete="off"><button class="btn hidden" type="button" id="askMic" aria-label="לשאול בקול" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><label class="btn" id="askCamLbl" aria-label="לצלם חשבונית או תעודת משלוח של ספק"><svg class="ic" aria-hidden="true"><use href="#i-cam"/></svg><input type="file" id="askCam" accept="image/*,application/pdf" capture="environment"></label><textarea id="askQ" rows="1" placeholder="לשאול או לבקש" aria-label="שאלה או בקשה לקלוד"></textarea><button class="btn brass" type="submit" id="askSend">שליחה</button></form>
     <p class="small muted">שום דבר לא נוצר לפני שלוחצים "אשר". קלוד לא שולח כלום ללקוחות. הכל נשמר ביומן המערכת.</p>
+    <div id="askMem" class="askpay hidden" role="dialog" aria-labelledby="askMemTitle">
+      <div class="askhead"><h2 id="askMemTitle" tabindex="-1">מה קלוד זוכר עליך</h2><button class="btn small" type="button" id="askMemBack">חזרה לשיחה</button></div>
+      <div class="askpay-body">
+        <p class="askmem-what">נשמרים רק שני דברים, ורק לך: <b>השיחה שלך עם קלוד</b> (60 ההודעות האחרונות) ו<b>הערות שביקשת לזכור</b> ("תזכור ש..."). רק עניינים של עבודה. אחרים בצוות לא רואים אותם. קלוד גם מסתכל על העבודה שלך במערכת בשבועיים האחרונים (הזמנות שפתחת), כדי להבין "ההזמנה של אתמול". מה שנמחק כאן נמחק לגמרי.</p>
+        <h3 class="askmem-h">הערות שביקשת לזכור</h3>
+        <ul class="askmem" id="askMemList"></ul>
+        <button class="btn" type="button" id="askMemAll">למחוק את כל ההערות</button>
+        <button class="btn" type="button" id="askMemConv">למחוק את השיחה ולהתחיל מחדש</button>
+      </div>
+    </div>
     <div id="askPay" class="askpay hidden" role="group" aria-labelledby="askPayTitle">
       <div class="askhead"><h2 id="askPayTitle" tabindex="-1">חיוב באשראי</h2><button class="btn small" type="button" id="askPayBack">חזרה לשיחה</button></div>
       <div class="askpay-body">
@@ -828,9 +843,9 @@ function start() {
     $('kupaBar').classList.toggle('hidden', WALL); $('voiceBar').classList.toggle('hidden', WALL);
     $('quickBars').classList.toggle('big', /^zisomosh/i.test(me.email));
     $('login').classList.add('hidden');
-    if (EMBED) { loadConvs(); askHistLoad(); askOpen(); askTell({ crm: 'ask-ready' }); return; }
+    if (EMBED) { loadConvs(); askHistLoad(); askMemLoad(false); askOpen(); askTell({ crm: 'ask-ready' }); return; }
     $('app').classList.remove('hidden');
-    askHistLoad();
+    askHistLoad(); askMemLoad(false);
     sb.rpc('crm_log', { p_action: 'login' });
     route(); loadConvs(); loadSync(); pushCheck(); loadAiMap(); stationLoad(); feedLoad(); taskAlertLoad(); takeLoad(); musicLoad();
     if (!(me.user_metadata && me.user_metadata.pw_changed_at)) openPw(true);
@@ -1207,7 +1222,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape') return;
   var m = document.querySelector('.lightbox') || document.querySelector('.menu');
   if (m) { m.remove(); if (lastFocus && lastFocus.focus) lastFocus.focus(); return; }
-  if (!$('askSheet').classList.contains('hidden')) { if (!$('askPay').classList.contains('hidden')) { askPayShut(); askRender(); } else askClose(); return; }
+  if (!$('askSheet').classList.contains('hidden')) { if (!$('askMem').classList.contains('hidden')) { askMemShut(); return; } if (!$('askPay').classList.contains('hidden')) { askPayShut(); askRender(); } else askClose(); return; }
   if (!$('notifPanel').classList.contains('hidden')) { notifOpen(false); $('bellBtn').focus(); return; }
   if (!$('musicPanel').classList.contains('hidden')) { musicOpen(false); $('musicBtn').focus(); return; }
   if (!$('docSheet').classList.contains('hidden')) { $('docClose').click(); return; }
@@ -2367,6 +2382,31 @@ $('askPayWa').addEventListener('click', function () { askPayWa(askPayA); });
 $('askCam').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; askPhoto(f); });
 $('askForm').addEventListener('submit', function (e) { e.preventDefault(); askSend($('askQ').value); });
 $('askQ').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && deskKeys()) { e.preventDefault(); askSend($('askQ').value); } });
+/* what the chat keeps about this person: their conversation and the notes they asked for; they see it, delete it (Aviv 30.11.2026) */
+var askMemRows = [], askMemSeen = null;
+function askMemLoad(show) { sb.rpc('crm_ask_mem_list').then(function (r) { var d = r && r.data; if (!d) return; askMemRows = d.mem || []; if (d.notice && d.notice.chat_memory) askMemSeen = true; else if (askMemSeen === null) askMemSeen = false; $('askNote').classList.toggle('hidden', askMemSeen !== false); if (show) askMemDraw(); }, function () {}); }
+function askMemDraw() {
+  $('askMemList').innerHTML = askMemRows.length ? askMemRows.map(function (r) { return '<li><span>' + esc(r.fact) + '</span><button class="btn small" type="button" data-mf="' + Number(r.id) + '">למחוק</button></li>'; }).join('')
+    : '<li class="muted">אין הערות שמורות. אומרים לקלוד "תזכור ש..." והוא שומר כאן.</li>';
+  $('askMemAll').classList.toggle('hidden', !askMemRows.length); $('askMemAll').textContent = 'למחוק את כל ההערות'; delete $('askMemAll').dataset.sure;
+}
+function askMemAck() { if (askMemSeen !== false) return; askMemSeen = true; $('askNote').classList.add('hidden'); sb.rpc('crm_staff_notice_ack', { p_kind: 'chat_memory', p_version: 1 }).then(function () {}, function () {}); }
+function askMemOpen() { askMemAck(); askMemDraw(); $('askMem').classList.remove('hidden'); askMemLoad(true); $('askMemTitle').focus(); }
+function askMemShut() { $('askMem').classList.add('hidden'); $('askMemBtn').focus(); }
+$('askMemBtn').addEventListener('click', askMemOpen);
+$('askNoteMore').addEventListener('click', askMemOpen);
+$('askNoteOk').addEventListener('click', function () { askMemAck(); $('askQ').focus(); });
+$('askMemBack').addEventListener('click', askMemShut);
+$('askMemList').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-mf]'); if (!b) return; var id = Number(b.dataset.mf), li = b.closest('li'); b.disabled = true;
+  sb.rpc('crm_ask_mem_forget', { p_id: id }).then(function (r) { if (r && r.error) { b.disabled = false; toast('המחיקה לא הצליחה. לנסות שוב.'); return; }
+    askMemRows = askMemRows.filter(function (x) { return Number(x.id) !== id; }); li.classList.add('gone'); setTimeout(askMemDraw, 220); }, function () { b.disabled = false; toast('המחיקה לא הצליחה. לנסות שוב.'); });
+});
+$('askMemAll').addEventListener('click', function () {
+  var b = $('askMemAll'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'בטוח? ללחוץ שוב כדי למחוק הכול'; return; }
+  b.disabled = true; sb.rpc('crm_ask_mem_forget', { p_id: null }).then(function (r) { b.disabled = false; if (r && r.error) { toast('המחיקה לא הצליחה. לנסות שוב.'); return; } askMemRows = []; askMemDraw(); toast('כל ההערות נמחקו'); }, function () { b.disabled = false; });
+});
+$('askMemConv').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askShown = 0; askPre = ''; askChipsDraw(); askRender(); askMemShut(); toast('השיחה נמחקה'); });
 $('askNew').addEventListener('click', function () { if (askBusy) return; askQuiet(); askHist = []; askShown = 0; askPre = ''; askChipsDraw(); askRender(); $('askQ').focus(); });
 $('askClose').addEventListener('click', askClose);
 $('askCtxX').addEventListener('click', function () { askCtxSet(null); askRender(); askTell({ crm: 'ask-ctx-off' }); $('askQ').focus(); });

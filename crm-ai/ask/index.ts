@@ -1359,10 +1359,24 @@ const TOOLS = [
   { name: "suggest_pay_link", description: "להכין חיוב באשראי דרך המסוף שלנו בטרנזילה, לאישור של איש הצוות: אחרי האישור נפתח בתוך הצ׳אט טופס מאובטח להקלדת הכרטיס (לא דף חיצוני), ולמי שלא נמצא יש כפתור שמכין קישור בוואטסאפ (איש הצוות שולח בעצמו). נקשר להזמנה של הלקוח אם יש. הסכום רק כפי שאיש הצוות אמר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ" }, description: str("עבור מה התשלום, בכמה מילים"), payments: { type: "integer", description: "מספר תשלומים, 1 עד 12 (ברירת מחדל 1)" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), goods_taken: { type: "boolean", description: "רק כשהלקוח באולם: האם לקח סחורה היום" }, taken: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, qty: { type: "number" } }, required: ["n", "qty"] } }, goods: str("סחורה שנלקחה, במילים") }, required: ["ref", "amount"] } },
   { name: "suggest_return", description: "החזרת סחורה או זיכוי ללקוח (\"הלקוח מחזיר\", \"להחזיר פריט\", \"זיכוי\", \"חזר פגום\"): מכין כפתור למסך ההחזרות על ההזמנה הנכונה. מה חוזר, למה, לאן הסחורה ואיך הכסף חוזר נבחרים שם בלחיצות.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח, אם ידוע"), deal_no: str("מספר הזמנה D0000, אם נאמר"), reason: { type: "string", enum: ["damaged", "nofit", "regret", "mistake", "extra"], description: "רק אם נאמר: damaged פגום או שבור, nofit לא התאים, regret התחרט, mistake טעות בהזמנה, extra נשאר עודף. נבחר מראש במסך" } } } },
   { name: "suggest_cancel", description: "להכין ביטול לאישור של איש הצוות (כרטיס אחד, הסיבה נבחרת בלחיצה על הכרטיס, ושום דבר לא משתנה לפני הלחיצה): what=payment תשלום שנרשם (בקשת אשראי שלא שולמה נעצרת; מזומן, צ׳ק, העברה או מסוף מתבטלים כרישום; חיוב ששולם בטופס הכרטיס שלנו חוזר לכרטיס של הלקוח במלואו, כמו בקופה), what=order הזמנת לקוח, what=delivery הובלה או התקנה, what=po הזמנה מספק (רק כפתור למסך שלה, כי זה שולח לספק הודעה). החזר חלקי לכרטיס = מסך הקופה.", input_schema: { type: "object", properties: { what: { type: "string", enum: ["payment", "order", "delivery", "po"] }, ref: str("ref של הלקוח, אם ידוע"), amount: { type: "number", description: "סכום התשלום, אם נאמר או נראה בשיחה" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), taking_id: { type: "number", description: "מספר התשלום מרשימה שהכלי החזיר" }, latest: { type: "boolean", description: "true = התשלום האחרון שאיש הצוות רשם (כשאמר 'תבטל' מיד אחרי שרשם תשלום בשיחה הזו)" }, kind: { type: "string", enum: ["delivery", "install"], description: "לביטול הובלה: איזו" } }, required: ["what"] } },
+  { name: "remember", description: "לשמור הערה אישית של איש הצוות שמדבר איתך, כשביקש במפורש לזכור משהו (\"תזכור ש...\", \"תרשום לך ש...\"). רק עניין של עבודה: העדפה, נוהל, קיצור (למשל \"כשאני אומר דיור זה דיור קרמיקה\", \"אני מעדיף מוביל משה\"). לא פרטים אישיים, לא בריאות, לא כסף פרטי. ההערה נשמרת רק לאיש הצוות הזה, והוא יכול למחוק אותה ב\"מה קלוד זוכר עליי\". תזכורת לזמן מסוים היא משימה, לא הערה.", input_schema: { type: "object", properties: { fact: str("ההערה במשפט קצר, בגוף שלישי (\"מעדיף...\", \"כשאומר X הכוונה ל-Y\")") }, required: ["fact"] } },
   { name: "new_customer", description: "לפתוח לקוח חדש: מספיקים שם וטלפון, ושום פרט אחר לא נדרש. הכלי בודק קודם לפי הטלפון אם הלקוח כבר קיים (ואז מחזיר את ה-ref שלו במקום לפתוח חדש), ומחזיר ref שאפשר להמשיך איתו מיד להזמנה, תשלום או משימה. open_now=true רק כשאיש הצוות ביקש לפתוח לקוח ותו לא: אז מוכן כרטיס פתיחה לאישור.", input_schema: { type: "object", properties: { name: str("שם הלקוח כפי שאיש הצוות אמר"), phone: str("מספר טלפון. מספר נייד שנכתב בשאלה מגיע אליך כ-[לקוח Lx]: אז להעביר את ה-Lx ב-ref"), ref: str("ה-Lx שהופיע במקום הטלפון בשאלה"), city: str("עיר, רק אם איש הצוות אמר מעצמו"), open_now: { type: "boolean", description: "true = להכין כרטיס פתיחת לקוח (כשלא התבקשה פעולה נוספת)" } }, required: ["name"] } },
   { name: "suggest_customer_doc", description: "להכין חשבונית מס או הצעת מחיר ללקוח: לקוח, פריטים, כמויות ומחירים, לאישור של איש הצוות. אחרי האישור נוצרת משימה לאילת שמפיקה את המסמך בפריוריטי. הכלי לא מפיק מסמך. קודם find_customer ללקוח ו-price_list לכל פריט.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), kind: { type: "string", enum: ["invoice", "quote"], description: "invoice = חשבונית מס, quote = הצעת מחיר" }, lines: { type: "array", description: "שורות המסמך, עד 12", items: { type: "object", properties: { part_no: str("מק״ט מהמחירון, אם נמצא"), desc: str("תיאור הפריט"), qty: { type: "number", description: "כמות" }, unit_price: { type: "number", description: "מחיר ליחידה כולל מע״מ, רק אם איש הצוות אמר מחיר. להשאיר ריק כדי לקחת מהמחירון" } }, required: ["desc", "qty"] } }, note: str("הערה קצרה לאילת, אם נאמרה (למשל הנחה שסוכמה או אמצעי תשלום)") }, required: ["ref", "kind", "lines"] } },
 ];
 
+// "תזכור ש..." (Aviv 30.11.2026: "every user has history and memory"): a work note for the person speaking, read back with
+// each of their questions. They see and delete their notes in the chat ("מה קלוד זוכר עליי").
+const ilDate = (t: unknown) => { try { return new Intl.DateTimeFormat("he-IL", { timeZone: IL, day: "numeric", month: "numeric" }).format(new Date(String(t))); } catch (_) { return ""; } };
+async function rememberFact(a: any, who: string) {
+  const fact = clean(a.fact, 300);
+  if (!who.includes("@")) return "בבדיקה: לא נשמר.";
+  if (fact.length < 2) return "לא ברור מה לזכור: לשאול במשפט אחד.";
+  const { count } = await admin.from("crm_ask_mem").select("id", { count: "exact", head: true }).eq("email", who);
+  if ((count || 0) >= 40) return "יש כבר 40 הערות שמורות. לומר לאיש הצוות למחוק כמה ב\"מה קלוד זוכר עליי\" (בראש הצ׳אט) ואז לבקש שוב.";
+  const { error } = await admin.from("crm_ask_mem").insert({ email: who, fact });
+  if (error) return "השמירה נכשלה: " + error.message;
+  return `נשמר להערות של איש הצוות: "${fact}". לומר לו בקצרה שנשמר, ושאפשר לראות ולמחוק ב"מה קלוד זוכר עליי".`;
+}
 async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts: [], staff: [], who: "" }): Promise<string> {
   try {
     let out = "";
@@ -1409,6 +1423,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "suggest_note") out = suggestNote(R, a || {}, C);
     else if (name === "suggest_pay_link") out = await suggestPay(R, a || {}, C);
     else if (name === "new_customer") out = await newCustomer(R, a || {}, C);
+    else if (name === "remember") out = await rememberFact(a || {}, who);
     else if (name === "suggest_cancel") out = await suggestCancel(R, a || {}, C);
     else if (name === "suggest_return") out = await suggestReturn(R, a || {}, C);
     else if (name === "suggest_customer_doc") out = await suggestDoc(R, a || {}, C);
@@ -1553,7 +1568,23 @@ Deno.serve(async (req: Request) => {
     if (Number(cx.taking_id) > 0) parts.push("תשלום taking_id " + Number(cx.taking_id));
     if (scr || parts.length) ctxLine = `[המסך שפתוח עכשיו אצל איש הצוות: ${scr || "מסך במערכת"}${parts.length ? " · " + parts.join(" · ") : ""}. "פה", "זה", "הזאת", "הלקוח", "ההזמנה" בלי פירוט = מה שעל המסך הזה. אם השאלה על משהו אחר, עונים על מה שנשאל.]\n`;
   }
-  const messages: any[] = [...history, { role: "user", content: ctxLine + q + "\n\n(" + HE + ")" }];
+  // What the chat remembers about this person (Aviv 30.11.2026: "every user has history and memory"): the notes they asked
+  // for ("תזכור ש..."), and their own recent work, so "ההזמנה של אתמול" or "הספק הרגיל" need no retyping. Work only; only
+  // the signed-in person's own notes and work are read.
+  let memLine = "";
+  if (who.includes("@")) try {
+    const since = new Date(Date.now() - 14 * 86400000).toISOString();
+    const [mm, dd, pp] = await Promise.all([
+      admin.from("crm_ask_mem").select("fact").eq("email", who).order("created_at", { ascending: false }).limit(30),
+      admin.from("crm_deals").select("deal_no,customer_name,customer_tail9,status,created_at").ilike("by", who).gte("created_at", since).order("created_at", { ascending: false }).limit(5),
+      admin.from("crm_po").select("po_no,supplier_name,created_at").ilike("by", who).gte("created_at", since).order("created_at", { ascending: false }).limit(3)]);
+    const notes = (mm.data || []).map((x: any) => withRefs(clean(x.fact, 300))).filter(Boolean);
+    const work = [...(dd.data || []).map((d: any) => `הזמנה ${d.deal_no} ל${d.customer_tail9 ? "[לקוח " + R.get(String(d.customer_tail9), null, d.customer_name || null) + "]" : cut(d.customer_name, 30)} (${d.status}, ${ilDate(d.created_at)})`),
+      ...(pp.data || []).map((o: any) => `הזמנת רכש ${o.po_no} מ${cut(o.supplier_name, 30)} (${ilDate(o.created_at)})`)];
+    if (notes.length) memLine += `[מה שאיש הצוות ביקש שתזכור: ${notes.join(" · ")}]\n`;
+    if (work.length) memLine += `[העבודה האחרונה שלו במערכת: ${work.join(" · ")}]\n`;
+  } catch (_) { /* answers still come without the memory */ }
+  const messages: any[] = [...history, { role: "user", content: memLine + ctxLine + q + "\n\n(" + HE + ")" }];
 
   const client = new Anthropic();
   let tin = 0, tout = 0, steps = 0, answer = "", stop = "";
@@ -1581,7 +1612,7 @@ Deno.serve(async (req: Request) => {
       answer = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
       // An answer that says something was prepared while no card exists is a dead end for the staff (they look for a button
       // that is not there). Once, the model is told so and gets its tools back to really prepare it.
-      if (!C.acts.length && !last && !used.includes("_nocard") && (/(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer) || (ASKS_ACT.test(q) && !used.some((u) => /^(suggest_|send_|delivery_|new_customer|offer_choices)/.test(u))))) {
+      if (!C.acts.length && !last && !used.includes("_nocard") && (/(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer) || (ASKS_ACT.test(q) && !used.some((u) => /^(suggest_|send_|delivery_|new_customer|offer_choices|remember)/.test(u))))) {
         used.push("_nocard");
         messages.push({ role: "assistant", content: answer }, { role: "user", content: "לא נוצר שום כרטיס: לא קראת לאף כלי שמכין פעולה, אז לאיש הצוות אין על מה ללחוץ. אם התבקשה פעולה, לקרוא עכשיו לכלי המתאים (למשל suggest_cancel עם latest=true והסכום שבשיחה, suggest_delivery עם deal_no). אם אי אפשר, לשאול שאלה אחת עם offer_choices, בלי לומר שהוכן משהו.\n\n(" + HE + ")" });
         continue;
