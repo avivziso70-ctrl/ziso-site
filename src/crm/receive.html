@@ -314,6 +314,7 @@ function sumsOk(f) { return f.net != null && f.vat != null && f.total != null &&
 function invSay(t, cls) { $('invMsg').textContent = t || ''; $('invMsg').className = cls || ''; }
 function rpcErr(e) {
   var m = (e && e.message) || '', d;
+  if ((d = /PO_CHECK:\s*(.+)/.exec(m))) return 'לא תואם להזמנת הרכש: ' + d[1].replace(/\s*\|\s*/g, ' · ') + '. כדי לאשר בכל זאת צריך לכתוב סיבה.';
   if (/missing allocation/.test(m)) return 'חסר מספר הקצאה. בלי המספר אי אפשר לקזז את המע"מ, ולכן אי אפשר לאשר. לבקש אותו מהספק ולהקליד.';
   if ((d = /possible duplicate of invoice (\d+)/.exec(m))) return 'נראה שהחשבונית הזו כבר אושרה פעם (רשומה ' + d[1] + '). היא לא אושרה שוב.';
   if (/duplicate key|inv_no_doc_type/.test(m)) return 'כבר קיימת חשבונית עם המספר הזה לספק הזה.';
@@ -442,11 +443,12 @@ function openForm(f) {
 function closeForm() { form = null; $('invForm').classList.add('hidden'); $('invForm').innerHTML = ''; }
 function loadPos(sup, pick) {
   var sel = $('fPo'); if (!sel) return;
-  sel.innerHTML = '<option value="">בלי הזמנה</option>'; if (!sup) return;
+  var ng = '<option value="-" data-no="-"' + (form && form.po_no === '-' ? ' selected' : '') + '>לא סחורה: שכירות, חשמל, שירות</option>';
+  sel.innerHTML = '<option value="">בלי הזמנה</option>' + ng; if (!sup) return;
   sb.from('crm_po').select('id,po_no,supplier_id,created_at,total_cost,status').eq('supplier_id', sup).order('created_at', { ascending: false }).limit(20).then(function (r) {
     if (!$('fPo') || $('fSup').value !== sup) return;
     $('fPo').innerHTML = '<option value="">בלי הזמנה</option>' + (r.data || []).filter(function (o) { return o.status !== 'cancelled' && o.status !== 'queued'; }).map(function (o) {
-      return '<option value="' + o.id + '" data-no="' + esc(o.po_no) + '"' + (Number(pick) === o.id ? ' selected' : '') + '>' + esc(o.po_no) + ' · ' + fmtTime(o.created_at) + ' · ' + money(o.total_cost) + '</option>'; }).join('');
+      return '<option value="' + o.id + '" data-no="' + esc(o.po_no) + '"' + (Number(pick) === o.id ? ' selected' : '') + '>' + esc(o.po_no) + ' · ' + fmtTime(o.created_at) + ' · ' + money(o.total_cost) + '</option>'; }).join('') + ng;
   });
 }
 /* typing the amount before VAT fills the VAT and the total; typing only the total splits it. A typed VAT is never overwritten */
@@ -465,7 +467,7 @@ function saveForm() {
   if (invBusy || !form) return;
   var po = $('fPo').selectedOptions[0], f = { id: form.id, receipt_id: form.receipt_id, file_path: form.file_path, supplier_id: $('fSup').value, doc_type: $('fType').value, inv_no: $('fNo').value.trim(),
     inv_date: $('fDate').value, due_date: $('fDue').value, net: numOr($('fNet').value), vat: numOr($('fVat').value) || 0, total: numOr($('fTotal').value), allocation_no: $('fAlloc').value.trim(),
-    po_id: po && po.value ? Number(po.value) : null, po_no: po && po.value ? po.dataset.no : null, note: $('fNote').value.trim() };
+    po_id: po && po.value && po.value !== '-' ? Number(po.value) : null, po_no: po && po.value ? po.dataset.no : null, note: $('fNote').value.trim() };
   var bad = !f.supplier_id ? 'לבחור ספק.' : !f.inv_no ? 'להקליד את מספר החשבונית.' : !f.inv_date ? 'לבחור את תאריך החשבונית.' : f.inv_date > today() ? 'תאריך החשבונית בעתיד. לבדוק מול הדף.'
     : f.net == null || f.total == null ? 'להקליד את הסכום לפני מע"מ ואת הסכום הכולל.' : !sumsOk(f) ? 'הסכומים לא מסתדרים: לפני מע"מ ועוד מע"מ צריך לצאת הסכום הכולל.'
     : f.due_date && f.due_date < f.inv_date ? 'מועד התשלום מוקדם מתאריך החשבונית.' : '';
@@ -506,8 +508,21 @@ function onInv(e) {
     });
     return;
   }
-  if (a === 'edit') { openForm({ id: v.id, receipt_id: v.receipt_id, file_path: v.file_path, supplier_id: v.supplier_id, doc_type: v.doc_type, inv_no: v.inv_no, inv_date: v.inv_date, due_date: v.due_date, net: v.net, vat: v.vat, total: v.total, allocation_no: v.allocation_no, po_id: v.po_id, note: v.note, vatTyped: true }); return; }
-  if (a === 'ok') { slot.innerHTML = '<p style="margin:10px 0 6px">לאשר את החשבונית על ' + money(v.total) + '? אחרי האישור אי אפשר לתקן אותה, רק לדחות.</p><div class="row"><button class="btn small brass" type="button" data-iact="ok2" data-id="' + id + '">כן, לאשר</button><button class="btn small" type="button" data-iact="x" data-id="' + id + '">ביטול</button></div>'; return; }
+  if (a === 'edit') { openForm({ id: v.id, receipt_id: v.receipt_id, file_path: v.file_path, supplier_id: v.supplier_id, doc_type: v.doc_type, inv_no: v.inv_no, inv_date: v.inv_date, due_date: v.due_date, net: v.net, vat: v.vat, total: v.total, allocation_no: v.allocation_no, po_id: v.po_id, po_no: v.po_no, note: v.note, vatTyped: true }); return; }
+  /* cross-check before the approval (Aviv 30.11.2026): what does not agree with the order is shown first, and approving anyway needs a written reason */
+  if (a === 'ok') {
+    b.disabled = true;
+    sb.rpc('crm_supinv_check', { p_id: id }).then(function (x) {
+      b.disabled = false;
+      var bad = (x && !x.error && x.data) || [];
+      var btns = '<div class="row" style="margin-top:8px"><button class="btn small brass" type="button" data-iact="ok2" data-id="' + id + '">' + (bad.length ? 'לאשר בכל זאת' : 'כן, לאשר') + '</button><button class="btn small" type="button" data-iact="x" data-id="' + id + '">ביטול</button></div>';
+      slot.innerHTML = bad.length
+        ? '<p class="err" style="margin:10px 0 4px">לא תואם להזמנת הרכש:</p><ul style="margin:0 0 8px;padding-inline-start:18px">' + bad.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><label class="f">למה לאשר בכל זאת?<input type="text" id="okWhy' + id + '" maxlength="200" autocomplete="off"></label>' + btns + '<p class="err" id="okE' + id + '" role="alert" style="margin:6px 0 0"></p>'
+        : '<p style="margin:10px 0 6px">לאשר את החשבונית על ' + money(v.total) + '? אחרי האישור אי אפשר לתקן אותה, רק לדחות.</p>' + btns;
+      if (bad.length) $('okWhy' + id).focus();
+    }, function () { b.disabled = false; });
+    return;
+  }
   if (a === 'no') { slot.innerHTML = '<label class="f">למה דוחים את החשבונית?<input type="text" id="why' + id + '" maxlength="200" autocomplete="off"></label><div class="row" style="margin-top:8px"><button class="btn small red" type="button" data-iact="no2" data-id="' + id + '">לדחות</button><button class="btn small" type="button" data-iact="x" data-id="' + id + '">ביטול</button></div><p class="err" id="whyE' + id + '" role="alert" style="margin:6px 0 0"></p>'; $('why' + id).focus(); return; }
   if (a === 'x') { slot.innerHTML = ''; return; }
   if (a === 're') {
@@ -522,8 +537,10 @@ function onInv(e) {
   if (a === 'ok2' || a === 'no2') {
     var why = a === 'no2' ? $('why' + id).value.trim() : '';
     if (a === 'no2' && why.length < 3) { $('whyE' + id).textContent = 'לכתוב בקצרה את הסיבה.'; return; }
+    var okWhy = a === 'ok2' && $('okWhy' + id) ? $('okWhy' + id).value.trim() : null;
+    if (okWhy != null && okWhy.length < 5) { $('okE' + id).textContent = 'לכתוב בקצרה למה מאשרים למרות אי ההתאמה.'; return; }
     if (invBusy) return; invBusy = true; b.disabled = true;
-    (a === 'ok2' ? sb.rpc('acc_supinv_approve', { p_id: id }) : sb.rpc('acc_supinv_reject', { p_id: id, p_reason: why })).then(function (x) {
+    (a === 'ok2' ? sb.rpc('acc_supinv_approve', okWhy ? { p_id: id, p_note: okWhy } : { p_id: id }) : sb.rpc('acc_supinv_reject', { p_id: id, p_reason: why })).then(function (x) {
       invBusy = false;
       if (x.error) { b.disabled = false; slot.insertAdjacentHTML('beforeend', '<p class="err" role="alert" style="margin:6px 0 0">' + rpcErr(x.error) + '</p>'); return; }
       invSay(a === 'ok2' ? 'החשבונית אושרה.' : 'החשבונית נדחתה.'); loadInv();

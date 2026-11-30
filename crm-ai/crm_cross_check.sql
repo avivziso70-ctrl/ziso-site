@@ -13,18 +13,21 @@
 -- what is wrong with one supplier invoice (empty = all agrees)
 create or replace function public.crm_supinv_check(p_id bigint) returns text[]
 language plpgsql stable security definer set search_path to 'public' as $$
-declare v acc_supplier_invoices; o crm_po; rc record; out text[] := '{}'; pid bigint; billed numeric; f text := 'FM999,999,990.00';
+declare v acc_supplier_invoices; o crm_po; rc record; out text[] := '{}'; pid bigint; billed numeric; goods boolean := true; f text := 'FM999,999,990.00';
 begin
   if public.crm_me() is null and session_user <> 'postgres' and coalesce(auth.role(), '') <> 'service_role' then raise exception 'staff only'; end if;
   select * into v from acc_supplier_invoices where id = p_id;
   if v.id is null then return out; end if;
-  pid := v.po_id;
-  if pid is null and v.po_no is not null then select id into pid from crm_po where po_no = upper(btrim(v.po_no)); end if;
-  if pid is null then
+  -- an invoice that staff marked as not goods (rent, electricity, a service: po_no '-') has no order to stand on; only its photo is compared
+  goods := btrim(coalesce(v.po_no, '')) <> '-';
+  if goods then pid := v.po_id; end if;
+  if goods and pid is null and v.po_no is not null then select id into pid from crm_po where po_no = upper(btrim(v.po_no)); end if;
+  if goods and pid is null then
     select r.po_id into pid from crm_receipts r
     where r.po_id is not null and (r.id = v.receipt_id or r.id in (select receipt_id from acc_supinv_receipts where invoice_id = v.id)) limit 1;
   end if;
-  if pid is null then
+  if not goods then null;
+  elsif pid is null then
     if v.doc_type <> 'credit' then out := out || 'אין הזמנת רכש במערכת לחשבונית הזאת'::text; end if;
   else
     select * into o from crm_po where id = pid;
