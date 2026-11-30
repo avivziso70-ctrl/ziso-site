@@ -303,6 +303,7 @@ function start() {
     var mine = (r.data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0];
     if (!mine) { sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
     loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); pplLoad('');
+    if (/^#refund/.test(location.hash)) rfDeep();
   });
 }
 
@@ -510,6 +511,19 @@ $('toRefund').addEventListener('click', function () {
   rfLoad('recent');
 });
 $('rfExit').addEventListener('click', function () { show('form'); loadMine(); });
+/* a link straight to one charge (kupa.html#refund=YYYY-MM-DD:index, from the chat): the charge is loaded from Tranzila
+   and the page opens on the confirm step, so the refund is one press. Plain #refund opens the refund list. */
+function rfDeep() {
+  var m = /^#refund=(\d{4}-\d{2}-\d{2}):(\d{1,12})$/.exec(location.hash);
+  $('toRefund').click(); if (!m) return;
+  $('rfDate').min = ilDay(365); $('rfDate').value = m[1]; rfLoad(m[1]);
+  var tries = 0, wait = setInterval(function () {
+    var i = -1; rf.rows.forEach(function (t, k) { if (String(t.index) === m[2]) i = k; });
+    if (i < 0 && ++tries < 40) return; clearInterval(wait); if (i < 0) return;
+    var b = document.querySelector('[data-tx="' + i + '"]'); if (!b || b.disabled) return;
+    b.click(); if (!$('rfReason').value.trim()) $('rfReason').value = 'חויב בטעות'; $('rfNext').click();
+  }, 300);
+}
 function rfState() {
   var j = rf.st || {}, off = $('rfOff');
   var msg = !j.ok ? '' : !j.ready ? (j.owner ? 'כדי להתחיל צריך פעם אחת את שתי סיסמאות המסוף, כאן למטה.' : 'ההחזרים עוד לא מוכנים: חסרות סיסמאות המסוף. אביב מזין אותן פעם אחת.') : !j.on ? (j.owner ? 'מצב בדיקה: רק אתה יכול להחזיר עכשיו. אחרי החזר מוצלח של שקל אחד זה נפתח לכולם.' : 'ההחזרים עוד לא הופעלו. אביב צריך לאשר אחרי בדיקה של שקל אחד.') : '';

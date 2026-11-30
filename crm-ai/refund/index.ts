@@ -217,7 +217,8 @@ Deno.serve(async (req: Request) => {
   const day = String(body.day || ilDay());
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return json(req, { ok: false, error: "תאריך לא תקין" }, 400);
   const ageDays = (Date.now() - new Date(day + "T12:00:00+02:00").getTime()) / 864e5;
-  if (ageDays < -1 || ageDays > 60) return json(req, { ok: false, error: "אפשר להחזיר רק על עסקה מ-60 הימים האחרונים" }, 400);
+  // staff refund the last 60 days; Aviv can reach back a year (an old charge he confirmed is his, 30.11.2026)
+  if (ageDays < -1 || ageDays > (owner ? 365 : 60)) return json(req, { ok: false, error: "אפשר להחזיר רק על עסקה מ-60 הימים האחרונים" }, 400);
 
   if (action === "list") {
     const l = await dayList(day);
