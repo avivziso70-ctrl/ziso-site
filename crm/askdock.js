@@ -6,6 +6,7 @@
      item in front of the user; without it the screen's name is sent. "תבטל", "מה פתוח פה?" then act on that item.
    - Live: when a press in the chat went through, the screen underneath reloads its data (window.crmRefresh, set by the
      screen) and gets the 'crm:changed' event. What the screen changes is read fresh by the chat on the next question.
+   A screen with a [data-ask-inline] box (the home screen) gets the chat inside that box instead.
    Loaded by nav.js. Not on index.html (the chat lives there), not inside the chat itself, not for the bookkeeper. */
 (function () {
   'use strict';
@@ -25,7 +26,7 @@
     '.zd-b:hover{background:#6a4f25}.zd-b:focus-visible{outline:3px solid #23282c;outline-offset:3px}.zd-b svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
     '.zd-b[hidden]{display:none}' +
     '.zd-p{position:fixed;z-index:2147482500;inset:0;background:#eceff0;display:flex;flex-direction:column;box-shadow:0 0 0 rgba(0,0,0,0)}' +
-    '.zd-p[hidden]{display:none}.zd-p iframe{flex:1;width:100%;border:0;background:#eceff0}' +
+    '.zd-p[hidden]{display:none}.zd-p iframe{flex:1;width:100%;border:0;background:#eceff0}[data-ask-inline] iframe{display:block;width:100%;height:100%;border:0;background:#eceff0}' +
     '.zd-load{position:absolute;inset:0;display:grid;place-items:center;color:#555b60;font:600 17px "Assistant","Segoe UI",Arial,sans-serif;pointer-events:none}' +
     '@media (min-width:900px){.zd-p{inset:0 auto 0 0;width:min(460px,42vw);border-inline-start:1px solid #c9cfd2;box-shadow:12px 0 40px rgba(0,0,0,.18)}' +
       'html[dir="rtl"] .zd-p,body[dir="rtl"] .zd-p{inset:0 auto 0 0}}' +
@@ -39,7 +40,7 @@
   btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg>';
   var panel = document.createElement('div');
   panel.className = 'zd-p'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'הצ׳אט עם קלוד');
-  var frame = null, ready = false, opener = null;
+  var frame = null, ready = false, opener = null, host = null;
 
   function ctx() {
     var c = {}, w = window.crmCtx;
@@ -50,6 +51,7 @@
   }
   function post(m) { if (frame && frame.contentWindow) try { frame.contentWindow.postMessage(m, location.origin); } catch (e) {} }
   function open() {
+    if (host) { host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); if (frame) { frame.focus(); post({ crm: 'ask-focus' }); } return; }
     opener = document.activeElement;
     if (!frame) {
       panel.innerHTML = '<div class="zd-load">פותח את הצ׳אט…</div>';
@@ -64,14 +66,16 @@
     if (ready && frame) frame.focus();
   }
   function close() {
+    if (host) return;
     panel.hidden = true; btn.hidden = false; document.documentElement.style.overflow = '';
     if (opener && opener.focus) opener.focus(); else btn.focus();
   }
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || !e.data || typeof e.data !== 'object') return;
     var m = e.data;
-    if (m.crm === 'ask-ready') { ready = true; var l = panel.querySelector('.zd-load'); if (l) l.remove(); post({ crm: 'ask-ctx', ctx: ctx() }); }
+    if (m.crm === 'ask-ready') { ready = true; var l = (host || panel).querySelector('.zd-load'); if (l) l.remove(); post({ crm: 'ask-ctx', ctx: host ? null : ctx() }); }
     else if (m.crm === 'ask-close') close();
+    else if (m.crm === 'ask-act') { try { document.dispatchEvent(new Event('pointerdown')); } catch (x) {} }
     else if (m.crm === 'changed') {
       try { document.dispatchEvent(new CustomEvent('crm:changed', { detail: { kind: m.kind } })); } catch (x) {}
       if (typeof window.crmRefresh === 'function') try { window.crmRefresh(m.kind); } catch (x) {}
@@ -96,6 +100,18 @@
     }
     btn.style.bottom = h ? 'calc(' + Math.round(h + 12) + 'px + env(safe-area-inset-bottom))' : '';
   }
-  function mount() { document.body.appendChild(panel); document.body.appendChild(btn); lift(); setInterval(lift, 1500); addEventListener('resize', lift); }
+  /* a screen that IS the chat (the home screen) gives a place for it: the chat sits there, with no corner button */
+  function mountInline(h) {
+    host = h; host.innerHTML = '<div class="zd-load">פותח את הצ׳אט…</div>';
+    frame = document.createElement('iframe');
+    frame.title = 'הצ׳אט עם קלוד'; frame.setAttribute('allow', 'microphone; camera; clipboard-write; payment');
+    frame.src = base + 'index.html?embed=1&inline=1#ask'; host.style.position = host.style.position || 'relative';
+    host.appendChild(frame);
+  }
+  function mount() {
+    var h = document.querySelector('[data-ask-inline]');
+    if (h) { mountInline(h); return; }
+    document.body.appendChild(panel); document.body.appendChild(btn); lift(); setInterval(lift, 1500); addEventListener('resize', lift);
+  }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();

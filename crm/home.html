@@ -337,6 +337,21 @@ body.station .quick{display:block;margin:0 0 28px}
 .qa:active{transform:scale(.98);background:#eaeeef}
 .qa:focus-visible{outline-offset:2px;border-radius:var(--r)}
 .qa .glaze{width:52px;height:52px}
+/* Aviv 30.11.2026: "the main idea of the whole system - on chat". The home screen IS the chat: it sits first and largest,
+   what waits and the screens come after it (on a wide screen, in a column beside it). askdock.js puts the chat in #chatHome. */
+.chathome{position:relative;height:min(76dvh,720px);min-height:440px;margin:0 0 24px;border-radius:var(--r);overflow:hidden;border:1px solid var(--grout);background:#eceff0}
+@media (max-width:599px){.chathome{margin:0 calc(-1 * var(--gut)) 20px;border-radius:0;border-inline:0;height:max(420px,calc(100dvh - 250px))}}
+@media (min-width:1024px){
+  #homeView{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);column-gap:32px;align-items:start}
+  #homeView>*{grid-column:2}
+  #homeView>.chathome{grid-column:1;grid-row:1 / span 6;position:sticky;top:16px;height:max(480px,calc(100dvh - 260px));max-height:none;margin:0}
+  #homeView .cols{grid-template-columns:1fr;gap:24px}
+  #homeView .doors{grid-template-columns:repeat(2,1fr)}
+}
+.screens>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}.screens>summary::-webkit-details-marker{display:none}
+.screens>summary .ic{transition:transform .2s ease}.screens[open]>summary .ic{transform:rotate(-90deg)}
+.screens>summary h2{color:var(--mute,inherit)}
+@media (prefers-reduced-motion:no-preference){.screens[open] .doors{animation:scrIn .22s cubic-bezier(.2,.7,.2,1) both}@keyframes scrIn{from{opacity:0;transform:translateY(-6px)}}}
 /* Aviv 30.11.2026: "איפה הצ׳אט הכללי?" One big entry at the top of the home screen, on the phone and on the station,
    instead of the small pill in the header and the last quick tile. */
 .claude{display:flex;align-items:center;gap:14px;min-height:92px;padding:14px 18px;margin:0 0 22px;border-radius:var(--r);background:var(--band);color:var(--band-ink);border:2px solid var(--brass);transition:background .16s}
@@ -445,11 +460,7 @@ body.station .acctb{display:none}
 
   <div id="app" class="hidden">
     <div id="homeView">
-    <a class="claude" id="claudeBox" href="index.html#ask">
-      <span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span>
-      <span class="tx"><b>הצ׳אט עם קלוד</b><span>כותבים, מדברים או מצלמים, וקלוד עושה: הזמנה, תשלום, הובלה, כל שאלה</span></span>
-      <svg class="ic go" aria-hidden="true"><use href="#i-go"/></svg>
-    </a>
+    <section class="chathome" id="chatHome" data-ask-inline aria-label="הצ׳אט עם קלוד: כותבים, מדברים או מצלמים, וקלוד עושה"></section>
     <section id="results" class="hidden" aria-live="polite">
       <div class="h"><h2>תוצאות</h2><span class="n" id="resN"></span></div>
       <div class="slab" id="resList"></div>
@@ -473,11 +484,13 @@ body.station .acctb{display:none}
           <div class="slab" id="need" aria-busy="true"><div class="skrow"><div class="sk w1"></div><div class="sk w2"></div></div><div class="skrow"><div class="sk w1"></div><div class="sk w2"></div></div></div>
         </section>
         <section aria-labelledby="hDoors">
-          <div class="h"><h2 id="hDoors">המסכים שלך</h2></div>
+          <details class="screens" id="screens">
+          <summary class="h"><h2 id="hDoors">כל המסכים</h2><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <nav class="doors" id="doors" aria-labelledby="hDoors"></nav>
           <details class="rest hidden" id="rest">
             <summary><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>עוד מסכים</summary>
             <div class="slab" id="restList"></div>
+          </details>
           </details>
         </section>
       </div>
@@ -1209,6 +1222,6 @@ document.addEventListener('visibilitychange', function () {
 });
 })();
 </script>
-<script src="nav.js?v=3016"></script>
+<script src="nav.js?v=3017"></script>
 </body>
 </html>
