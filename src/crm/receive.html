@@ -59,6 +59,30 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--brass);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.spin{animation:none}}
+/* counting the goods (30.11.2026): the document's quantities are already filled in, staff fix only what differs */
+.count{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.count .ct{font-size:20px}
+.cl{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:8px;font-size:16px;transition:background-color .2s ease}
+.cl.dif{background:#fbf3df;margin:0 -8px;padding:10px 8px;border-radius:10px}
+.cq{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stp{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.stp button{font:inherit;width:46px;height:52px;font-size:26px;font-weight:700;border:0;background:var(--graphite);color:var(--ink);cursor:pointer;transition:transform .12s ease}
+.stp input[type=text]{width:62px;min-height:52px;text-align:center;border:0;border-radius:0;font-size:20px;font-weight:700;padding:0 4px}
+.cq .chip{padding:0 12px;min-height:48px}
+.chip[aria-pressed=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+.btn{transition:transform .12s ease,background-color .15s ease,border-color .15s ease}
+.btn:active,.stp button:active{transform:scale(.96)}
+.hintg{display:block;margin-top:2px}.hintg.fine{color:var(--green)}.hintg.odd{color:var(--amber);font-weight:700}.hintg.bad{color:var(--red);font-weight:700}
+.cnt{margin:6px 0 0;font-weight:700;display:flex;align-items:center;gap:6px}.cnt.fine{color:var(--green)}.cnt.odd{color:var(--amber)}
+.cdone{display:grid;justify-items:center;text-align:center;gap:6px;padding:18px 8px;border-top:1px solid var(--line);margin-top:10px}
+.cdone svg{width:72px;height:72px}.cdone b{font-size:22px}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes ring{from{opacity:0;transform:scale(.55)}}
+@keyframes tickdraw{from{stroke-dashoffset:48}}
+.rise{animation:rise .26s cubic-bezier(.2,.7,.2,1) both}
+.tick circle{fill:none;stroke:var(--green);stroke-width:4;transform-origin:center;animation:ring .35s ease-out both}
+.tick path{fill:none;stroke:var(--green);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:48;animation:tickdraw .45s .22s ease-out both}
+@media (prefers-reduced-motion: reduce){.rise,.tick circle,.tick path{animation:none}.btn,.stp button,.cl{transition:none}}
 </style>
 </head>
 <body>
@@ -162,12 +186,14 @@ function cardHtml(r, open) {
     '<p style="margin:6px 0">' + esc(r.summary || (r.status === 'reading' ? 'קורא את המסמך, זה לוקח עד דקה...' : '')) + '</p>' +
     (res.lead_days != null ? '<p class="mute" style="margin:0">הגיע ' + qn(res.lead_days) + ' ימים אחרי שההזמנה נשלחה.</p>' : '') +
     '<p class="mute" style="margin:0">' + esc(r.rc_no || '') + ' · ' + fmtTime(r.created_at) + (r.by_name ? ' · צילם/ה ' + esc(r.by_name) : '') + '</p>' +
+    (r.counted_at ? '<p class="cnt ' + (r.count_state === 'match' ? 'fine' : 'odd') + '">' + (r.count_state === 'match' ? 'נספר ✓ תואם למסמך' : 'נספר: יש הבדל מהמסמך, המשרד סוגר מול הספק') + '<span class="mute" style="font-weight:400"> · ' + esc(r.counted_by || '') + ' ' + fmtTime(r.counted_at) + '</span></p>' : '') +
     (det ? '<details' + (open ? ' open' : '') + '><summary>הפירוט שורה שורה</summary>' + det + '</details>' : '');
-  var acts = '<button class="btn small" data-act="view" data-id="' + r.id + '">לראות את הצילום</button>';
+  var acts = (needCount[r.id] && !r.counted_at ? '<button class="btn brass" data-act="count" data-id="' + r.id + '" style="flex-basis:100%">לספור את הסחורה</button>' : '') +
+    '<button class="btn small" data-act="view" data-id="' + r.id + '">לראות את הצילום</button>' + (r.counted_at ? '<button class="btn small" data-act="count" data-id="' + r.id + '">לספור שוב</button>' : '');
   var stuck = r.status === 'reading' && Date.now() - new Date(r.updated_at || r.created_at).getTime() > 3 * 60e3;
   if (r.status === 'failed' || stuck) acts += '<button class="btn small brass" data-act="retry" data-id="' + r.id + '">לנסות לקרוא שוב</button>';
   if (r.status !== 'reading' && r.status !== 'failed' && !r.po_id && !r.dup_of && r.supplier_id) acts += '<button class="btn small" data-act="link" data-id="' + r.id + '" data-sup="' + esc(r.supplier_id) + '">לשייך להזמנה</button>';
-  return h + '<div class="row" style="margin-top:8px">' + acts + '</div><div data-slot="' + r.id + '"></div><div data-islot="' + r.id + '"></div></div>';
+  return h + '<div class="row" style="margin-top:8px">' + acts + '</div><div data-slot="' + r.id + '"></div><div data-cslot="' + r.id + '"></div><div data-islot="' + r.id + '"></div></div>';
 }
 
 function call(body) {
@@ -175,12 +201,127 @@ function call(body) {
     .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'תקלה בשרת' }; }); });
 }
 function loadList() {
-  return sb.from('crm_receipts').select('*').order('created_at', { ascending: false }).limit(20).then(function (r) {
+  return loadNeed().then(function () { return sb.from('crm_receipts').select('*').order('created_at', { ascending: false }).limit(20); }).then(function (r) {
     var rows = r.data || [];
     $('list').innerHTML = rows.length ? rows.filter(function (x) { return x.id !== lastId; }).map(function (x) { return cardHtml(x, false); }).join('') || '<p class="mute">אין מסמכים קודמים.</p>' : '<p class="mute">עוד לא צולמו מסמכים.</p>';
     clearTimeout(timer);
     if (rows.some(function (x) { return x.status === 'reading'; })) timer = setTimeout(loadList, 15000);
+    /* a count that is open in the list survives the redraw; a finished one is now told by the card itself */
+    Object.keys(counts).forEach(function (id) { var c = counts[id]; if (!c.open || !$('list').querySelector('[data-cslot="' + id + '"]')) return; if (c.done) c.open = false; else drawCount(Number(id)); });
   });
+}
+
+/* ---------- counting the goods themselves (Aviv 30.11.2026) ----------
+   The document says what should have arrived; a person says what did. The lines come from crm_receipt_sheet with the
+   document's quantity already filled in, so a delivery that matches is one press. A photo of the goods is optional and only
+   a hint (crm-receive action "goods"): it never changes a quantity. The count is saved by crm_receipt_count, which writes
+   our stock moves and opens a task for the office when something differs. */
+var needCount = {}, counts = {};
+var TICK = '<svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="M19 33l9 9 17-19"/></svg>';
+function loadNeed() {
+  return sb.rpc('crm_receipt_count_loops').then(function (r) {
+    if (r.error) return; needCount = {};
+    (r.data || []).forEach(function (l) { if (l.kind === 'rc_count') needCount[Number(String(l.ref).split(':')[1])] = true; });
+  }, function () {});
+}
+function cslot(id) { return document.querySelector('[data-cslot="' + id + '"]'); }
+function numIn(v) { if (v == null || String(v).trim() === '') return null; var n = Number(String(v).replace(',', '.').trim()); return isFinite(n) && n >= 0 ? n : NaN; }
+function differs(l, v) { var g = numIn(v.got); return !!v.note || g == null || isNaN(g) || l.doc_qty == null || Math.abs(g - Number(l.doc_qty)) > 0.001; }
+function openCount(id) {
+  var c = counts[id] || (counts[id] = { vals: {} }), slot = cslot(id); if (!slot) return;
+  c.open = true; c.done = null; c.shown = false; c.err = '';
+  var main = slot.closest('.card.rc').querySelector('.btn.brass[data-act="count"]'); if (main) main.classList.add('hidden');
+  slot.innerHTML = '<p class="mute" style="margin:10px 0 0"><span class="spin" aria-hidden="true"></span> טוען את השורות...</p>';
+  Promise.all([sb.rpc('crm_receipt_sheet', { p_id: id }), sb.from('crm_receipts').select('count,goods').eq('id', id).maybeSingle()]).then(function (rs) {
+    if (rs[0].error || !(rs[0].data || []).length) { c.open = false; slot.innerHTML = '<p class="err" style="margin:10px 0 0">לא הצלחתי לטעון את השורות. לנסות שוב.</p>'; return; }
+    var row = rs[1].data || {}, prev = {}; (row.count || []).forEach(function (x) { prev[x.n] = x; });
+    c.sheet = rs[0].data; c.goods = row.goods || null;
+    c.sheet.forEach(function (l) { if (!c.vals[l.n]) c.vals[l.n] = prev[l.n] ? { got: prev[l.n].got, note: prev[l.n].note || '' } : { got: l.doc_qty, note: '' }; });
+    drawCount(id); slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
+function goodsHint(g) {
+  if (!g) return '';
+  var h = g.seen === 'yes' ? '<span class="hintg fine">בתמונה: נראה' + (g.count_seen != null ? ', ' + qn(g.count_seen) + ' אריזות נספרו בתמונה' : '') + '</span>'
+    : g.seen === 'no' ? '<span class="hintg odd">בתמונה: לא נראה. לבדוק שבאמת הגיע</span>' : '<span class="hintg mute">בתמונה: לא ברור</span>';
+  return h + (g.damage ? '<span class="hintg bad">נראה נזק: ' + esc(g.damage) + '</span>' : '');
+}
+function drawCount(id) {
+  var c = counts[id], slot = cslot(id); if (!c || !c.open || !slot || !c.sheet) return;
+  if (c.done) {
+    var d = c.done;
+    slot.innerHTML = '<div class="cdone rise" role="status">' + TICK + '<b>נספר ונשמר</b><span>' + (d.state === 'match' ? 'הכל תואם למסמך.' : (d.diff === 1 ? 'שורה אחת שונה' : d.diff + ' שורות שונות') + ' מהמסמך. המשרד קיבל משימה לסגור מול הספק.') + '</span>' +
+      (d.moved ? '<span class="mute">' + (d.dest === 'customer' ? 'הסחורה רשומה להזמנה' + (d.customer ? ' של ' + esc(d.customer) : ' של הלקוח') + '.' : 'הסחורה נכנסה למלאי.') + '</span>' : '') + '</div>';
+    return;
+  }
+  var gl = {}, g = c.goods; if (g && g.usable) (g.lines || []).forEach(function (x) { gl[x.n] = x; });
+  var extra = g && g.usable && (g.unlisted || []).length ? '<p class="hintg odd" style="margin:8px 0 0">בתמונה נראה גם משהו שלא במסמך: ' + g.unlisted.map(function (u) { return esc(u.label) + (u.count_seen != null ? ' (' + qn(u.count_seen) + ')' : ''); }).join(', ') + '. לבדוק מה זה ולספר למשרד.</p>' : '';
+  var gsay = c.gmsg ? '<p class="mute" style="margin:8px 0 0"><span class="spin" aria-hidden="true"></span> ' + esc(c.gmsg) + '</p>'
+    : c.gerr ? '<p class="err" style="margin:8px 0 0">' + esc(c.gerr) + '</p>'
+    : g && (g.failed || !g.usable) ? '<p class="mute" style="margin:8px 0 0">לא הצלחתי לזהות את הסחורה בתמונה. התמונה נשמרה, וסופרים כרגיל.</p>'
+    : g && g.note ? '<p class="mute" style="margin:8px 0 0">' + esc(g.note) + '</p>' : '';
+  slot.innerHTML = '<div class="count' + (c.shown ? '' : ' rise') + '"><b class="ct">מה הגיע בפועל?</b><p class="mute" style="margin:2px 0 8px">הכמויות מהמסמך כבר מולאו. מתקנים רק מה ששונה.</p>' +
+    c.sheet.map(function (l) {
+      var v = c.vals[l.n], zero = numIn(v.got) === 0;
+      return '<div class="cl' + (differs(l, v) ? ' dif' : '') + '" data-n="' + esc(l.n) + '"><div><b>' + esc(l.descr) + '</b>' + (l.sku ? ' <span class="mute ltr">' + esc(l.sku) + '</span>' : '') +
+        '<span class="hintg mute">' + (l.doc_qty == null ? '<span class="odd" style="color:var(--amber);font-weight:700">הכמות לא ברורה במסמך: לספור ולהקליד</span>' : 'במסמך: ' + qn(l.doc_qty) + (l.unit ? ' ' + esc(l.unit) : '')) + '</span>' + goodsHint(gl[l.n]) + '</div>' +
+        '<div class="cq"><span class="stp"><button type="button" data-cstep="-1" aria-label="פחות">−</button><input type="text" inputmode="decimal" data-cq value="' + (v.got == null ? '' : esc(v.got)) + '" aria-label="כמה הגיעו: ' + esc(l.descr) + '"><button type="button" data-cstep="1" aria-label="עוד">+</button></span>' +
+        '<button class="btn small chip" type="button" data-czero aria-pressed="' + zero + '">לא הגיע</button><button class="btn small chip" type="button" data-cnote aria-pressed="' + (v.note === 'פגום') + '">פגום</button></div></div>';
+    }).join('') + extra + gsay +
+    '<p style="margin:12px 0 0"><input class="file" type="file" id="gcam' + id + '" data-gcam="' + id + '" accept="image/*" capture="environment"' + (c.gbusy ? ' disabled' : '') + '><label class="btn small" for="gcam' + id + '" style="width:100%">' + (g ? 'לצלם עוד תמונה של הסחורה' : 'לצלם את הסחורה, ואני אעזור לזהות (לא חובה)') + '</label></p>' +
+    '<p class="err" data-cerr role="alert" style="margin:8px 0 0">' + esc(c.err || '') + '</p>' +
+    '<button class="btn brass" type="button" data-cok style="width:100%;margin-top:8px;min-height:56px;font-size:20px">לאשר: זה מה שהגיע</button></div>';
+  c.shown = true;
+}
+function countAt(el) { var card = el.closest('.card.rc'), id = card ? Number(card.dataset.rc) : 0, c = counts[id], ln = el.closest('.cl'); return c && c.sheet ? { id: id, c: c, n: ln ? ln.dataset.n : null, line: ln, l: ln ? c.sheet.filter(function (x) { return x.n === ln.dataset.n; })[0] : null } : null; }
+function onCountClick(e) {
+  var b = e.target.closest('[data-cstep],[data-czero],[data-cnote],[data-cok]'); if (!b) return;
+  var x = countAt(b); if (!x || x.c.busy) return;
+  if (b.hasAttribute('data-cok')) return sendCount(x.id, b);
+  var v = x.c.vals[x.n]; x.c.err = '';
+  if (b.dataset.cstep) { var cur = numIn(v.got); v.got = Math.max(0, Math.round(((isNaN(cur) || cur == null ? 0 : cur) + Number(b.dataset.cstep)) * 100) / 100); }
+  else if (b.hasAttribute('data-czero')) v.got = numIn(v.got) === 0 ? x.l.doc_qty : 0;
+  else v.note = v.note === 'פגום' ? '' : 'פגום';
+  drawCount(x.id);
+}
+function onCountInput(e) {
+  var i = e.target.closest('[data-cq]'); if (!i) return;
+  var x = countAt(i); if (!x) return;
+  x.c.vals[x.n].got = i.value; x.line.classList.toggle('dif', differs(x.l, x.c.vals[x.n]));
+  if (x.c.err) { x.c.err = ''; var er = x.line.parentNode.querySelector('[data-cerr]'); if (er) er.textContent = ''; }
+  var z = x.line.querySelector('[data-czero]'); if (z) z.setAttribute('aria-pressed', String(numIn(i.value) === 0));
+}
+function sendCount(id, btn) {
+  var c = counts[id], bad = c.sheet.filter(function (l) { var g = numIn(c.vals[l.n].got); return g == null || isNaN(g); })[0];
+  if (bad) { c.err = 'חסרה כמות: ' + bad.descr + '. לספור ולהקליד כמה הגיעו (0 אם לא הגיע).'; drawCount(id); return; }
+  c.busy = true; c.err = ''; btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span>&nbsp;שומר...';
+  sb.rpc('crm_receipt_count', { p_id: id, p_lines: c.sheet.map(function (l) { var v = c.vals[l.n]; return { n: l.n, got: numIn(v.got), note: v.note || null }; }) }).then(function (r) {
+    c.busy = false;
+    if (r.error) { var m = /RC:\s*(.+)/.exec(r.error.message || ''); c.err = m ? m[1] : 'לא נשמר. לבדוק חיבור לאינטרנט ולנסות שוב.'; drawCount(id); return; }
+    c.done = r.data || { state: 'match' }; c.vals = {}; delete needCount[id];
+    var card = cslot(id).closest('.card.rc'), old = card && card.querySelector('[data-act="count"]'); if (old) old.remove();
+    drawCount(id); if (navigator.vibrate) navigator.vibrate(120);
+    if (poId) loadPo();
+  }, function () { c.busy = false; c.err = 'אין חיבור. לנסות שוב.'; drawCount(id); });
+}
+function goodsPhoto(id, f) {
+  var c = counts[id]; if (!c || c.gbusy || !f) return;
+  if (f.type.indexOf('image/') !== 0) { c.gerr = 'צריך תמונה של הסחורה.'; drawCount(id); return; }
+  if (f.size > 24 * 1024 * 1024) { c.gerr = 'הקובץ גדול מדי.'; drawCount(id); return; }
+  c.gbusy = true; c.gerr = ''; c.gmsg = 'מעלה את התמונה...'; drawCount(id);
+  var d = new Date(), month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), u = uid();
+  var orig = 'orig/' + month + '/' + u + '.' + (EXT[f.type] || 'jpg'), read = 'read/' + month + '/' + u + '.jpg';
+  Promise.all([
+    sb.storage.from(BUCKET).upload(orig, f, { contentType: f.type || 'image/jpeg', upsert: false }).then(function (r) { if (r.error) throw r.error; }),
+    shrink(f).then(function (b) { return sb.storage.from(BUCKET).upload(read, b, { contentType: 'image/jpeg', upsert: false }); }).then(function (r) { if (r.error) throw r.error; })
+  ]).then(function () {
+    c.gmsg = 'מסתכל על התמונה. זה לוקח עד דקה, אפשר להמשיך לספור.'; drawCount(id);
+    return call({ action: 'goods', id: id, files: [{ orig: orig, read: read, mime: f.type || 'image/jpeg', size: f.size }] });
+  }).then(function (j) {
+    c.gbusy = false; c.gmsg = '';
+    if (j && j.receipt) c.goods = j.receipt.goods || null; else c.gerr = ((j && j.error) || 'לא הצליח') + '. סופרים כרגיל.';
+    drawCount(id);
+  }, function () { c.gbusy = false; c.gmsg = ''; c.gerr = 'התמונה לא עלתה. לבדוק חיבור, או לספור בלי תמונה.'; drawCount(id); });
 }
 
 /* ---------- taking the photos ---------- */
@@ -259,7 +400,7 @@ function showResult(r) {
   lastId = r.id;
   $('result').innerHTML = cardHtml(r, r.status !== 'ok');
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  loadList(); if (poId) loadPo();
+  loadList().then(function () { if (needCount[r.id] && !r.counted_at && cslot(r.id)) openCount(r.id); }); if (poId) loadPo();
   autoDraft(r);
 }
 
@@ -267,6 +408,7 @@ function showResult(r) {
 function onAct(e) {
   var b = e.target.closest('[data-act]'); if (!b) return;
   var id = Number(b.dataset.id), slot = document.querySelector('[data-slot="' + id + '"]'), a = b.dataset.act;
+  if (a === 'count') { openCount(id); return; }
   if (a === 'view') {
     b.disabled = true;
     sb.from('crm_receipts').select('files').eq('id', id).maybeSingle().then(function (r) {
@@ -298,7 +440,11 @@ function onSel(e) {
   s.disabled = true;
   call({ action: 'assign', id: Number(s.dataset.sel), po_id: Number(s.value) }).then(function (j) { if (j.receipt) showResult(j.receipt); else { s.disabled = false; } }, function () { s.disabled = false; });
 }
-['result', 'list'].forEach(function (k) { $(k).addEventListener('click', onAct); $(k).addEventListener('change', onSel); });
+['result', 'list'].forEach(function (k) {
+  $(k).addEventListener('click', onAct); $(k).addEventListener('change', onSel);
+  $(k).addEventListener('click', onCountClick); $(k).addEventListener('input', onCountInput);
+  $(k).addEventListener('change', function (e) { var i = e.target.closest('[data-gcam]'); if (!i) return; var f = i.files && i.files[0]; i.value = ''; goodsPhoto(Number(i.dataset.gcam), f); });
+});
 
 /* ---------- supplier invoices ----------
    The rows live in the ledger's table acc_supplier_invoices and are written only through its functions
