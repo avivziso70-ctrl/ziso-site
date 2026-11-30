@@ -184,7 +184,8 @@ function signedIn(session) { if (!me || me.email !== session.user.email) { me = 
 sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
 function start() {
   var d = /[?&]d=(\d+)/.exec(location.search);
-  if (d) { openNew(); openDeal({ id: Number(d[1]) }); } else { show('wait'); load(); }
+  var r = /[?&]r=(damaged|nofit|regret|mistake|extra)\b/.exec(location.search);
+  if (d) { openNew(); if (r) setReason(r[1]); openDeal({ id: Number(d[1]) }); } else { show('wait'); load(); }
 }
 
 /* ---------- the list: open returns first, each with the steps still open ---------- */
@@ -254,6 +255,8 @@ function openNew() {
     $('deals').innerHTML = (r.data || []).map(function (d) { return '<button class="opt" type="button" data-deal="' + d.id + '">' + esc(d.deal_no) + ' · ' + esc(d.customer_name || '') + '</button>'; }).join('');
   });
 }
+/* the reason decides the likeliest condition and where the goods go; the staff can still change each with a tap */
+function setReason(v) { F.reason = v; F.condition = v === 'damaged' ? 'damaged' : 'ok'; F.goods_to = v === 'damaged' ? 'supplier' : 'stock'; }
 function openDeal(d) {
   $('pickErr').textContent = '';
   var q = d.id ? Promise.resolve(d.id) : sb.from('crm_deals').select('id').eq('deal_no', d.no).maybeSingle().then(function (r) { if (!r.data) throw new Error('RET: ההזמנה ' + d.no + ' לא נמצאה'); return r.data.id; });
@@ -328,7 +331,7 @@ document.addEventListener('click', function (e) {
   }
   else if (b.dataset.ch) {
     F[b.dataset.ch] = b.dataset.v;
-    if (b.dataset.ch === 'reason') { F.condition = b.dataset.v === 'damaged' ? 'damaged' : 'ok'; F.goods_to = b.dataset.v === 'damaged' ? 'supplier' : 'stock'; }
+    if (b.dataset.ch === 'reason') setReason(b.dataset.v);
     if (b.dataset.ch === 'condition' && b.dataset.v === 'damaged' && F.goods_to === 'stock') F.goods_to = 'supplier';
     if (b.dataset.ch === 'money_how') delete $('fAmt').dataset.touched;
     drawChips(); calc();
