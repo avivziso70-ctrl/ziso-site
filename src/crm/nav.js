@@ -48,6 +48,11 @@
     var s = document.createElement('script'); s.src = (/\/dashboard\//.test(location.pathname) ? '../crm/' : '') + 'askdock.js?v=3'; s.defer = true; document.head.appendChild(s);
   })();
 
+  /* sign-in with a fingerprint or a face (passkey.js, 1.12.2026); the dashboard has its own sign-in */
+  if (!/\/dashboard\//.test(location.pathname)) (function () {
+    var s = document.createElement('script'); s.src = 'passkey.js?v=1'; s.defer = true; document.head.appendChild(s);
+  })();
+
   var slots = document.querySelectorAll('[data-zn]');
   if (!slots.length) return;
   var who = '', station = false;
