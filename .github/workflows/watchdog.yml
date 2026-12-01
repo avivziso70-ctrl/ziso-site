@@ -1,0 +1,61 @@
+name: Watchdog
+# The system watches itself from inside (crm-ai/sys_health.sql, every 10 minutes, push to the owner). This job watches the
+# watcher from OUTSIDE, so a total stop (database down, scheduler stopped, site down) is also noticed:
+# every half hour it asks the site and the database "are you alive?". After two failed rounds in a row it opens an issue
+# assigned to the owner (GitHub then sends an email); when everything answers again it closes the issue by itself.
+# It reads no business data: the database answers only {ok, age_min, bad}.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: watchdog
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the site and the database
+        id: ping
+        env:
+          SB: https://ppnjosyraosrdephsksu.supabase.co
+          KEY: sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV   # the public browser key, the same one every page carries
+        run: |
+          fail=""
+          for u in https://www.zisoceramics.com/ https://www.zisoceramics.com/crm/ https://www.zisoceramics.com/shop/; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 30 --retry 2 --retry-delay 10 "$u" || true)
+            echo "$u -> $code"
+            [ "$code" = "200" ] || fail="$fail site:$u($code)"
+          done
+          ans=$(curl -s --max-time 30 --retry 2 --retry-delay 10 -X POST "$SB/rest/v1/rpc/sys_health_public" -H "apikey: $KEY" -H "authorization: Bearer $KEY" -H 'content-type: application/json' -d '{}' || true)
+          echo "database -> $ans"
+          echo "$ans" | grep -q '"ok" *: *true' || fail="$fail database-or-self-check"
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+      - name: Open, update or close the alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAIL: ${{ steps.ping.outputs.fail }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          title="המערכת לא עונה (שומר חיצוני)"
+          num=$(gh api "repos/$REPO/issues?state=open&labels=watchdog&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$FAIL" ]; then
+            if [ -z "$num" ]; then
+              # first failed round: remember it quietly (a label-only issue with no assignee sends no email)
+              gh api "repos/$REPO/labels" -f name=watchdog -f color=b8432f >/dev/null 2>&1 || true
+              gh api "repos/$REPO/issues" -f title="$title" -f body="בדיקה ראשונה נכשלה: $FAIL. אם גם הבדיקה הבאה תיכשל, תישלח התראה." -f 'labels[]=watchdog' >/dev/null
+            else
+              assigned=$(gh api "repos/$REPO/issues/$num" --jq '.assignees | length')
+              if [ "$assigned" = "0" ]; then
+                gh api -X POST "repos/$REPO/issues/$num/assignees" -f "assignees[]=$OWNER" >/dev/null
+                gh api "repos/$REPO/issues/$num/comments" -f body="שתי בדיקות ברצף נכשלו: $FAIL. מה לעשות: לפתוח את Claude ולכתוב בשרשור המערכות \"המערכת לא עונה\"." >/dev/null
+              fi
+            fi
+            exit 1
+          elif [ -n "$num" ]; then
+            gh api "repos/$REPO/issues/$num/comments" -f body="הכול עונה שוב. נסגר אוטומטית." >/dev/null
+            gh api -X PATCH "repos/$REPO/issues/$num" -f state=closed >/dev/null
+          fi

@@ -13,6 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The same checks as on a pull request: if a screen or a cloud function does not parse, nothing is published
+      # and the site stays on the last good version.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Checks before going live
+        run: python3 tools/check.py
       - name: Push docs/ to the gh-pages branch
         uses: peaceiris/actions-gh-pages@v4
         with:
