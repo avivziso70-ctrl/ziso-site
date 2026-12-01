@@ -22,6 +22,11 @@ Deno.serve(async (req) => {
   if (!code || !waba_id || !phone_number_id) return json({ ok: false, error: "missing fields" }, 400);
   const secret = Deno.env.get("WA_APP_SECRET");
   if (!secret) return json({ ok: false, error: "WA_APP_SECRET not set" }, 500);
+  // Security review 1.12.2026: the number is connected. Without this lock anyone who finished the signup popup with
+  // their own WhatsApp account could post a code here and replace our token. To connect again on purpose, clear
+  // wa_config.token first (service role only).
+  const { data: cur } = await db.from("wa_config").select("token").eq("id", 1).maybeSingle();
+  if (cur?.token) return json({ ok: false, error: "already connected" }, 409);
 
   const tr = await fetch(`${G}/oauth/access_token?client_id=${APP_ID}&client_secret=${secret}&code=${encodeURIComponent(code)}`);
   const tok = await tr.json();

@@ -52,7 +52,7 @@ end $$;
 -- which for an order is the order's own line order) and the lines that came without being ordered (X1 ...).
 -- doc_qty null = the quantity could not be read on the document.
 create or replace function public.crm_receipt_sheet(p_id bigint) returns table (n text, sku text, descr text, unit text, doc_qty numeric, ordered numeric)
-language sql stable security definer set search_path to 'public' as $$
+language sql stable security invoker set search_path to 'public' as $$
   select 'L' || x.ord, nullif(x.l ->> 'sku', ''), coalesce(nullif(x.l ->> 'desc', ''), nullif(x.l ->> 'sku', ''), 'פריט'), nullif(x.l ->> 'unit', ''),
          nullif(x.l ->> 'got', '')::numeric, case when r.result ->> 'basis' = 'order' then nullif(x.l ->> 'ordered', '')::numeric end
   from crm_receipts r cross join lateral jsonb_array_elements(coalesce(r.result -> 'lines', '[]'::jsonb)) with ordinality x(l, ord)
@@ -69,7 +69,7 @@ grant execute on function public.crm_receipt_sheet(bigint) to authenticated, ser
 -- does this document stand for goods that have to be counted? An invoice for an order that already has a delivery note is
 -- paperwork for goods that came with the note, so it is not counted again.
 create or replace function public.crm_receipt_needs_count(p_id bigint) returns boolean
-language sql stable security definer set search_path to 'public' as $$
+language sql stable security invoker set search_path to 'public' as $$
   select coalesce((
     select r.status in ('ok', 'gap', 'check') and r.dup_of is null and r.doc_type in ('delivery_note', 'tax_invoice', 'invoice_receipt')
        and jsonb_array_length(coalesce(r.result -> 'lines', '[]'::jsonb)) + jsonb_array_length(coalesce(r.result -> 'extras', '[]'::jsonb)) > 0
@@ -144,7 +144,7 @@ grant execute on function public.crm_receipt_count(bigint, jsonb) to authenticat
 -- the loops. Only documents photographed from the day this went live: older ones are not asked for a count.
 create or replace function public.crm_receipt_count_loops() returns table (
   kind text, label text, ref text, title text, amount numeric, owner text, opened_at timestamptz, due_at timestamptz, stuck boolean, tail9 text, link text)
-language sql stable security definer set search_path to 'public' as $$
+language sql stable security invoker set search_path to 'public' as $$
   select 'rc_count'::text, 'סחורה ← ספירה', 'rccount:' || r.id, r.rc_no || ' · ' || coalesce(r.supplier_name, 'ספק לא מזוהה') || ': הסחורה הגיעה ועוד לא נספרה',
          r.doc_total, coalesce(r.by_name, 'משרד'), r.created_at, r.created_at + interval '24 hours', r.created_at + interval '24 hours' < now(), null::text, 'receive'
   from crm_receipts r

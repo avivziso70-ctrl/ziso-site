@@ -36,6 +36,10 @@ Deno.serve(async (req) => {
     steps.pages = pages.map((p: any) => ({ id: p.id, name: p.name, ig: p.instagram_business_account?.username || null }));
     const page = pages.find((p: any) => /ziso|זיסו/i.test(`${p.name} ${p.instagram_business_account?.username || ""}`)) || pages[0];
     if (!page) return json({ error: "no Facebook Page was shared with the app", steps }, 400);
+    // Security review 1.12.2026: once a Page is connected, only the same Page may reconnect (token renewal).
+    // Without this, anyone who logs in to the app with their own Page could replace ours.
+    const { data: cur } = await db.from("social_config").select("page_id").eq("id", 1).maybeSingle();
+    if (cur?.page_id && cur.page_id !== page.id) return json({ error: "a different Page is already connected" }, 409);
     const sub = await fetch(`${GRAPH}/${page.id}/subscribed_apps?${new URLSearchParams({ subscribed_fields: "feed,messages", access_token: page.access_token })}`, { method: "POST" });
     steps.subscribed = (await sub.json().catch(() => ({})));
     await db.from("social_config").upsert({
