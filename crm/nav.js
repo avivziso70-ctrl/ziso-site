@@ -90,7 +90,8 @@
       { t: 'כרטיסי חשבון', h: 'home.html#accounts', i: 'ledger', s: '$' },
       { t: 'כסף ובנק', h: 'home.html#money', i: 'bank', s: 'm$' },
       { t: 'ספרים', h: 'books.html', i: 'book', s: 'o$' },
-      { t: 'לוח בקרה', h: '../dashboard/', i: 'chart', s: 'o$' }
+      { t: 'לוח בקרה', h: '../dashboard/', i: 'chart', s: 'o$' },
+      { t: 'בריאות המערכת', h: 'health.html', i: 'spark', s: 'o$' }
     ] },
     { g: 'הצוות', items: [
       { t: 'המספרים (מדידת עבודה)', h: 'perf.html', i: 'chart', s: '$' }
