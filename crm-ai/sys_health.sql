@@ -228,3 +228,10 @@ do $$ begin
     perform cron.schedule('sys-cron-log-trim', '40 1 * * *', 'select public.sys_cron_log_trim()');
   end if;
 end $$;
+
+-- heartbeats of the weekly Drive backup and its restore drill (the office-PC worker reports them with sys_beat).
+-- Registered with "now" so they stay quiet for the first 8 days, until the first real report arrives.
+insert into public.sys_beats (key, title, max_age, at, ok, detail) values
+  ('backup', 'גיבוי שבועי לדרייב', interval '8 days', now(), true, 'נרשם; מחכה לדיווח הראשון של הגיבוי'),
+  ('restore_drill', 'בדיקת שחזור מהגיבוי', interval '8 days', now(), true, 'נרשם; מחכה לדיווח הראשון של בדיקת השחזור')
+on conflict (key) do nothing;
