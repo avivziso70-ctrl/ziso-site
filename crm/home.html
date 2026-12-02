@@ -12,6 +12,7 @@
 <link rel="icon" href="../img/logo.jpg">
 <link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
 <link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
 <style>
 /* Home of the whole system (Aviv 19.11.2026): one calm screen, few big choices, "what waits for me", one search.
    The brand stays (graphite wall, brass, Bellefair + Assistant). The screens are laid like tiles with grout lines,
@@ -341,6 +342,15 @@ body.station .quick{display:block;margin:0 0 28px}
    what waits and the screens come after it (on a wide screen, in a column beside it). askdock.js puts the chat in #chatHome. */
 .chathome{position:relative;height:min(76dvh,720px);min-height:440px;margin:0 0 24px;border-radius:var(--r);overflow:hidden;border:1px solid var(--grout);background:#eceff0}
 @media (max-width:599px){.chathome{margin:0 calc(-1 * var(--gut)) 20px;border-radius:0;border-inline:0;height:max(420px,calc(100dvh - 250px))}}
+/* Aviv 2.12.2026 ("confusing, too loaded"): on a phone the first thing is what waits for you now, a few short rows with one
+   clear next step; the chat comes right under it, then the rest. Same parts, only their order changes. */
+@media (max-width:699px){
+  #homeView{display:flex;flex-direction:column}
+  #homeView .cols,#homeView .cols>div,#homeView .cols>aside{display:contents}
+  #homeView>#results{order:-3}
+  #homeView .cols>div>section:first-child{order:-2;margin-bottom:20px}
+  #homeView>.chathome{order:-1;height:max(420px,calc(100dvh - 190px))}
+}
 @media (min-width:1024px){
   #homeView{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);column-gap:32px;align-items:start}
   #homeView>*{grid-column:2}

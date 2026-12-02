@@ -12,6 +12,8 @@
 <link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<script>/* a signed-in person goes straight to the placeholder, never through the sign-in form (ui.css) */try{if(localStorage.getItem('sb-ppnjosyraosrdephsksu-auth-token'))document.documentElement.classList.add('zs-boot');setTimeout(function(){document.documentElement.classList.remove('zs-boot')},8000)}catch(e){}</script>
 <style>
 /* Tokens follow the site (styles.css): dark wall, brass, Bellefair + Assistant. Light theme when the phone asks for it. */
 :root{
@@ -196,7 +198,7 @@ details.sect:not([open]){gap:0}
 .task.done .txt{text-decoration:line-through;color:var(--mute)}
 .task .due{font-size:13px;color:var(--mute)}
 .task .due.late{color:var(--red)}
-.mgrp{font-weight:700;margin-top:16px;padding:6px 0;border-bottom:2px solid var(--brass)}.mdraft{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--grout);padding-inline-start:8px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.task .row{gap:8px;margin-top:6px}@media (min-width:900px){.mcall{display:none}}
+.mgrp{font-weight:700;margin-top:16px;padding:6px 0;border-bottom:2px solid var(--brass)}.mdraft{font-size:14px;color:var(--mute);border-inline-start:3px solid var(--grout);padding-inline-start:8px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.task .row{gap:8px;margin-top:6px;flex-wrap:wrap}@media (min-width:900px){.mcall{display:none}}
 .addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px} .addrow > input{min-width:0;width:100%}
 .summary{white-space:pre-wrap;font-size:15px}
 .visit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--grout)}
@@ -467,7 +469,13 @@ nav.tabs .badge{top:3px;inset-inline-start:calc(50% + 6px);box-shadow:0 0 0 2px 
 @media (max-width:1023px){
   body{font-size:17px}
   header.top{gap:8px;min-height:56px;padding-block:8px}
-  header.top h1{font-size:22px}
+  header.top h1{font-size:20px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  /* one way home on a phone: the bottom bar. The top row keeps the name, the bell and the account, and never spills sideways */
+  header.top [data-zn] .zn-b.home{display:none}
+  /* a chat row says who waits and for how long; "the bot answered" is noise there */
+  ul.list .meta .pill.bot.ans{display:none}
+  /* the morning list comes first, the four numbers after it */
+  #today .kpis{order:-1}
   header.top .btn.small,#bellBtn,#meBtn{min-height:44px;min-width:44px}
   /* quick actions: on the home screen only, two by two, big enough for a thumb */
   #app:has(> main:not([data-view="home"])) #quickBars:not(.big){display:none}
@@ -809,7 +817,7 @@ $('loginForm').addEventListener('submit', function (e) {
 });
 sb.auth.onAuthStateChange(function (ev, session) {
   if (session && session.user) { if (!me || me.email !== session.user.email) { me = session.user; start(); } }
-  else { me = null; drafts = {}; storeDrafts(); $('app').classList.add('hidden'); $('login').classList.remove('hidden'); if (timer) clearInterval(timer); }
+  else { me = null; drafts = {}; storeDrafts(); document.documentElement.classList.remove('zs-boot'); $('app').classList.add('hidden'); $('login').classList.remove('hidden'); if (timer) clearInterval(timer); }
 });
 function openPw(first) {
   $('pwNote').textContent = first ? 'בכניסה הראשונה בוחרים סיסמה אישית. לפחות 8 תווים.' : 'סיסמה חדשה לחשבון ' + me.email + '. לפחות 8 תווים.';
@@ -1130,7 +1138,7 @@ function renderConvs() {
   $('convList').innerHTML = list.map(function (c) { return dayHead(c) + convItem(c); }).join('');
   function convItem(c) {
     var st = c.state === 'waiting' ? 'wait' : c.state === 'bot' ? 'bot' : 'ok';
-    var wait = needsHuman(c) ? waitPill(c) + (c.state === 'bot' ? '<span class="pill bot">הבוט ענה</span>' : '') : '';
+    var wait = needsHuman(c) ? waitPill(c) + (c.state === 'bot' ? '<span class="pill bot ans">הבוט ענה</span>' : '') : '';
     var flag = c.flag ? '<span class="pill flag">רגיש: לבדוק</span>' : '';
     var quote = c.quote_at && !/won|lost/.test(c.lead_stage || '') ? '<span class="pill bot">הצעה נשלחה ' + esc(ago(c.quote_at)) + '</span>' : '';
     var who = c.claimed_by ? '<span class="pill">' + esc(nameOf(c.claimed_by)) + '</span>' : '';
@@ -1149,7 +1157,7 @@ function renderConvs() {
 }
 function needsHuman(c) { return !c.nc && (c.state === 'waiting' || c.state === 'bot') && !!c.waiting_since; }
 function bizLabel(m) { m = Math.round(m || 0); return m < 60 ? m + ' דק׳' : m < 600 ? Math.floor(m / 60) + ' ש׳ ' + (m % 60 ? (m % 60) + ' דק׳' : '') : Math.round(m / 60) + ' ש׳'; }
-function waitPill(c) { var m = Number(c.wait_biz_min || 0); return '<span class="pill ' + (m >= 15 ? 'late' : 'wait') + '" title="דקות בשעות הפתיחה מאז הפנייה. היעד: מענה תוך 15 דקות">ממתין ' + esc(bizLabel(m)) + ' עבודה</span>'; }
+function waitPill(c) { var m = Number(c.wait_biz_min || 0); return '<span class="pill ' + (m >= 15 ? 'late' : 'wait') + '" title="דקות בשעות הפתיחה מאז הפנייה. היעד: מענה תוך 15 דקות">ממתין ' + esc(bizLabel(m)) + '</span>'; }
 function stageLabel(s) { var x = STAGES.filter(function (p) { return p[0] === s; })[0]; return x ? x[1] : s; }
 
 /* ---------- chat ---------- */
@@ -2711,13 +2719,16 @@ function loadToday() {
     /* morning list: one short ordered list for the day. Each row is one action; a ready WhatsApp text opens in WhatsApp and is sent by hand. */
     var morn = (rs[14] && rs[14].data) || [];
     if (morn.length) {
-      var mg = null, mh = '';
+      var mg = null, mh = '', gi = {}, gn = 0;
+      /* one header per group: rows of the same group stay together even when their order numbers overlap with another group */
+      morn.forEach(function (t) { if (!(t.grp in gi)) gi[t.grp] = gn++; });
+      morn = morn.map(function (t, i) { return [gi[t.grp], i, t]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
       morn.forEach(function (t) {
         if (t.grp !== mg) { mg = t.grp; mh += '<div class="mgrp">' + esc(mg) + '</div>'; }
         mh += '<div class="task"><input type="checkbox" data-done="' + t.id + '" aria-label="בוצע"><div><div class="txt">' + taskTxt(t.text) + '</div>' + (t.draft && t.tail9 ? '<div class="mdraft">' + esc(t.draft) + '</div>' : '') +
           (t.tail9 ? '<div class="row">' + (t.draft ? '<a class="btn small brass" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/972' + esc(t.tail9) + '?text=' + encodeURIComponent(t.draft) + '">וואטסאפ עם הנוסח</a>' : '') + '<a class="btn small mcall" style="text-decoration:none" href="tel:0' + esc(t.tail9) + '">חיוג</a><a class="btn small" style="text-decoration:none" href="#card/' + esc(t.tail9) + '">תיק הלקוח</a></div>' : '') + '</div></div>';
       });
-      h += '<div class="sect" data-g="now" style="order:-2"><h3>רשימת הבוקר <span class="n">נשארו ' + morn.length + '</span></h3><div class="small muted">עוברים מלמעלה למטה ומסמנים כל שורה שבוצעה. אם כבר דיברתם עם הלקוח, מסמנים וממשיכים. וואטסאפ שולחים רק מהמספר של העסק.</div>' + mh + '</div>';
+      h += '<div class="sect" data-g="now" style="order:-2"><h3>רשימת הבוקר <span class="n">נשארו ' + morn.length + '</span></h3><div class="small muted">מסמנים כל שורה שבוצעה. וואטסאפ שולחים רק מהמספר של העסק.</div>' + mh + '</div>';
     }
     h += '<div class="sect" data-g="now" style="order:-1"><h3>ממתינים עכשיו <span class="n">לפי זמן בשעות הפתיחה</span></h3>' + (waiting.length ? '<ul class="list" style="padding:0">' + waiting.slice(0, 20).map(function (c) { return '<li><button data-phone="' + esc(c.phone) + '"><span class="dot wait"></span><span class="name ellip">' + esc(c.name || localPhone(c.phone)) + '</span><span class="when">' + esc(ago(c.waiting_since || c.last_ts)) + '</span><span class="last ellip">' + esc(c.last_text || '') + '</span><span class="meta">' + (c.flag ? '<span class="pill flag">רגיש: לבדוק</span>' : '') + waitPill(c) + (c.claimed_by ? '<span class="pill">' + esc(nameOf(c.claimed_by)) + '</span>' : '<span class="pill">אין אחראית</span>') + '</span></button></li>'; }).join('') + '</ul>' : '<div class="small muted">כולם נענו</div>') + '</div>';
     h += '<div class="sect" data-g="money"><h3>מעקב הצעות של 16:30 <span class="n">' + fu.length + '</span></h3><div class="small muted">הצעות מה-48 שעות האחרונות שהלקוח לא ענה עליהן. שולחים פעם אחת, ידנית, רק למי שכתב לנו קודם. יש תשובה מוכנה "מעקב הצעה".</div>' +
