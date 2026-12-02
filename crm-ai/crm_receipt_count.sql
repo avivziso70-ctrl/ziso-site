@@ -7,7 +7,8 @@
 --   crm_stock_moves                      our own record of what came in and where it went (stock or a customer's order).
 --                                        Rows are never deleted or changed: a new count voids the old rows and writes new ones.
 -- Loops (join crm_open_loops): rc_count = goods arrived and nobody counted them; rc_diff = the count differs from the delivery
--- note; inv_count = a supplier invoice charges for more than was counted. Priority is never written. Staff only. No DROP.
+-- note; inv_count = a supplier invoice charges for more than was counted; rc_item = goods came in without an item (2.12.2026).
+-- Priority is never written. Staff only. No DROP.
 
 alter table public.crm_receipts
   add column if not exists goods_files jsonb,
@@ -193,6 +194,16 @@ language sql stable security invoker set search_path to 'public' as $$
           group by 1) c on c.i = i.i
     where i.inv > c.cnt + 0.001) x
   where o.cancelled_at is null
+  union all
+  -- every move of goods is tied to an item (Aviv 2.12.2026, crm_items_in.sql). The count screen does not let an arrived line
+  -- through without a product, so a row here means an old cached page or a load that failed: counting again closes it.
+  select 'rc_item', 'סחורה ← מוצר', 'rcitem:' || r.id,
+         r.rc_no || ' · ' || coalesce(r.supplier_name, 'ספק לא מזוהה') || ': ' || case when m.n = 1 then 'שורה אחת נכנסה' else m.n || ' שורות נכנסו' end
+           || ' בלי מוצר מזוהה. לפתוח "לספור שוב" ולבחור את המוצר',
+         null::numeric, coalesce(r.counted_by, 'משרד'), r.counted_at, r.counted_at + interval '24 hours', r.counted_at + interval '24 hours' < now(), null::text, 'receive'
+  from crm_receipts r
+  join lateral (select count(*) n from crm_stock_moves s where s.receipt_id = r.id and s.void_at is null and s.item_id is null) m on m.n > 0
+  where r.counted_at is not null
 $$;
 revoke all on function public.crm_receipt_count_loops() from public, anon;
 grant execute on function public.crm_receipt_count_loops() to authenticated, service_role;
