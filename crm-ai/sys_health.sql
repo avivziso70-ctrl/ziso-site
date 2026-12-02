@@ -75,7 +75,7 @@ declare
   dow int := extract(dow from il); hr int := extract(hour from il);
   workday boolean := dow between 0 and 4;
   pri_on boolean := current_date < coalesce((select val::date from sys_health_cfg where key = 'priority_until'), date '2027-01-01');
-  n int; t text; ts timestamptz; d date; r record; v_token text; bad int; first text; owners text[]; finok boolean;
+  n int; t text; ts timestamptz; d date; r record; v_token text; bad int; first text; owners text[]; finok boolean; gap numeric;
 begin
   -- 1. scheduled jobs that failed in the last hour
   select count(*), string_agg(distinct j.jobname, ', ') into n, t
@@ -112,6 +112,22 @@ begin
     case when ts is null then 'אין רישום סנכרון' when ts <= now() - interval '36 hours' then 'סנכרון אחרון לפני ' || round(extract(epoch from now() - ts) / 3600) || ' שעות'
          when not finok then 'הסנכרון האחרון דיווח על תקלה' else 'התעדכן בלילה האחרון' end,
     'לכתוב לקלוד בשרשור התזרים: "נתוני הבנק לא התעדכנו"');
+
+  -- 4b. cash board (2.12.2026 sanity check: the calendar was copied day to day from 19.11, so the board computed from an old
+  --     balance and no check noticed). Workdays after 09:00: today's row exists, today's opening = the live balance, and no
+  --     day before today is still marked as an estimate.
+  if workday and hr >= 9 then
+    select count(*) filter (where (x->>'date')::date < c.as_of and exists (select 1 from jsonb_array_elements(x->'items') i where (i->>'est')::boolean)),
+           max(abs((x->>'open')::numeric - c.balance)) filter (where (x->>'date')::date = c.as_of), max(c.as_of)
+      into n, gap, d
+      from (select * from cash_snapshot order by as_of desc limit 1) c, jsonb_array_elements(coalesce(c.calendar, '[]'::jsonb)) x;
+    perform sys_health_set('cash_board', 'לוח התזרים', d = current_date and n = 0 and coalesce(gap, 0) < 1,
+      case when d is distinct from current_date then 'התזרים לא עודכן היום (אחרון: ' || coalesce(to_char(d, 'DD.MM'), 'אין') || ')'
+           when n > 0 then n || ' ימים שעברו עדיין מוצגים כתחזית ולא לפי הבנק'
+           when coalesce(gap, 0) >= 1 then 'יתרת הפתיחה של היום בלוח לא שווה ליתרה בבנק'
+           else 'עודכן היום מהיתרה החיה' end,
+      'לכתוב לקלוד בשרשור התזרים: "לוח התזרים לא תואם לבנק"');
+  end if;
 
   -- 5. WhatsApp: nothing came in for more than a day on a working day, and the token date
   select max(m.ts) into ts from wa_messages m where m.dir = 'in';
