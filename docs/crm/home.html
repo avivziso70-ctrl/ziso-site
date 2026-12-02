@@ -677,7 +677,7 @@ function load() {
     soft(sb.rpc('crm_inbox', { p_search: null, p_limit: 300 })),
     soft(sb.from('crm_tasks').select('id,text,due,by').is('done_at', null).is('grp', null).lt('due', new Date().toISOString()).order('due').limit(60)),
     soft(sb.rpc('crm_open_loops')),
-    soft(sb.from('crm_deals').select('id,deal_no,customer_name,status,updated_at').neq('status', 'closed').or('by.is.null,by.neq.auto,lines.neq.[]').order('updated_at', { ascending: false }).limit(60)),   /* without the empty orders the system opens by itself */
+    soft(sb.from('crm_deals').select('id,deal_no,customer_name,status,updated_at').not('status', 'in', '(closed,cancelled)').or('by.is.null,by.neq.auto,lines.neq.[]').order('updated_at', { ascending: false }).limit(60)),   /* without the empty orders the system opens by itself */
     sees(['eilat', 'owner']) ? soft(sb.from('crm_takings').select('id,method,pay_pr_id').is('closed_at', null).is('cancelled_at', null).limit(50)) : null,
     sees(['eilat', 'owner']) ? soft(sb.from('shop_orders').select('id,status,test').eq('status', 'paid').limit(50)) : null,
     sees(['eilat', 'owner']) ? soft(sb.from('acc_supplier_invoices').select('id').eq('status', 'draft').limit(50)) : null,
