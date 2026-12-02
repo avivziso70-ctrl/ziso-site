@@ -477,13 +477,16 @@ function showList() {
   history.replaceState(null, '', location.pathname);
   sb.from('crm_deals').select('*').neq('status', 'closed').order('updated_at', { ascending: false }).limit(60).then(function (r) {
     if (r.error) { $('v-list').classList.add('hidden'); $('needDb').classList.remove('hidden'); return; }
-    var all = r.data || [], l = all.filter(function (d) { return d.status !== 'cancelled'; }), gone = all.filter(function (d) { return d.status === 'cancelled'; });
+    /* an empty order that the system opened by itself for a new customer is not work for anyone yet: it waits folded at the bottom */
+    var shell = function (d) { return d.by === 'auto' && !(d.lines || []).length && d.status !== 'cancelled'; };
+    var all = r.data || [], l = all.filter(function (d) { return d.status !== 'cancelled' && !shell(d); }), gone = all.filter(function (d) { return d.status === 'cancelled'; }), shells = all.filter(shell);
     var row = function (d) {
       var t = totals(d), off = d.status === 'cancelled';
       return '<button class="dl" data-id="' + d.id + '"><b>' + esc(d.deal_no) + ' · ' + esc(d.customer_name || 'בלי לקוח עדיין') + '</b> ' + (off ? '<span class="st red">בוטלה</span>' : d.status === 'ordered' ? '<span class="st green">הוזמן מהספקים</span>' : '<span class="st grey">בבנייה</span>') +
         '<br><span class="mute">' + (d.lines || []).length + ' מוצרים · ' + money(t.sell) + ' כולל מע"מ' + (off ? ' · בוטלה ' + fmtTime(d.cancelled_at) + (d.cancel_reason ? ' · ' + esc(d.cancel_reason) : '') : '<span class="cost"> · רווח ' + (t.unknown ? 'לא ידוע (חסרה עלות)' : money(t.profit) + ' (' + t.pct + '%)') + '</span> · עודכן ' + fmtTime(d.updated_at)) + (d.by_name ? ' · ' + esc(d.by_name) : '') + '</span></button>';
     };
     $('dealList').innerHTML = (l.length ? l.map(row).join('') : '<p class="mute">אין הזמנות פתוחות.</p>') +
+      (shells.length ? '<details class="old"><summary>לקוחות חדשים שעוד אין להם הזמנה (' + shells.length + ')</summary>' + shells.map(row).join('') + '</details>' : '') +
       (gone.length ? '<details class="old"><summary>הזמנות שבוטלו (' + gone.length + ')</summary>' + gone.map(row).join('') + '</details>' : '');
   });
 }
@@ -1705,7 +1708,9 @@ $('cxBanner').addEventListener('click', function (e) {
 });
 
 /* ---------- start ---------- */
-sb.auth.getSession().then(function (r) {
+/* a token that another open screen is refreshing reads as "no session" for a moment: ask again before saying "sign in first" */
+function sessionSure(n) { return sb.auth.getSession().then(function (r) { var has = false; try { has = !!localStorage.getItem('sb-ppnjosyraosrdephsksu-auth-token'); } catch (e) {} if ((r.data && r.data.session) || !has || n <= 0) return r; return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return sessionSure(n - 1); }); }); }
+sessionSure(4).then(function (r) {
   session = r.data.session;
   if (!session) { $('needLogin').classList.remove('hidden'); return; }
   sb.auth.onAuthStateChange(function (_e, s) { if (s) session = s; });
