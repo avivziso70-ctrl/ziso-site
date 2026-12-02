@@ -780,7 +780,9 @@ $('waTpl').addEventListener('click', function (e) {
 });
 
 /* ---------- start ---------- */
-sb.auth.getSession().then(function (r) {
+/* a token that another open screen is refreshing reads as "no session" for a moment: ask again before saying "sign in first" */
+function sessionSure(n) { return sb.auth.getSession().then(function (r) { var has = false; try { has = !!localStorage.getItem('sb-ppnjosyraosrdephsksu-auth-token'); } catch (e) {} if ((r.data && r.data.session) || !has || n <= 0) return r; return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return sessionSure(n - 1); }); }); }
+sessionSure(4).then(function (r) {
   session = r.data.session;
   if (!session) { $('needLogin').classList.remove('hidden'); $('v-search').classList.add('hidden'); return; }
   sb.auth.onAuthStateChange(function (_e, s) { if (s) session = s; });

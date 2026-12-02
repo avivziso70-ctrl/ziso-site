@@ -52,6 +52,8 @@ button,input{font:inherit;color:inherit}
 .hello{margin-top:14px}
 .hello h1{font-size:36px;line-height:1.1}
 .hello p{margin:6px 0 0;color:var(--band-mute);font-size:16px}
+.asnote{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:0 16px;border-radius:999px;border:0;background:#cfae74;color:#1a1610;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.asnote:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .find{margin-top:18px;display:grid;gap:10px}
 .field{position:relative}
 .field .ic{position:absolute;inset-inline-start:16px;top:50%;transform:translateY(-50%);color:#62686d;pointer-events:none}
@@ -448,6 +450,7 @@ body.station .acctb{display:none}
       <div class="hello">
         <h1 id="greet">שלום</h1>
         <p id="day"></p>
+        <button class="asnote hidden" type="button" id="asNote"></button>
       </div>
       <form class="find hidden" id="find" role="search" autocomplete="off">
         <div class="field">
@@ -674,7 +677,7 @@ function load() {
     soft(sb.rpc('crm_inbox', { p_search: null, p_limit: 300 })),
     soft(sb.from('crm_tasks').select('id,text,due,by').is('done_at', null).is('grp', null).lt('due', new Date().toISOString()).order('due').limit(60)),
     soft(sb.rpc('crm_open_loops')),
-    soft(sb.from('crm_deals').select('id,deal_no,customer_name,status,updated_at').neq('status', 'closed').order('updated_at', { ascending: false }).limit(60)),
+    soft(sb.from('crm_deals').select('id,deal_no,customer_name,status,updated_at').neq('status', 'closed').or('by.is.null,by.neq.auto,lines.neq.[]').order('updated_at', { ascending: false }).limit(60)),   /* without the empty orders the system opens by itself */
     sees(['eilat', 'owner']) ? soft(sb.from('crm_takings').select('id,method,pay_pr_id').is('closed_at', null).is('cancelled_at', null).limit(50)) : null,
     sees(['eilat', 'owner']) ? soft(sb.from('shop_orders').select('id,status,test').eq('status', 'paid').limit(50)) : null,
     sees(['eilat', 'owner']) ? soft(sb.from('acc_supplier_invoices').select('id').eq('status', 'draft').limit(50)) : null,
@@ -756,14 +759,17 @@ function drawRecent() {
 document.querySelectorAll('[data-rec]').forEach(function (b) { b.addEventListener('click', function () { rec = b.dataset.rec; if (D) drawRecent(); }); });
 
 function draw() {
-  var r = role(), name = isOwner() && r !== 'owner' ? AS.filter(function (a) { return a[0] === r; })[0][1] : (mine.name || '');
+  /* the owner looking at someone else's home is still greeted by the owner's own name, with one clear line that says whose home is shown and takes back */
+  var r = role(), as = isOwner() && r !== 'owner' ? AS.filter(function (a) { return a[0] === r; })[0][1] : '', name = mine.name || '';
   $('greet').textContent = greet() + (name ? ', ' + name : ''); $('day').textContent = dayLine();
+  $('asNote').classList.toggle('hidden', !as || STATION); $('asNote').textContent = as ? 'מוצג עכשיו הבית של ' + as + '. חזרה לבית שלי' : '';
   drawNeed(); drawDoors(); drawRecent();
   $('upd').textContent = 'מתעדכן לבד כל דקה. עודכן ב-' + timeOf(D.at);
   $('as').classList.toggle('hidden', !isOwner() || STATION);
   if (STATION) stationDraw();
   if (isOwner() && !STATION) $('asSeg').innerHTML = AS.map(function (a) { return '<button type="button" data-as="' + a[0] + '" aria-pressed="' + (a[0] === r) + '">' + a[1] + '</button>'; }).join('');
 }
+$('asNote').addEventListener('click', function () { try { localStorage.setItem('homeAs', 'owner'); } catch (x) {} load().then(function () { $('live').textContent = 'מוצג הבית שלך'; }); });
 $('asSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-as]'); if (!b) return; try { localStorage.setItem('homeAs', b.dataset.as); } catch (x) {} load().then(function () { scrollTo({ top: 0 }); $('live').textContent = 'מוצג הבית של ' + b.textContent; }); });
 
 /* ---------- one search: customers, suppliers and orders ---------- */
