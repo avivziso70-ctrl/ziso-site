@@ -87,6 +87,7 @@ declare
   who text := public.crm_me(); nm text;
   r crm_receipts; po crm_po; s record;
   got numeric; note text; cnt jsonb := '[]'::jsonb; k int := 0; diff int := 0; said text := ''; dest text; v_task bigint; moved int;
+  pick bigint; mknew boolean; it bigint; auto bigint; c text;   -- the item of each line (crm_items_in.sql)
 begin
   if who is null then raise exception 'RC: הכניסה פגה. לרענן את הדף ולהיכנס שוב'; end if;
   select name into nm from crm_staff where email = who;
@@ -99,7 +100,9 @@ begin
   dest := case when po.id is not null and (po.deal_id is not null or nullif(btrim(coalesce(po.customer_name, '')), '') is not null) then 'customer' else 'stock' end;
   for s in select * from public.crm_receipt_sheet(p_id) loop
     k := k + 1; got := null; note := null;
-    select nullif(e ->> 'got', '')::numeric, nullif(btrim(coalesce(e ->> 'note', '')), '') into got, note
+    pick := null; mknew := false;
+    select nullif(e ->> 'got', '')::numeric, nullif(btrim(coalesce(e ->> 'note', '')), ''), nullif(e ->> 'item_id', '')::bigint, coalesce((e ->> 'new')::boolean, false)
+      into got, note, pick, mknew
       from jsonb_array_elements(coalesce(p_lines, '[]'::jsonb)) e where e ->> 'n' = s.n limit 1;
     if got is null then raise exception 'RC: חסרה כמות לשורה: %', left(s.descr, 60); end if;
     if got < 0 or got > 100000 then raise exception 'RC: כמות לא תקינה בשורה: %', left(s.descr, 60); end if;
@@ -111,15 +114,31 @@ begin
           || case when note is not null then ' (' || left(note, 60) || ')' else '' end;
       end if;
     end if;
-    cnt := cnt || jsonb_build_object('n', s.n, 'sku', s.sku, 'desc', s.descr, 'unit', s.unit, 'doc_qty', s.doc_qty, 'got', got, 'note', note);
+    -- the item: what the person tapped, else what the code says for certain, else a new card only when the person said so.
+    -- A line is never blocked here; a move without an item is reported by the daily check.
+    it := null; auto := public.crm_item_for_line_sys(r.supplier_id, s.sku);
+    if pick is not null then select coalesce(i.same_as, i.id) into it from crm_items i where i.id = pick; end if;
+    if it is null then it := auto; end if;
+    if it is null and mknew then
+      c := coalesce(nullif(btrim(s.sku), ''), r.rc_no || '-' || s.n);
+      select coalesce(i.same_as, i.id) into it from crm_items i where i.code = c;
+      if it is null then
+        insert into crm_items (code, name, unit, supplier_id, src, created_by) values (c, left(s.descr, 200), s.unit, r.supplier_id, 'staff', who) returning id into it;
+      end if;
+    end if;
+    if it is not null and it is distinct from auto and nullif(btrim(s.sku), '') is not null then   -- remembered for next time
+      insert into crm_item_alias (supplier_id, code, item_id, created_by) values (r.supplier_id, btrim(s.sku), it, who)
+        on conflict (coalesce(supplier_id, '00000000-0000-0000-0000-000000000000'::uuid), code_norm) do update set item_id = excluded.item_id, created_by = excluded.created_by, created_at = now();
+    end if;
+    cnt := cnt || jsonb_build_object('n', s.n, 'sku', s.sku, 'desc', s.descr, 'unit', s.unit, 'doc_qty', s.doc_qty, 'got', got, 'note', note, 'item_id', it);
   end loop;
   if k = 0 then raise exception 'RC: אין שורות לספור במסמך הזה'; end if;
 
   -- what came in: an earlier count of the same document is voided, never deleted
   update crm_stock_moves set void_at = now(), void_by = who where receipt_id = p_id and void_at is null;
-  insert into crm_stock_moves ("by", by_name, kind, receipt_id, line_no, po_id, deal_id, supplier_id, sku, descr, qty, unit, dest, customer_name, note)
+  insert into crm_stock_moves ("by", by_name, kind, receipt_id, line_no, po_id, deal_id, supplier_id, sku, descr, qty, unit, dest, customer_name, note, item_id)
   select who, nm, 'in', p_id, e.ord, r.po_id, po.deal_id, r.supplier_id, e.l ->> 'sku', e.l ->> 'desc', (e.l ->> 'got')::numeric, e.l ->> 'unit', dest,
-         nullif(btrim(coalesce(po.customer_name, '')), ''), e.l ->> 'note'
+         nullif(btrim(coalesce(po.customer_name, '')), ''), e.l ->> 'note', nullif(e.l ->> 'item_id', '')::bigint
   from jsonb_array_elements(cnt) with ordinality e(l, ord) where (e.l ->> 'got')::numeric > 0;
   get diagnostics moved = row_count;
 
