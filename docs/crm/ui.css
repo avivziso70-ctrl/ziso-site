@@ -1,0 +1,42 @@
+/* ui.css: one loading look and one way of moving between screens, for every internal screen (Aviv 2.12.2026: "too many
+   jumps between screens, no proper loading screens"). Linked in the <head> of each screen, so it works before any script.
+   - Moving from screen to screen: a short cross-fade instead of a white flash (browsers without it just navigate).
+   - While a screen still checks who is signed in or loads its data, it shows the same quiet placeholder instead of an
+     empty page or the word "טוען". Pure CSS: it appears when nothing else is visible and leaves by itself.
+   No script, no new buttons. Motion is off for people who asked for less motion. */
+@view-transition{navigation:auto}
+html{background:#eceff0}
+@keyframes zsPulse{from{opacity:.5}to{opacity:1}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+
+/* the placeholder: one white card with five quiet rows, the width of the screen's own content */
+main#wait::before,
+body:has(> main#login):not(:has(> main#wait)):not(:has(> main:not(.hidden)))::after,
+body > main:not([id]):has(> section.hidden):not(:has(> section:not(.hidden))):not(:has(> #needLogin:not(.hidden), > #needDb:not(.hidden), > #msg:not(.hidden)))::after,
+body > main:not([id]):has(> #app.hidden):not(:has(> #needLogin:not(.hidden)))::after,
+main#main:has(> #app.hidden):has(> #login.hidden)::after,
+html.zs-boot body:has(> #app.hidden)::after{
+  content:"";display:block;box-sizing:border-box;width:100%;max-width:640px;height:360px;margin:16px auto 0;border-radius:14px;
+  border:1px solid #dbe0e2;background-color:#fff;
+  background-image:
+    linear-gradient(to bottom,transparent 18px,#e3e7e9 18px,#e3e7e9 32px,transparent 32px),
+    linear-gradient(to bottom,transparent 44px,#edf0f1 44px,#edf0f1 54px,transparent 54px),
+    linear-gradient(to bottom,transparent 71px,#e6eaec 71px);
+  background-size:38% 72px,64% 72px,100% 72px;
+  background-position:right 16px top 0,right 16px top 0,0 0;
+  background-repeat:repeat-y;
+  animation:zsPulse .9s ease-in-out infinite alternate;
+}
+/* screens with a "wait" panel: it is the placeholder from the first moment, before the script decides anything */
+body:not(:has(> main:not(.hidden):not(#wait))) > main#wait{display:block !important}
+main#wait > .box{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;padding:0;margin:-1px}
+main#wait::before{margin-top:0;max-width:none}
+/* the chat screen (index.html): a signed-in person never sees the sign-in form flash; the form shows only when signed out */
+html.zs-boot #login{display:none}
+html.zs-boot body:has(> #app.hidden)::after{margin:calc(76px + env(safe-area-inset-top)) auto 0;width:calc(100% - 32px)}
+html.zs-boot.embed body::after,html.embed body::after{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important}
+  main#wait::before,body::after,main::after{animation:none !important}
+}
