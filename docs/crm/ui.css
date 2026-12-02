@@ -15,6 +15,7 @@ body:has(> main#login):not(:has(> main#wait)):not(:has(> main:not(.hidden)))::af
 body > main:not([id]):has(> section.hidden):not(:has(> section:not(.hidden))):not(:has(> #needLogin:not(.hidden), > #needDb:not(.hidden), > #msg:not(.hidden)))::after,
 body > main:not([id]):has(> #app.hidden):not(:has(> #needLogin:not(.hidden)))::after,
 main#main:has(> #app.hidden):has(> #login.hidden)::after,
+#todayBody:empty::before,
 html.zs-boot body:has(> #app.hidden)::after{
   content:"";display:block;box-sizing:border-box;width:100%;max-width:640px;height:360px;margin:16px auto 0;border-radius:14px;
   border:1px solid #dbe0e2;background-color:#fff;
@@ -38,5 +39,5 @@ html.zs-boot.embed body::after,html.embed body::after{display:none}
 
 @media (prefers-reduced-motion:reduce){
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important}
-  main#wait::before,body::after,main::after{animation:none !important}
+  main#wait::before,body::after,main::after,#todayBody:empty::before{animation:none !important}
 }

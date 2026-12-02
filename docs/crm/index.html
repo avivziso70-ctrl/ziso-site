@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="../fonts.css">
-<link rel="stylesheet" href="ui.css?v=1">
+<link rel="stylesheet" href="ui.css?v=2">
 <script>/* a signed-in person goes straight to the placeholder, never through the sign-in form (ui.css) */try{if(localStorage.getItem('sb-ppnjosyraosrdephsksu-auth-token'))document.documentElement.classList.add('zs-boot');setTimeout(function(){document.documentElement.classList.remove('zs-boot')},8000)}catch(e){}</script>
 <style>
 /* Tokens follow the site (styles.css): dark wall, brass, Bellefair + Assistant. Light theme when the phone asks for it. */
@@ -921,10 +921,11 @@ $('refreshBtn').addEventListener('click', function () { loadConvs(); if (cur) lo
 document.querySelectorAll('.filters button').forEach(function (b) {
   b.addEventListener('click', function () { filter = b.dataset.f; document.querySelectorAll('.filters button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); renderConvs(); });
 });
-function loadConvs(quiet) {
+function loadConvs(quiet, again) {
   var q = $('q').value.trim();
   sb.rpc('crm_inbox', { p_search: q || null, p_limit: 300 }).then(function (r) {
-    if (r.error) { if (!quiet) toast('שגיאה בטעינת השיחות'); return; }
+    /* a first failure is usually a moment of no connection or a token being refreshed: try once more quietly before telling anyone */
+    if (r.error) { if (!again) { setTimeout(function () { loadConvs(quiet, true); }, 1500); return; } if (!quiet) toast('השיחות לא נטענו. בודקים חיבור ולוחצים על רענון'); return; }
     var sig = JSON.stringify(r.data || []); if (quiet && sig === convSig) return; convSig = sig;
     convs = r.data || []; renderConvs(); updateBadge(); if (document.querySelector('main').dataset.view === 'home') homeRender();
     if (cur) updateActs(convOf(cur));
@@ -2633,7 +2634,16 @@ function doSearch() {
 
 /* ---------- today ---------- */
 var statDays = 30, todayG = 'now';
-function loadToday() {
+var todayT = null;
+function loadToday(again) {
+  /* the screen never stays empty: if nothing was drawn it tries once more by itself, and then says so with one button */
+  clearTimeout(todayT);
+  todayT = setTimeout(function () {
+    if ($('todayBody').children.length || $('today').classList.contains('hidden')) return;
+    if (!again) { loadToday(true); return; }
+    $('todayBody').innerHTML = '<div class="sect"><h3>הרשימה לא נטענה</h3><div class="small muted">בודקים שיש אינטרנט ומנסים שוב.</div><div class="row"><button class="btn brass" type="button" id="todayRetry">לנסות שוב</button></div></div>';
+    $('todayRetry').addEventListener('click', function () { $('todayBody').innerHTML = ''; loadToday(); });
+  }, 7000);
   var waiting = convs.filter(needsHuman).sort(function (a, b) { return (b.flag - a.flag) || (Number(b.wait_biz_min || 0) - Number(a.wait_biz_min || 0)); });
   var late = waiting.filter(function (c) { return Number(c.wait_biz_min || 0) >= 15; }).length;
   var mine = convs.filter(function (c) { return c.claimed_by && c.claimed_by.toLowerCase() === me.email.toLowerCase(); });
