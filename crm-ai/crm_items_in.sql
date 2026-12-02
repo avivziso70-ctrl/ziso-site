@@ -23,31 +23,28 @@ end $$;
 revoke all on public.crm_item_alias from anon, authenticated;
 grant select on public.crm_item_alias to authenticated;
 
--- a code on a supplier's document -> the item, only when it is certain:
---   what a person already chose for this supplier and code; the exact code; a cleaned code that leads to one item,
---   or to one item of this supplier. Anything else is null and a person is asked.
+-- a code on a supplier's document -> the item, only when it is certain.
+-- The same code means different products at different suppliers (measured 2.12.2026: of 890 price-list codes that equal a
+-- card's code, 328 are another supplier's product; "109" is a mirror at one supplier and a tile at another). So a code is
+-- certain only together with its supplier: what a person already chose for this supplier and code, this supplier's card with
+-- the exact code, or this supplier's only card with the cleaned code. Anything else is null and a person is asked.
 create or replace function public.crm_item_for_line_sys(p_supplier uuid, p_sku text) returns bigint
 language plpgsql stable security definer set search_path to 'public' as $$
 declare cn text := crm_code_norm(p_sku); r bigint; n int;
 begin
-  if length(cn) < 2 then return null; end if;
+  if p_supplier is null or length(cn) < 2 then return null; end if;
   select coalesce(i.same_as, i.id) into r from crm_item_alias a join crm_items i on i.id = a.item_id
-    where a.code_norm = cn and (a.supplier_id = p_supplier or a.supplier_id is null) order by (a.supplier_id is null) limit 1;
+    where a.code_norm = cn and a.supplier_id = p_supplier limit 1;
   if r is not null then return r; end if;
-  select coalesce(same_as, id) into r from crm_items where code = btrim(p_sku);
+  select coalesce(same_as, id) into r from crm_items where code = btrim(p_sku) and supplier_id = p_supplier;
   if r is not null then return r; end if;
   if length(cn) < 3 then return null; end if;
-  select count(distinct coalesce(same_as, id)), min(coalesce(same_as, id)) into n, r from crm_items where code_norm = cn;
+  select count(distinct coalesce(same_as, id)), min(coalesce(same_as, id)) into n, r from crm_items where code_norm = cn and supplier_id = p_supplier;
   if n = 1 then return r; end if;
-  if n > 1 and p_supplier is not null then   -- several look-alikes: certain only when exactly one can be this supplier's
-    select count(distinct coalesce(same_as, id)), min(coalesce(same_as, id)) filter (where supplier_id = p_supplier) into n, r
-      from crm_items where code_norm = cn and (supplier_id = p_supplier or supplier_id is null);
-    if n = 1 and r is not null then return r; end if;
-  end if;
   return null;
 end $$;
 
--- the closest items for a line that was not recognised: an almost identical code, or most of the words of the name
+-- the closest items for a line that was not recognised: the same or an almost identical code, or most of the words of the name
 create or replace function public.crm_item_cands_sys(p_supplier uuid, p_sku text, p_desc text) returns jsonb
 language sql stable security definer set search_path to 'public' as $$
   with q as (select crm_code_norm(p_sku) cn, array(select distinct x from unnest(string_to_array(crm_name_norm(p_desc), ' ')) x where length(x) >= 2) ws),
@@ -55,14 +52,15 @@ language sql stable security definer set search_path to 'public' as $$
     select i.id, i.code, i.code_norm, i.name, i.family, i.supplier_id,
       (select count(*) from unnest(q.ws) x where x = any (string_to_array(i.name_norm, ' '))) hit, coalesce(cardinality(q.ws), 0) total,
       (p_supplier is not null and i.supplier_id = p_supplier) same_sup,
-      (length(q.cn) >= 4 and length(i.code_norm) >= 4 and (i.code_norm = q.cn or i.code_norm like q.cn || '%' or q.cn like i.code_norm || '%')) code_near
+      ((length(q.cn) >= 2 and i.code_norm = q.cn) or (length(q.cn) >= 4 and length(i.code_norm) >= 4 and (i.code_norm like q.cn || '%' or q.cn like i.code_norm || '%'))) code_near
     from crm_items i, q where i.same_as is null
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'code', t.code, 'name', t.name, 'family', t.family,
       -- a picture from this supplier's own catalog, only when the code is the same one
       'img', (select p.image_path from sp_prices p where p.supplier_id = t.supplier_id and p.image_path is not null and crm_code_norm(p.supplier_code) = t.code_norm limit 1))
     order by t.score desc, t.id), '[]'::jsonb)
-  from (select sc.*, (case when code_near then 8 else 0 end) + hit * 2 + (case when same_sup then 1 else 0 end) score
+  -- a near code counts fully only for this supplier's cards (or cards with no supplier): another supplier's same code is usually another product
+  from (select sc.*, (case when code_near then case when same_sup or supplier_id is null then 8 else 2 end else 0 end) + hit * 2 + (case when same_sup then 1 else 0 end) score
         from sc where code_near or (hit >= 2 and hit * 2 >= total) order by score desc, id limit 4) t
 $$;
 

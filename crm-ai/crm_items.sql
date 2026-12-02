@@ -207,7 +207,8 @@ create index if not exists crm_stock_moves_item on public.crm_stock_moves (item_
 create or replace function public.crm_stock_move_item() returns trigger language plpgsql security definer set search_path to 'public' as $$
 begin
   if new.item_id is null and coalesce(btrim(new.sku), '') <> '' then
-    begin new.item_id := crm_item_find_sys(new.sku); exception when others then null; end;   -- a move is never blocked by this
+    -- a code is an identity only together with its supplier (crm_items_in.sql); a move is never blocked by this
+    begin new.item_id := crm_item_for_line_sys(new.supplier_id, new.sku); exception when others then null; end;
   end if;
   return new;
 end $$;

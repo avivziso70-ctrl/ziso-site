@@ -121,13 +121,20 @@ begin
     if pick is not null then select coalesce(i.same_as, i.id) into it from crm_items i where i.id = pick; end if;
     if it is null then it := auto; end if;
     if it is null and mknew then
-      c := coalesce(nullif(btrim(s.sku), ''), r.rc_no || '-' || s.n);
+      -- the new card carries the supplier's code; when that code is already another supplier's card (another product),
+      -- the supplier's name is added so the two never share a card
+      c := nullif(btrim(s.sku), '');
+      if c is null then c := r.rc_no || '-' || s.n;
+      elsif exists (select 1 from crm_items i where i.code = c and i.supplier_id is distinct from r.supplier_id) then
+        c := c || ' · ' || left(coalesce(nullif(btrim(r.supplier_name), ''), r.rc_no), 24);
+      end if;
       select coalesce(i.same_as, i.id) into it from crm_items i where i.code = c;
       if it is null then
         insert into crm_items (code, name, unit, supplier_id, src, created_by) values (c, left(s.descr, 200), s.unit, r.supplier_id, 'staff', who) returning id into it;
       end if;
     end if;
-    if it is not null and it is distinct from auto and nullif(btrim(s.sku), '') is not null then   -- remembered for next time
+    -- remembered for this supplier's code; without a known supplier nothing is remembered (a code alone is not an identity)
+    if it is not null and it is distinct from auto and r.supplier_id is not null and nullif(btrim(s.sku), '') is not null then
       insert into crm_item_alias (supplier_id, code, item_id, created_by) values (r.supplier_id, btrim(s.sku), it, who)
         on conflict (coalesce(supplier_id, '00000000-0000-0000-0000-000000000000'::uuid), code_norm) do update set item_id = excluded.item_id, created_by = excluded.created_by, created_at = now();
     end if;
