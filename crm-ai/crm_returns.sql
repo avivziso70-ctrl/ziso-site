@@ -245,7 +245,7 @@ grant execute on function public.crm_returns_sync() to authenticated, service_ro
 
 create or replace function public.crm_return_loops() returns table (
   kind text, label text, ref text, title text, amount numeric, owner text, opened_at timestamptz, due_at timestamptz, stuck boolean, tail9 text, link text)
-language sql stable security definer set search_path to 'public' as $$
+language sql stable security invoker set search_path to 'public' as $$
   select 'ret_goods'::text, 'החזרה ← הסחורה חזרה', 'retgoods:' || r.id, r.ret_no || ' · ' || r.customer_name || ': הסחורה עוד לא חזרה אלינו',
          r.goods_total, coalesce(r.by_name, 'משרד'), r.at, r.at + interval '7 days', r.at + interval '7 days' < now(), r.tail9, 'returns'
   from crm_returns r where r.cancelled_at is null and r.goods_at is null
