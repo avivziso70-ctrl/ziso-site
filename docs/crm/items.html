@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>מוצר אחד או שניים · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>
+/* "מוצר אחד או שניים?" (Aviv 2.12.2026: an end to goods-in that do not match goods-out because of typing mistakes).
+   Two product cards that look like the same product (an almost identical code, or the same name) are shown side by side and
+   a person who knows the goods decides by one tap. The machine never joins cards by itself: 603-1 and 6031 are different
+   products. Data: crm_item_pairs_open() / crm_item_pair_decide() (crm-ai/crm_items.sql). Nothing is written to Priority and
+   no stock quantity changes. Same shell and tokens as status.html. */
+:root{
+  --wall:#0f1113;--surface:#1d2024;--graphite:#22262a;--line:#3a3f45;
+  --ink:#f2efe8;--mute:#b9b3a7;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --red:#e07a6a;--red-soft:#3a1f1b;--green:#8fc9a0;--green-soft:#1d2e22;--amber:#e3b86a;--amber-soft:#3a2f17;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+/* Light is the look of the whole system since 19.11.2026 (home.html); it no longer follows the device. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid #47734a}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0 0 10px;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header .who{margin-inline-start:auto;font-size:16px;color:var(--mute)}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.f.unc input{border-color:var(--amber);background:var(--amber-soft)}
+.f .why{font-size:16px;font-weight:700;color:var(--amber);margin-top:4px}.f .why:empty{display:none}
+#fAmount{font-size:36px;font-weight:700;text-align:center;direction:ltr}
+.ltr{direction:ltr;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.opt{font:inherit;font-weight:700;font-size:19px;min-height:60px;border-radius:12px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;padding:8px}
+.opt[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--amber);font-weight:700;font-size:17px;background:var(--amber-soft);border:2px solid var(--amber);border-radius:12px;padding:10px 12px}.warn:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go[disabled]{opacity:.6}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.shot{display:block;width:100%;border-radius:12px;border:1px solid var(--line);background:#000;cursor:zoom-in}
+.shot.big{position:fixed;inset:0;z-index:50;width:100vw;height:100vh;object-fit:contain;border-radius:0;cursor:zoom-out}
+.row{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.row:last-child{border-bottom:0}
+.row b{font-size:20px}.row .grow{flex:1}.row button{font:inherit;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:96px;resize:vertical}
+.grp{display:grid;gap:10px}
+.grp>h2{margin:8px 0 0;font-size:20px;display:flex;align-items:baseline;gap:8px}.grp>h2 .n{font-size:16px;color:var(--mute);font-weight:600}
+.grp.late>h2{color:var(--red)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:8px}
+.card.late{border:2px solid var(--red)}
+.card .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.card .top b{font-size:21px}
+.chip{font-size:15px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--brass-soft);color:var(--brass)}
+.when{font-size:20px;font-weight:700}.when.none{color:var(--amber)}
+.ticks{font-size:16px;color:var(--green);font-weight:600}.ticks:empty{display:none}
+.card .go{font-size:21px;min-height:62px}
+.more{display:flex;gap:6px;flex-wrap:wrap}
+.lnk{font:inherit;font-size:16px;font-weight:600;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.pre{white-space:pre-wrap;background:var(--wall);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;line-height:1.5}
+.back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--brass);text-decoration:none;font-size:18px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.empty{text-align:center;color:var(--mute);padding:20px 8px}
+.done{text-align:center}.done .big{font-size:64px;line-height:1;color:var(--green)}
+.spin{text-align:center;font-weight:700;font-size:22px;padding:28px 0}
+details.old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+.sumbox{text-align:center;gap:6px}
+.sumbox .big{font-family:var(--display);font-size:54px;line-height:1.05}
+.sumbox .big.ok{color:var(--green)}
+.sumbox .stuck{color:var(--red);font-weight:700;font-size:21px}
+.tag{font-size:15px;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--red-soft);color:var(--red)}
+.card .top:empty{display:none}
+.card .ttl{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.card a.go{font-size:20px;min-height:58px}
+.did p+p{margin-top:6px}
+details.rest>summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center;color:var(--brass)}
+details.rest[open]>summary{display:none}
+details.rest{display:grid;gap:10px}
+.pair{display:grid;gap:10px}
+@media (min-width:600px){main{max-width:720px}header{max-width:720px}.pair{grid-template-columns:1fr 1fr}}
+.it{background:var(--surface);border:2px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:6px;align-content:start}
+.it .nm{font-size:21px;font-weight:700;overflow-wrap:anywhere}
+.it .cd{direction:ltr;text-align:right;font-size:18px;font-weight:600;color:var(--brass);overflow-wrap:anywhere;unicode-bidi:plaintext}
+.it .st{font-size:16px;color:var(--mute)}
+.left{text-align:center;font-weight:700;color:var(--mute);font-size:17px}
+.acts{display:grid;gap:10px}
+.skip{font:inherit;font-size:17px;font-weight:600;min-height:44px;background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline}
+@media (prefers-reduced-motion:no-preference){@keyframes pin{from{opacity:0;transform:translateY(8px)}}.pairbox{animation:pin .22s cubic-bezier(.2,.7,.2,1) both}}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>מוצר אחד או שניים?</h1><span class="who" id="who"></span><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2>כניסה</h2>
+    <p class="muted small" style="margin-bottom:12px">פעם אחת בלבד. אחר כך הטלפון זוכר.</p>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw" style="margin-top:12px">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit" style="margin-top:16px">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"><div class="box"><p class="spin">טוען…</p></div></main>
+
+<main id="board" class="hidden"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 0 }); };
+var me = null, S = null;
+var VIEWS = ['login', 'wait', 'board'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function dayText(d) { var p = String(d).slice(0, 10).split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return 'יום ' + DAYS[dt.getUTCDay()] + ' ' + p[2] + '/' + p[1]; }
+function ilDay(ts) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(ts)); }
+function cnt(n, one, many) { return n === 1 ? one : n + ' ' + many; }
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    if (r.error) { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(function () { show('wait'); load(); }, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
+
+/* ---------- the pairs ---------- */
+var L = [], at = 0, busy = false, last = null, skipped = 0;
+function fail(t) { $('board').innerHTML = '<div class="box"><p class="err">' + t + '</p><button class="go line" type="button" data-reload>לנסות שוב</button></div>'; show('board'); }
+window.crmRefresh = function () { if (me) load(); };
+function load() {
+  return sb.rpc('crm_item_pairs_open').then(function (r) {
+    if (!me) return;
+    if (r.error) { fail('לא הצליח לטעון. לבדוק חיבור ולנסות שוב.'); return; }
+    L = r.data || []; at = 0; skipped = 0; last = null; draw(); show('board');
+  }, function () { fail('אין חיבור.'); });
+}
+function num(n) { return n == null ? 0 : Math.round(Number(n) * 100) / 100; }
+function item(code, name, stock, sold) {
+  return '<div class="it"><p class="nm">' + esc(name || 'בלי שם') + '</p><p class="cd">' + esc(code) + '</p><p class="st">במלאי בפריוריטי: <span dir="ltr">' + num(stock) + '</span> · נמכרו בשנה האחרונה: <span dir="ltr">' + num(sold) + '</span></p></div>';
+}
+/* the card that stays the main one when the two are the same product: the one that is used more */
+function keepOf(p) { var a = num(p.a_sold) * 1000 + Math.abs(num(p.a_stock)), b = num(p.b_sold) * 1000 + Math.abs(num(p.b_stock)); return b > a ? p.b : p.a; }
+function draw() {
+  var left = L.length - at, h = '';
+  if (left <= 0) {
+    h = skipped ? '<div class="box done"><h2>' + (skipped === 1 ? 'נשאר זוג אחד שדילגת עליו' : 'נשארו ' + skipped + ' זוגות שדילגת עליהם') + '</h2><p class="muted small">אפשר לשאול מישהו שמכיר את הסחורה ולחזור אליהם.</p><button class="go line" type="button" data-reload>לחזור אליהם עכשיו</button></div>'
+      : '<div class="box done"><p class="big">✓</p><h2>אין עוד זוגות לבדוק</h2><p class="muted small">כשייפתח כרטיס שנראה כמו מוצר קיים, הוא יופיע כאן.</p></div>';
+  } else {
+    var p = L[at];
+    h = '<p class="left">' + (left === 1 ? 'נשאר זוג אחד' : 'נשארו ' + left + ' זוגות') + '</p>' +
+      '<div class="pairbox" style="display:grid;gap:12px">' +
+      '<p class="muted small" style="text-align:center">' + (p.why === 'code' ? 'שני כרטיסים עם קוד כמעט זהה' : 'שני כרטיסים עם אותו שם') + ([p.supplier, p.family].filter(Boolean).length ? ' · ' + esc([p.supplier, p.family].filter(Boolean).join(' · ')) : '') + '</p>' +
+      '<div class="pair">' + item(p.a_code, p.a_name, p.a_stock, p.a_sold) + item(p.b_code, p.b_name, p.b_stock, p.b_sold) + '</div>' +
+      '<div class="acts"><button class="go" type="button" data-v="same">זה אותו מוצר</button><button class="go line" type="button" data-v="different">אלה שני מוצרים שונים</button>' +
+      '<button class="skip" type="button" data-v="skip">לא בטוח, לדלג</button></div><p class="err" id="pErr" role="alert"></p></div>';
+  }
+  if (last) h += '<p style="text-align:center"><button class="skip" type="button" data-undo>לבטל את ההחלטה האחרונה</button></p>';
+  h += '<p class="muted small" style="text-align:center">ההחלטה נשמרת אצלנו בלבד. שום כמות במלאי לא משתנה ושום דבר לא נכתב לפריוריטי.</p>';
+  $('board').innerHTML = h;
+}
+function decide(p, v) {
+  if (busy) return; busy = true;
+  sb.rpc('crm_item_pair_decide', { p_a: p.a, p_b: p.b, p_verdict: v, p_keep: v === 'same' ? keepOf(p) : null }).then(function (r) {
+    busy = false;
+    if (r.error || !r.data || !r.data.ok) { var e = $('pErr'); if (e) e.textContent = (r.data && r.data.error) || 'לא נשמר. לנסות שוב.'; return; }
+    if (v === 'undo') { last = null; at = Math.max(0, L.indexOf(p)); } else { last = p; at++; }
+    $('live').textContent = v === 'same' ? 'נשמר: אותו מוצר' : v === 'different' ? 'נשמר: שני מוצרים שונים' : 'ההחלטה בוטלה';
+    draw();
+  }, function () { busy = false; var e = $('pErr'); if (e) e.textContent = 'אין חיבור. לנסות שוב.'; });
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-v]'), u = e.target.closest('[data-undo]');
+  if (u && last) { decide(last, 'undo'); return; }
+  if (!b || at >= L.length) return;
+  if (b.dataset.v === 'skip') { at++; skipped++; draw(); return; }
+  decide(L[at], b.dataset.v);
+});
+document.addEventListener('click', function (e) { if (e.target.closest('[data-reload]')) { show('wait'); load(); } });
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=3018"></script>
+</body>
+</html>
