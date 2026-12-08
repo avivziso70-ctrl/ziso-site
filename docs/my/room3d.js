@@ -225,6 +225,7 @@ function mount(el, lines, opt) {
     });
   }
 
+  var seen = {};   // pieces already shown once do not drop in again when the list changes (staff add lines one by one)
   function build(L) {
     pieces.forEach(function (p) { scene.remove(p.obj); }); pieces = []; has = {};
     L.forEach(function (l) { l._cat = classify(l.desc); });
@@ -237,9 +238,10 @@ function mount(el, lines, opt) {
       var i = first[k]; if (i == null || !make[k]) return;
       var obj = make[k](L[i], look(L[i].desc)); if (!obj) return;
       obj.userData.i = i; obj.traverse(function (o) { o.userData.i = i; });
-      scene.add(obj); var p = { obj: obj, i: i, k: k, born: performance.now() + (reduce ? 0 : 260 + n * 170), y: obj.position.y }; pieces.push(p); n++;
+      var key = k + '|' + L[i].desc + '|' + (L[i].size || ''), fresh = !seen[key] && !reduce; seen[key] = 1;
+      scene.add(obj); var p = { obj: obj, i: i, k: k, born: performance.now() + (fresh ? 260 + n * 170 : 0), y: obj.position.y }; pieces.push(p); if (fresh) n++;
       setState(obj, here(L[i]), true);
-      if (!reduce) { obj.scale.setScalar(0.001); }
+      if (fresh) { obj.scale.setScalar(0.001); }
     });
     pick = pieces.map(function (p) { return p.obj; }).concat([floor, back, left]);
   }
