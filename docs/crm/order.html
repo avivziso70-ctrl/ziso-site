@@ -38,6 +38,15 @@ textarea{min-height:64px}
 .mute{color:var(--mute);font-size:15px}.ok{color:var(--green)}.err{color:var(--red)}.warn{color:var(--amber)}.small{font-size:14px}
 .ltr{direction:ltr;unicode-bidi:isolate}.num{font-variant-numeric:tabular-nums}
 .hidden{display:none!important}
+.r3{position:relative;margin:0 0 12px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#fbfaf7,#e5e1da)}
+.r3room{height:clamp(260px,46vw,420px);touch-action:none;cursor:grab}.r3room canvas{display:block}
+.r3load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.r3cap{position:absolute;top:10px;inset-inline-start:10px;max-width:calc(100% - 20px);background:rgba(255,255,255,.88);border:1px solid var(--line2);border-radius:999px;padding:5px 12px;font-size:14px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r3cap:empty{display:none}
+.r3miss{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-top:1px solid var(--line2);background:var(--surface);font-size:14px}
+.r3miss:empty{display:none}.r3miss b{font-weight:600;color:var(--mute)}
+.r3miss button{font:inherit;min-height:36px;padding:0 12px;border-radius:999px;border:1px dashed var(--brass);background:transparent;color:var(--brass);cursor:pointer}
+#r3Btn[aria-expanded=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:14px 0;box-shadow:var(--sh)}
 .panel>.hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2)}
 .panel>.hd h2{flex:1;white-space:nowrap}.panel>.hd{flex-wrap:wrap}
@@ -247,8 +256,9 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
     <!-- the shopping list -->
     <section class="panel" id="pList" aria-labelledby="hList">
       <div class="hd"><h2 id="hList">רשימת המוצרים</h2>
-        <label class="mute small cost row" style="gap:6px;flex-wrap:nowrap">רווח % <input id="mk" type="number" min="0" inputmode="decimal" style="width:76px;min-height:36px;padding:4px 8px"></label><button class="btn small cost" id="mkAll" type="button" title="מעדכן את המחיר ללקוח בכל השורות לפי האחוז">לכל השורות</button></div>
+        <label class="mute small cost row" style="gap:6px;flex-wrap:nowrap">רווח % <input id="mk" type="number" min="0" inputmode="decimal" style="width:76px;min-height:36px;padding:4px 8px"></label><button class="btn small cost" id="mkAll" type="button" title="מעדכן את המחיר ללקוח בכל השורות לפי האחוז">לכל השורות</button><button class="btn small" id="r3Btn" type="button" aria-expanded="false" aria-controls="r3">הדמיה</button></div>
       <div class="bd">
+        <div class="r3 hidden" id="r3"><div class="r3room" id="r3Room" role="img" aria-label="הדמיה תלת ממדית של החדר מהמוצרים ברשימה"><div class="r3load" id="r3Load">בונה את ההדמיה...</div></div><div class="r3cap" id="r3Cap" aria-live="polite"></div><div class="r3miss" id="r3Miss"></div></div>
         <div id="lines"></div>
         <div class="newrow" id="newRow">
           <label for="q" class="mute small">שורה חדשה: מחפשים מוצר, בוחרים, מקלידים כמות ו-Enter לשורה הבאה</label>
@@ -1043,8 +1053,39 @@ function draw() {
     var sum = by[c[0]].reduce(function (s, i) { var l = deal.lines[i]; return s + (Number(l.sell) || 0) * (Number(l.qty) || 0); }, 0);
     return '<div class="cat"><h3><span class="grow">' + c[1] + ' · ' + by[c[0]].length + '</span><span class="num" data-catsum="' + c[0] + '">' + money(sum) + '</span></h3>' + by[c[0]].map(function (i) { return lineHtml(deal.lines[i], i); }).join('') + '</div>';
   }).join('') : '<p class="mute" style="margin:4px 0">הרשימה ריקה. מתחילים לחפש מוצר בשורה למטה.</p>';
-  drawBar(); drawPlan(); loadPics($('lines'));
+  drawBar(); drawPlan(); loadPics($('lines')); r3Draw();
 }
+
+/* ---------- live 3D room while the order is built (Aviv 8.12.2026). One button; the room follows every line added.
+   Uses the same engine as the customer's page (../my/room3d.js); three.js loads only when the room is opened. Nothing is saved. */
+var r3 = null, r3Open = false, r3Busy = false; try { r3Open = localStorage.getItem('ziso-order-3d') === '1'; } catch (e) { }
+var R3_LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js', '../my/room3d.js?v=0812'];
+var R3_MISS = [['tiles', 'אריחים', 'אריח'], ['cabinets', 'ארון', 'ארון אמבטיה'], ['mirrors', 'מראה', 'מראה'], ['toilet', 'אסלה', 'אסלה'], ['faucets', 'ברז', 'סוללה'], ['showers', 'מקלחון', 'מקלחון'], ['acc', 'אביזרים', 'מתלה מגבת']];
+function r3Js(u) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function r3Lines() { return (deal ? deal.lines : []).map(function (l) { return { desc: l.desc, size: l.size, stage: 'ready' }; }); }
+function r3Draw() {
+  $('r3Btn').setAttribute('aria-expanded', String(r3Open)); $('r3').classList.toggle('hidden', !r3Open);
+  if (!r3Open || !deal) return;
+  if (r3) { r3.update(r3Lines()); r3Hints(); return; }
+  if (r3Busy) return; r3Busy = true;
+  R3_LIBS.reduce(function (p, u, i) { return p.then(function () { return (i === 0 && window.THREE) || (i === 1 && window.THREE.OrbitControls) || (i === 2 && window.ZisoRoom3D) ? 0 : r3Js(u); }); }, Promise.resolve()).then(function () {
+    var ld = $('r3Load'); if (ld) ld.remove();
+    r3 = ZisoRoom3D.mount($('r3Room'), r3Lines(), { onPick: function (i) {
+      var l = i == null || !deal ? null : deal.lines[i]; $('r3Cap').textContent = l ? l.desc : '';
+      var el = l && $('lines').querySelector('.ln[data-lid="' + l.lid + '"]'); if (el) { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.classList.add('zm-in'); setTimeout(function () { el.classList.remove('zm-in'); }, 600); }
+    } });
+    r3Busy = false; if (!r3) { $('r3Load') || $('r3Room').insertAdjacentHTML('beforeend', '<div class="r3load">ההדמיה לא נפתחת במחשב הזה</div>'); return; }
+    r3Hints();
+  }, function () { r3Busy = false; $('r3Room').innerHTML = '<div class="r3load">אין חיבור להדמיה כרגע</div>'; });
+}
+/* what the room still lacks, one tap fills the search (a natural add-on sale, no typing) */
+function r3Hints() {
+  var has = {}; (deal.lines || []).forEach(function (l) { var c = ZisoRoom3D.classify(l.desc); if (c) has[c === 'sink' ? 'cabinets' : c] = 1; });
+  var miss = Object.keys(has).length ? R3_MISS.filter(function (m) { return !has[m[0]]; }) : [];
+  $('r3Miss').innerHTML = miss.length ? '<b>חסר בחדר:</b>' + miss.map(function (m) { return '<button type="button" data-q="' + esc(m[2]) + '">+ ' + esc(m[1]) + '</button>'; }).join('') : '';
+}
+$('r3Miss').addEventListener('click', function (e) { var b = e.target.closest('[data-q]'); if (!b) return; $('q').value = b.dataset.q; $('q').dispatchEvent(new Event('input')); $('q').focus(); $('q').scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+$('r3Btn').addEventListener('click', function () { r3Open = !r3Open; try { localStorage.setItem('ziso-order-3d', r3Open ? '1' : '0'); } catch (e) { } r3Draw(); });
 /* The next step on this order, from its own state (Aviv 30.11.2026: forms and chat both lead the staff to the end).
    Money first: an order is not sent to suppliers before a first payment is taken. */
 function drawNext() {
