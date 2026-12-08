@@ -40,6 +40,11 @@ const GRAPH = "https://graph.facebook.com/v23.0";
 const BOT_URL = `${Deno.env.get("SUPABASE_URL")}/functions/v1/ziso-bot`;
 const KEY_SHA256 = "15f12bc1f8ec589ebd19eb0048bb14cc15959889f524e1ae4d01ed9473b58585";
 const HISTORY_TURNS = 30;
+// 8.12 (Aviv: "תעצור את רובוט הוואטסאפ. למעט תגובות ראשונית כמו היי. קיבלנו את הפנייה. נעביר לצוות"): no model answers.
+// A customer gets ONE fixed acknowledgement per Israel day, nothing else. Receipt-copy requests (doc_bot) still work.
+// Set false and redeploy to bring the AI answers back.
+const ACK_ONLY = true;
+const ACK_TEXT = "היי, כאן העוזר האוטומטי של זיסו קרמיקה. קיבלנו את הפנייה ונעביר לצוות, נחזור אליך בשעות הפעילות.";
 // 7.12 (Aviv: "חופר... שיהיה קצר ולעניין"): all fixed lines shortened.
 const DISCLOSURE = "היי, כאן העוזר האוטומטי של זיסו קרמיקה. הצוות רואה את השיחה.";
 // The full opener also promises a team follow-up. When the model's own answer already says that, use only the short
@@ -408,6 +413,7 @@ async function handleInbound(m: Inbound, cfg: any, dry: boolean) {
   const todayPhone = await countRows(db.from("wa_messages").select("id", { count: "exact", head: true }).eq("source", "bot").eq("phone", m.phone).gte("ts", dayStart));
   if (todayPhone >= (cfg.bot_per_phone_cap || 25)) return;
   if (docCust) { await handleDocRequest(m, cfg, docCust, dry); return; }
+  if (ACK_ONLY) { await sendAck(m, cfg, dry); return; }
 
   const monthAgo = new Date(Date.now() - 30 * 86400_000).toISOString();
   const priorBot = await countRows(db.from("wa_messages").select("id", { count: "exact", head: true }).eq("source", "bot").eq("phone", m.phone).gte("ts", monthAgo));
@@ -494,6 +500,33 @@ async function handleInbound(m: Inbound, cfg: any, dry: boolean) {
     id: sentId, ts: new Date().toISOString(), phone: m.phone, dir: "out", type: isText ? "text" : "media-note", text: reply,
     name: m.name, source: dry ? "bot-dry" : "bot", biz_phone: m.biz, raw: { bot: true, in_reply_to: m.id, usage },
   }, { onConflict: "id", ignoreDuplicates: true });
+}
+
+// One fixed acknowledgement per number per Israel day. The row id is claimed first, so two messages sent seconds apart
+// still get a single ack. A first-contact text followed by a document within 25s is a supplier file: no ack.
+async function sendAck(m: Inbound, cfg: any, dry: boolean) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
+  if (await countRows(db.from("wa_messages").select("id", { count: "exact", head: true }).eq("source", "bot").eq("phone", m.phone).eq("type", "ack").gte("ts", dayAgo))) return;
+  if (!dry && m.type === "text") {
+    const waitMs = new Date(m.ts).getTime() + 25_000 - Date.now();
+    if (waitMs > 0) await new Promise((r) => setTimeout(r, Math.min(waitMs, 25_000)));
+    if (await countRows(db.from("wa_messages").select("id", { count: "exact", head: true }).eq("phone", m.phone).eq("dir", "in").eq("type", "document").gt("ts", m.ts))) return;
+  }
+  const rowId = `ack-${m.phone}-${day}`;
+  const raw = { bot: true, ack: true, in_reply_to: m.id };
+  const { data: claimed } = await db.from("wa_messages").upsert({
+    id: rowId, ts: new Date().toISOString(), phone: m.phone, dir: "out", type: "ack", text: ACK_TEXT, name: m.name,
+    source: dry ? "bot-dry" : "bot", biz_phone: m.biz, raw: { ...raw, pending: true },
+  }, { onConflict: "id", ignoreDuplicates: true }).select("id");
+  if (!claimed?.length || dry) return;
+  try {
+    const wamid = await sendText(cfg, m.waId, ACK_TEXT);
+    await db.from("wa_messages").update({ ts: new Date().toISOString(), raw: { ...raw, wamid } }).eq("id", rowId);
+  } catch (e) {
+    await db.from("wa_messages").delete().eq("id", rowId);
+    await botError(m.phone, "ack: " + String((e as Error).message));
+  }
 }
 
 async function runBot(inbound: Inbound[], dry: boolean) {
