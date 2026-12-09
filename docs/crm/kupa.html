@@ -816,7 +816,7 @@ $('tnCancel').addEventListener('click', function () {
 /* ---------- my last entries: what still waits for a receipt, and undoing a card charge that never happened ---------- */
 window.crmRefresh = function () { if (me) loadMine(); };
 function loadMine() {
-  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,pay_pr_id,tz_index').ilike('by', me.email).order('at', { ascending: false }).limit(8).then(function (r) {
+  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,pay_pr_id,tz_index,tz_day').ilike('by', me.email).order('at', { ascending: false }).limit(8).then(function (r) {
     if (r.error) { $('mineList').textContent = 'הרשימה לא נטענה.'; return; }
     var rows = r.data || [];
     if (!rows.length) { $('mineList').textContent = 'עוד לא נרשם כלום.'; return; }
@@ -828,12 +828,20 @@ function loadMine() {
         var d = new Date(t.at), unpaid = t.method === 'card_link' && !paid[t.pay_pr_id] && !t.cancelled_at && !t.closed_at;
         var tag = t.cancelled_at ? '<span class="tag off">בוטל</span>' : t.closed_at ? '<span class="tag ok">יצאה קבלה ' + esc(t.doc_no) + '</span>' : unpaid ? '<span class="tag wait">● ממתין לתשלום</span>' : t.method === 'card_link' ? '<span class="tag ok">● שולם ✓ מחכה לקבלה מהמשרד</span>' : '<span class="tag">מחכה לקבלה מהמשרד</span>';
         return '<div class="row"><div><b>' + money(t.amount) + '</b> ' + esc(METHOD[t.method]) + (t.payments > 1 ? ' ' + t.payments + ' תשלומים' : '') + ' · ' + esc(t.payer_name) + (t.tz_index ? ' · אומת מול המסוף' : '') + '</div><div class="muted small">' + esc(d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })) + ' ' + esc(d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })) + '</div><div>' + tag +
-          (unpaid ? ' <button class="linkbtn" data-cancel="' + t.id + '">הלקוח לא שילם, לבטל</button>' : '') + '</div></div>';
+          (unpaid ? ' <button class="linkbtn" data-cancel="' + t.id + '">הלקוח לא שילם, לבטל</button>' : '') +
+          // Aviv 9.12.2026: a card charge can be returned to the customer straight from here (the refund screen opens on it)
+          (!unpaid && !t.cancelled_at && /^card_/.test(t.method) ? ' <button class="linkbtn" data-back="' + esc(t.tz_day && t.tz_index ? t.tz_day + ':' + t.tz_index : '') + '" data-amt="' + t.amount + '">להחזיר את החיוב ללקוח</button>' : '') + '</div></div>';
       }).join('');
     });
   });
 }
 $('mineList').addEventListener('click', function (e) {
+  var k = e.target.closest('[data-back]');
+  if (k) {
+    if (k.dataset.back) { history.replaceState(null, '', '#refund=' + k.dataset.back); rfDeep(); history.replaceState(null, '', location.pathname + location.search); }
+    else { $('toRefund').click(); $('rfQ').value = k.dataset.amt; }  // a link payment: the refund list opens, narrowed to this amount
+    return;
+  }
   var b = e.target.closest('[data-cancel]'); if (!b) return;
   if (!confirm('לבטל את הרישום? רק אם הלקוח באמת לא שילם.')) return;
   sb.from('crm_takings').update({ cancelled_at: new Date().toISOString(), cancelled_by: me.email, cancel_note: 'הלקוח לא שילם בלינק' }).eq('id', b.dataset.cancel).then(function (r) {
