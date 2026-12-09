@@ -898,7 +898,8 @@ function route() {
   var h = location.hash.replace(/^#/, '').split('/'), v = h[0] || (!WALL && innerWidth < 1024 ? 'home' : 'chats'), arg = h[1];
   if (v === 'home' && WALL) v = 'chats';
   if (v === 'chat' && arg) { openChat(arg); setView('chat'); }
-  else if (v === 'card' && arg) { openCard(arg); setView('card'); }
+  /* index.html#card/<tail9>/<receipt|invoice>:<doc> (from documents.html) opens the card and that Priority copy over it */
+  else if (v === 'card' && arg) { var pd = /^(receipt|invoice):(.+)$/.exec(decodeURIComponent(h[2] || '')); cardDoc = pd ? { t9: arg, kind: pd[1], doc: pd[2] } : null; openCard(arg); setView('card'); }
   else if (v === 'today') { setView('today'); loadToday(); }
   else if (v === 'home') { setView('home'); loadHome(); }
   else if (v === 'search') { setView('search'); setTimeout(function () { $('q2').focus(); }, 50); }
@@ -1454,12 +1455,14 @@ function callSend(payload) {
 }
 
 /* ---------- customer card ---------- */
+var cardDoc = null;
 function openCard(t9) {
   curTail = t9; $('cardBody').innerHTML = '<div class="empty">טוען…</div>';
   sb.rpc('crm_card', { p_tail9: t9 }).then(function (r) {
     if (r.error || !r.data) { $('cardBody').innerHTML = '<div class="empty">לא נמצא</div>'; return; }
     card = r.data; renderCard();
     sb.rpc('crm_log', { p_action: 'card_view', p_tail9: t9 });
+    if (cardDoc && cardDoc.t9 === t9) { var d = cardDoc; cardDoc = null; history.replaceState(null, '', '#card/' + t9); openPrioDoc(d.kind, d.doc); }
   });
 }
 function renderCard() {
@@ -3026,6 +3029,6 @@ $('pushX').addEventListener('click', function () { $('pushBar').classList.add('h
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>

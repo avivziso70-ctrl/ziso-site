@@ -334,7 +334,31 @@ body.station .clock{display:block;font-family:var(--display);font-size:30px;line
 body.station .brand{gap:14px}
 body.station .hello h1{font-size:32px}
 body.station .quick{display:block;margin:0 0 28px}
+/* Aviv 9.12.2026 (Shir's iPhone): on a phone or tablet the same quick actions sit above the chat as one row of big round
+   buttons, only the ones this person uses, the till first. The chat no longer hides every other screen. */
+body:not(.station) .quick.qrow{display:block;width:100%;margin:0 0 16px}
+.quick.qrow .h{display:none}
+.qa[hidden]{display:none}
+.quick.qrow .qgrid{display:flex;gap:8px;justify-content:space-between}
+.quick.qrow .qa{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:6px;min-height:88px;padding:10px 4px;font-size:14px;text-align:center}
+.quick.qrow .qa .glaze{width:46px;height:46px}
+.quick.qrow .qa[data-k="kupa"]{background:var(--green-soft);border-color:var(--green)}
+@media (prefers-reduced-motion:no-preference){.quick.qrow .qa{animation:qIn .32s cubic-bezier(.2,.8,.2,1) both}.quick.qrow .qa:nth-child(2){animation-delay:.04s}.quick.qrow .qa:nth-child(3){animation-delay:.08s}.quick.qrow .qa:nth-child(4){animation-delay:.12s}.quick.qrow .qa:nth-child(5){animation-delay:.16s}@keyframes qIn{from{opacity:0;transform:translateY(6px)}}}
 .qgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+/* the four customer documents (Aviv 9.12.2026): one strip, four steps joined by arrows, right to left like the sale itself */
+.dflow{display:grid;grid-template-columns:repeat(4,1fr);width:100%;container-type:inline-size;margin:0 0 16px;border:1px solid var(--grout);border-radius:var(--r);background:var(--tile)}
+.dflow a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:86px;padding:10px 2px;font-weight:700;font-size:14px;line-height:1.15;text-align:center;transition:background .16s,transform .1s}
+.dflow a:first-child{border-radius:0 var(--r) var(--r) 0}.dflow a:last-child{border-radius:var(--r) 0 0 var(--r)}
+.dflow a+a{border-inline-start:1px solid var(--grout)}
+.dflow a:hover{background:var(--tile-2)}.dflow a:active{transform:scale(.97);background:#eaeeef}
+.dflow .glaze{width:44px;height:44px;border-radius:12px}.dflow .glaze .ic{width:24px;height:24px}
+.dflow .ar{position:absolute;left:-11px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--tile);border:1px solid var(--grout);display:grid;place-items:center;color:var(--mute);z-index:1}
+.dflow .ar .ic{width:14px;height:14px}
+@container (min-width:640px){.dflow a{flex-direction:row;gap:12px;min-height:72px;font-size:18px}}
+body.station .dflow{grid-template-columns:repeat(2,1fr);margin:0 0 20px}
+body.station .dflow [data-m]{display:none}body.station .dflow a:nth-child(2){border-radius:var(--r) 0 0 var(--r)}body.station .dflow a:nth-child(2) .ar{display:none}
+body.station .dflow a{font-size:21px;min-height:84px}
+@media (prefers-reduced-motion:no-preference){.dflow a{animation:qIn .32s cubic-bezier(.2,.8,.2,1) both}.dflow a:nth-child(2){animation-delay:.04s}.dflow a:nth-child(3){animation-delay:.08s}.dflow a:nth-child(4){animation-delay:.12s}}
 .qa{display:flex;align-items:center;gap:12px;min-height:84px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--grout);background:var(--tile);font-weight:700;font-size:19px;line-height:1.2;transition:background .16s,transform .1s;text-align:start;cursor:pointer}
 .qa:hover{background:var(--tile-2)}
 .qa:active{transform:scale(.98);background:#eaeeef}
@@ -350,13 +374,16 @@ body.station .quick{display:block;margin:0 0 28px}
   #homeView{display:flex;flex-direction:column}
   #homeView .cols,#homeView .cols>div,#homeView .cols>aside{display:contents}
   #homeView>#results{order:-3}
+  #homeView>.quick.qrow{order:-3}
+  #homeView>.dflow{order:-4}
   #homeView .cols>div>section:first-child{order:-2;margin-bottom:20px}
   #homeView>.chathome{order:-1;height:max(420px,calc(100dvh - 190px))}
 }
 @media (min-width:1024px){
   #homeView{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);column-gap:32px;align-items:start}
   #homeView>*{grid-column:2}
-  #homeView>.chathome{grid-column:1;grid-row:1 / span 6;position:sticky;top:16px;height:max(480px,calc(100dvh - 260px));max-height:none;margin:0}
+  #homeView>.dflow{grid-column:1 / -1;margin-bottom:20px}
+  #homeView>.chathome{grid-column:1;grid-row:2 / span 6;position:sticky;top:16px;height:max(480px,calc(100dvh - 260px));max-height:none;margin:0}
   #homeView .cols{grid-template-columns:1fr;gap:24px}
   #homeView .doors{grid-template-columns:repeat(2,1fr)}
 }
@@ -473,6 +500,13 @@ body.station .acctb{display:none}
 
   <div id="app" class="hidden">
     <div id="homeView">
+    <!-- Aviv 9.12.2026: the four customer documents at the very top, in the order a sale moves (documents.html) -->
+    <nav class="dflow" id="dflow" aria-label="מסמכים ללקוח">
+      <a href="documents.html#quotes" style="--g:var(--g-price)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-deal"/></svg></span>הצעת מחיר<span class="ar" aria-hidden="true"><svg class="ic"><use href="#i-go"/></svg></span></a>
+      <a href="documents.html#orders" style="--g:var(--g-deal)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg></span>הזמנה<span class="ar" aria-hidden="true"><svg class="ic"><use href="#i-go"/></svg></span></a>
+      <a href="documents.html#invoices" data-m="1" style="--g:var(--g-inv)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-inv"/></svg></span>חשבונית מס<span class="ar" aria-hidden="true"><svg class="ic"><use href="#i-go"/></svg></span></a>
+      <a href="documents.html#receipts" data-m="1" style="--g:var(--g-kupa)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg></span>קבלה</a>
+    </nav>
     <section class="chathome" id="chatHome" data-ask-inline aria-label="הצ׳אט עם קלוד: כותבים, מדברים או מצלמים, וקלוד עושה"></section>
     <section id="results" class="hidden" aria-live="polite">
       <div class="h"><h2>תוצאות</h2><span class="n" id="resN"></span></div>
@@ -482,11 +516,11 @@ body.station .acctb{display:none}
     <section class="quick" id="quick" aria-labelledby="hQuick">
       <div class="h"><h2 id="hQuick">פעולות מהירות</h2></div>
       <nav class="qgrid" aria-labelledby="hQuick">
-        <a class="qa" href="kupa.html"><span class="glaze" style="--g:var(--g-kupa)"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg></span>קופה</a>
-        <a class="qa" href="order.html?new=1"><span class="glaze" style="--g:var(--g-deal)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span>הזמנה חדשה</a>
-        <a class="qa" href="prices.html"><span class="glaze" style="--g:var(--g-price)"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>מחירון ספקים</a>
-        <a class="qa" href="receive.html"><span class="glaze" style="--g:var(--g-recv)"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg></span>הגיעה סחורה</a>
-        <a class="qa" href="index.html?wall=1#chats"><span class="glaze" style="--g:var(--g-crm)"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span>וואטסאפ ולקוחות</a>
+        <a class="qa" href="kupa.html" data-k="kupa" data-s="קופה"><span class="glaze" style="--g:var(--g-kupa)"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg></span>קופה</a>
+        <a class="qa" href="order.html?new=1" data-k="deals" data-s="הזמנה חדשה"><span class="glaze" style="--g:var(--g-deal)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span>הזמנה חדשה</a>
+        <a class="qa" href="prices.html" data-k="price" data-s="מחירון"><span class="glaze" style="--g:var(--g-price)"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>מחירון ספקים</a>
+        <a class="qa" href="receive.html" data-k="recv" data-s="הגיעה סחורה"><span class="glaze" style="--g:var(--g-recv)"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg></span>הגיעה סחורה</a>
+        <a class="qa" href="index.html?wall=1#chats" data-k="crm" data-s="וואטסאפ"><span class="glaze" style="--g:var(--g-crm)"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span>וואטסאפ ולקוחות</a>
       </nav>
     </section>
 
@@ -733,6 +767,17 @@ function liveLine(k) {
   if (k === 'kupa' && D.takes.length) return [cnt(D.takes.length, 'תשלום אחד מחכה לקבלה', 'תשלומים מחכים לקבלה'), 1];
   return [DOORS[k].ln, 0];
 }
+function drawQuick() {
+  if (STATION) return;
+  var q = $('quick'), set = SETS[role()] || [], ch = $('chatHome');
+  if (q.nextElementSibling !== ch) ch.parentNode.insertBefore(q, ch);
+  q.classList.add('qrow');
+  Array.prototype.forEach.call(q.querySelectorAll('.qa'), function (a) {
+    /* "הזמנה חדשה" lives in the documents strip above (הזמנה, then the first big button), so the row keeps one door per job */
+    a.hidden = set.indexOf(a.dataset.k) < 0 || a.dataset.k === 'deals';
+    var t = a.lastChild; if (t && t.nodeType === 3) t.textContent = a.dataset.s;
+  });
+}
 function drawDoors() {
   var r = role(), keep = function (k) { return !STATION || (!NOMONEY[k] && !INQUICK[k]); }, set = SETS[r].filter(keep), rest = REST[r].filter(keep), n = set.length;
   $('doors').dataset.odd = n % 2 ? '1' : '0'; $('doors').dataset.r3 = String(n % 3);
@@ -764,7 +809,7 @@ function draw() {
   var r = role(), as = isOwner() && r !== 'owner' ? AS.filter(function (a) { return a[0] === r; })[0][1] : '', name = mine.name || '';
   $('greet').textContent = greet() + (name ? ', ' + name : ''); $('day').textContent = dayLine();
   $('asNote').classList.toggle('hidden', !as || STATION); $('asNote').textContent = as ? 'מוצג עכשיו הבית של ' + as + '. חזרה לבית שלי' : '';
-  drawNeed(); drawDoors(); drawRecent();
+  drawQuick(); drawNeed(); drawDoors(); drawRecent();
   $('upd').textContent = 'מתעדכן לבד כל דקה. עודכן ב-' + timeOf(D.at);
   $('as').classList.toggle('hidden', !isOwner() || STATION);
   if (STATION) stationDraw();
@@ -1200,6 +1245,13 @@ function selfCheck() {
     reloading = true; location.reload();
   }).catch(function () {});
 }
+if (!STATION) {
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 30 * 60000 && !$('q').value.trim()) location.reload();
+  });
+}
 if (STATION) {
   var cv = $('cover');
   cv.addEventListener('pointerdown', function (e) { e.preventDefault(); if (cvMode === 'idle') return; cv.classList.add('holding'); cvHold = setTimeout(function () { cv.classList.remove('holding'); coverSet(false); }, 1000); });
@@ -1252,6 +1304,6 @@ document.addEventListener('visibilitychange', function () {
 });
 })();
 </script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>
