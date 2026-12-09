@@ -1388,8 +1388,11 @@ function payFn(body) {
     return fetch(FN + 'crm-pay', { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }).then(function (r) { return r.json(); });
 }
+/* Aviv 9.12.2026: a payment link goes out with the option to rate us. One short line under the link, to every customer
+   alike (no sorting by how happy they were, nothing offered in return); /rate/ holds the Google and Facebook doors. */
+var RATE_LINE = '\nנהניתם מהשירות? נשמח לדירוג קצר: https://www.zisoceramics.com/rate/';
 function payText(amount, link) {
-  return (amount ? 'סכום לתשלום: ' + money(amount) + '\n' : '') + 'לתשלום מאובטח בכרטיס אשראי, דרך טרנזילה:\n' + link + '\nאחרי התשלום תקבלו מאיתנו אישור. לשאלות: 050-4770040';
+  return (amount ? 'סכום לתשלום: ' + money(amount) + '\n' : '') + 'לתשלום מאובטח בכרטיס אשראי, דרך טרנזילה:\n' + link + '\nאחרי התשלום תקבלו מאיתנו אישור. לשאלות: 050-4770040' + RATE_LINE;
 }
 function putDraft(t) { var d = $('draft'); d.value = (d.value ? d.value + '\n' : '') + t; d.focus(); autosize(); saveDraft(); }
 // Aviv only: read-only auth check, then one ₪1 request to his own email. Nothing goes into a customer chat.
