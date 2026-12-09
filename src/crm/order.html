@@ -326,6 +326,11 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
       <p id="docMsg" role="status" aria-live="polite" style="margin:8px 0 0"></p>
     </div></details>
 
+    <details class="sec" id="secQt"><summary>הצעת מחיר ללקוח</summary><div class="bd">
+      <p class="mute" style="margin-top:0">דף מסודר ללקוח: תיאור כל מוצר, כמות ומחיר, סה"כ עם מע"מ והדמיה תלת ממדית. בלי מק"טים, בלי עלות ובלי שם ספק. הלקוח יכול לאשר בלחיצה או לשמור כ-PDF.</p>
+      <div class="row"><a class="btn brass" id="qtWa" target="_blank" rel="noopener" href="#">לשלוח הצעת מחיר בוואטסאפ</a><a class="btn" id="qtOpen" target="_blank" rel="noopener" href="#">לראות ולהדפיס</a></div>
+      <p class="err" id="qtErr" role="status"></p>
+    </div></details>
     <details class="sec" id="secSh"><summary>הדף של הלקוח <span class="mute small" id="shSum"></span></summary><div class="bd">
       <p class="mute" style="margin-top:0">קישור אישי ללקוח: מצב כל מוצר, מועדים, תשלומים ומסמכים, מתעדכן לבד. הלקוח לא רואה עלות, רווח או שם ספק. בכניסה הוא מקליד את 4 הספרות האחרונות של הטלפון שלו.</p>
       <div id="shOff"><button class="btn brass" id="shMake" type="button">יצירת קישור ללקוח</button> <span class="err" id="shErr" role="status"></span></div>
@@ -1493,15 +1498,36 @@ Object.keys(NOTE_CHIPS).forEach(function (id) {
   });
   $($(id).dataset.into).addEventListener('input', function () { clearTimeout(noteChips.t); noteChips.t = setTimeout(noteChips, 400); });
 });
-$('shMake').addEventListener('click', function () {
-  if (!deal.customer_tail9) { $('shErr').textContent = 'קודם בוחרים לקוח מכרטיס לקוח, עם טלפון.'; $('cuQ').focus(); return; }
+function makeToken() {
+  if (deal.share_token) return flush().then(function () { return deal.share_token; });
   var a = new Uint8Array(18); crypto.getRandomValues(a);
   var tok = btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_');
-  flush().then(function () { return sb.from('crm_deals').update({ share_token: tok, shared_at: new Date().toISOString(), shared_by: me.email }).eq('id', deal.id).is('share_token', null).select('share_token').maybeSingle(); }).then(function (r) {
-    if (r.error || !r.data) { $('shErr').textContent = 'לא הצליח ליצור קישור. נסו שוב.'; return; }
-    deal.share_token = r.data.share_token; drawShare();
+  return flush().then(function () { return sb.from('crm_deals').update({ share_token: tok, shared_at: new Date().toISOString(), shared_by: me.email }).eq('id', deal.id).is('share_token', null).select('share_token').maybeSingle(); }).then(function (r) {
+    if (r.error || !r.data) throw new Error('token');
+    deal.share_token = r.data.share_token; drawShare(); return deal.share_token;
   });
+}
+$('shMake').addEventListener('click', function () {
+  if (!deal.customer_tail9) { $('shErr').textContent = 'קודם בוחרים לקוח מכרטיס לקוח, עם טלפון.'; $('cuQ').focus(); return; }
+  makeToken().catch(function () { $('shErr').textContent = 'לא הצליח ליצור קישור. נסו שוב.'; });
 });
+/* ---------- the quote (Aviv 9.12.2026: "הצעת מחיר" everywhere; standing rule 28.11: never SKUs). The quote page reads the same
+   personal link as the customer's page, so making a quote opens the link when there is none yet. ---------- */
+var QT = 'https://www.zisoceramics.com/my/quote.html#';
+function qtGo(e, wa) {
+  e.preventDefault(); $('qtErr').textContent = '';
+  if (!deal.customer_tail9) { $('qtErr').textContent = 'קודם בוחרים לקוח עם טלפון.'; $('cuQ').focus(); return; }
+  if (!(deal.lines || []).length) { $('qtErr').textContent = 'קודם מוסיפים מוצרים להצעה.'; return; }
+  var w = window.open('', '_blank');   // opened inside the tap, so the phone does not block it
+  makeToken().then(function (tok) {
+    var url = QT + tok, first = String(deal.customer_name || '').trim().split(/\s+/)[0];
+    if (wa) sb.from('crm_customers').update({ quote_at: new Date().toISOString(), quote_by: me.email }).eq('tail9', deal.customer_tail9).then(function () {});
+    var to = wa ? 'https://wa.me/972' + deal.customer_tail9 + '?text=' + encodeURIComponent('שלום' + (first ? ' ' + first : '') + ', כאן זיסו קרמיקה. הצעת המחיר שלך מוכנה, עם הדמיה של החדר: ' + url + '\nבכניסה מקלידים את 4 הספרות האחרונות של הטלפון.') : url;
+    if (w) w.location.href = to; else location.href = to;
+  }).catch(function () { if (w) w.close(); $('qtErr').textContent = 'לא הצלחתי להכין את ההצעה. לנסות שוב.'; });
+}
+$('qtWa').addEventListener('click', function (e) { qtGo(e, true); });
+$('qtOpen').addEventListener('click', function (e) { qtGo(e, false); });
 var shArm = 0;
 $('shOff2').addEventListener('click', function () {
   var b = $('shOff2');

@@ -132,6 +132,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 .kind svg{width:46px;height:46px;flex:none;overflow:visible}
 .kind[aria-pressed="true"]{box-shadow:0 0 0 3px var(--brass-soft)}
 #physWrap{margin-top:12px}
+#rfGoods.bad .opt[aria-pressed="false"]{border-color:var(--red);background:var(--red-soft)}
 #physWrap .opt{font-size:18px}
 #cardNow[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion: no-preference){
@@ -363,6 +364,15 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     <h2 id="hRf">כמה להחזיר?</h2>
     <p id="rfPick" class="muted small"></p>
     <div class="amt" style="margin-top:10px"><span aria-hidden="true">₪</span><input id="rfAmount" inputmode="decimal" autocomplete="off" aria-label="סכום להחזרה" aria-describedby="eRf"></div>
+    <div id="rfGoods" class="hidden pop" style="margin-top:14px">
+      <div class="sub" id="hRfGoods">הלקוח לקח סחורה בתשלום הזה. הסחורה הוחזרה?</div>
+      <p class="muted small" id="rfGoodsWhat" style="margin:0 0 8px"></p>
+      <div class="grid2" role="group" aria-labelledby="hRfGoods" style="grid-template-columns:repeat(3,1fr)">
+        <button type="button" class="opt" data-rg="כן" aria-pressed="false">כן, הכול</button>
+        <button type="button" class="opt" data-rg="חלק" aria-pressed="false">חלק</button>
+        <button type="button" class="opt" data-rg="לא" aria-pressed="false">לא</button>
+      </div>
+    </div>
     <label for="rfReason" style="margin-top:14px">למה מחזירים? (חובה)</label>
     <textarea id="rfReason" placeholder="למשל: הלקוח החזיר 2 ברזים, אריח פגום" aria-describedby="eRf"></textarea>
     <div class="err" id="eRf" role="alert"></div>
@@ -931,13 +941,27 @@ $('rfList').addEventListener('click', function (e) {
   var left = Math.round((rf.pick.amount - rf.pick.refunded) * 100) / 100;
   $('rfPick').textContent = 'תשלום של ' + money(rf.pick.amount) + ' מ-' + dmy(rf.pick.day) + ' בשעה ' + rf.pick.time + (rf.pick.name ? ' · ' + rf.pick.name : '') + '. אפשר להחזיר עד ' + money(left) + '.';
   $('rfAmount').value = String(left); $('eRf').textContent = ''; rfShow('bRf'); $('rfAmount').focus();
+  rfGoodsFor(rf.pick);
 });
+/* Aviv 9.12.2026: a refund must say whether goods came back, but only when the customer took goods with that payment
+   (the till row tied to this exact terminal charge says so). Money for goods not supplied yet needs no such question. */
+rf.goods = null; rf.took = false;
+function rfGoodsFor(t) {
+  rf.goods = null; rf.took = false; press('[data-rg]', 'data-rg', ''); $('rfGoods').classList.add('hidden'); $('rfGoods').classList.remove('bad');
+  if (!t || !t.index) return;
+  sb.from('crm_takings').select('goods_taken,goods').eq('tz_day', t.day).eq('tz_index', String(t.index)).is('cancelled_at', null).limit(1).then(function (r) {
+    var x = (r.data || [])[0]; if (!x || !x.goods_taken || rf.pick !== t) return;
+    rf.took = true; $('rfGoodsWhat').textContent = x.goods ? 'נלקח: ' + x.goods : ''; $('rfGoods').classList.remove('hidden');
+  });
+}
+document.querySelectorAll('[data-rg]').forEach(function (b) { b.addEventListener('click', function () { rf.goods = b.dataset.rg; press('[data-rg]', 'data-rg', rf.goods); $('rfGoods').classList.remove('bad'); $('eRf').textContent = ''; }); });
 $('rfAmount').addEventListener('input', function () { this.value = this.value.replace(/[^\d.,]/g, ''); $('eRf').textContent = ''; });
 $('rfNext').addEventListener('click', function () {
   var a = Math.round(Number($('rfAmount').value.replace(',', '.')) * 100) / 100, left = Math.round((rf.pick.amount - rf.pick.refunded) * 100) / 100;
   var why = $('rfReason').value.trim();
   if (!(a >= 1)) { $('eRf').textContent = 'סכום לא תקין'; return; }
   if (a > left) { $('eRf').textContent = 'אפשר להחזיר עד ' + money(left); return; }
+  if (rf.took && !rf.goods) { $('eRf').textContent = 'לבחור: הסחורה הוחזרה?'; $('rfGoods').classList.add('bad'); return; }
   if (why.length < 3) { $('eRf').textContent = 'צריך לכתוב למה מחזירים'; return; }
   if (rf.st && rf.st.ok && !((rf.st.on || rf.st.owner) && rf.st.ready)) { $('eRf').textContent = $('rfOff').textContent || 'ההחזרים עוד לא הופעלו'; return; }
   rf.amount = a;
@@ -948,7 +972,7 @@ $('rfNext').addEventListener('click', function () {
 $('rfBack').addEventListener('click', function () { rfShow('bRf'); });
 $('rfDo').addEventListener('click', function () {
   if (rf.busy) return; rf.busy = true; var btn = this; btn.disabled = true; btn.textContent = 'מחזיר…';
-  fn('crm-refund', { action: 'refund', day: rf.pick.day, index: rf.pick.index, amount: rf.amount, reason: $('rfReason').value.trim() }).then(function (j) {
+  fn('crm-refund', { action: 'refund', day: rf.pick.day, index: rf.pick.index, amount: rf.amount, reason: (rf.took ? 'סחורה הוחזרה: ' + rf.goods + '. ' : '') + $('rfReason').value.trim() }).then(function (j) {
     rfShow('bRfDone');
     $('rfIcon').textContent = j.ok ? '✓' : '!';
     $('rfDoneT').textContent = j.ok ? 'הוחזרו ' + money(j.amount) + ' לכרטיס' : j.unknown ? 'לא ברור אם הזיכוי עבר' : 'הזיכוי לא בוצע';
