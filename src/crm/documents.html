@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>מסמכים · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>
+/* "מסמכים" (Aviv 9.12.2026: "הצעת מחיר - הזמנה - חשבוניות מס - קבלות - שהכל יהיה זורם פשוט ואינטואיטיבי").
+   One screen, the four customer documents in the order a sale moves: a quote, an order, a tax invoice, a receipt.
+   A tap on a step shows its latest documents (ours and Priority's together), typing narrows them, a tap on a document
+   opens it where it can be sent to the customer. Until 1.1.2027 tax invoices and receipts are issued in Priority only;
+   this screen finds them and sends a copy, it never issues one. The main office PC (customer-visible) shows only
+   quotes and orders, without sums. Same tokens as cheques.html. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;
+  --g-qt:#56497f;--g-deal:#a8503a;--g-inv:#8a5a2b;--g-rc:#47734a;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid var(--brass)}
+main{max-width:760px;margin:0 auto;display:grid;gap:14px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 6px;max-width:760px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header [data-zn]{margin-inline-start:auto}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:54px}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:20px;min-height:60px;width:100%;border-radius:14px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+
+/* the four steps of a sale, one row, joined by arrows (right to left) */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:sticky;top:0;z-index:3;background:var(--wall);padding:8px 0 10px;margin:0}
+.flow.two{grid-template-columns:repeat(2,1fr)}
+.step{position:relative;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;padding:10px 4px;border-radius:var(--r);
+  border:2px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:15px;line-height:1.15;text-align:center;cursor:pointer;text-decoration:none}
+.step .gl{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--g) 14%,#fff);color:var(--g);transition:background .18s,color .18s}
+.step svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.step:not(:last-child)::after{content:"";position:absolute;left:-10px;top:50%;width:8px;height:8px;margin-top:-5px;border-left:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);opacity:.55}
+.step[aria-selected="true"]{border-color:var(--g);background:color-mix(in srgb,var(--g) 9%,#fff);box-shadow:inset 0 -4px 0 var(--g)}
+.step[aria-selected="true"] .gl{background:var(--g);color:#fff}
+@media (hover:hover){.step:hover{border-color:color-mix(in srgb,var(--g) 55%,var(--line))}}
+@media (min-width:640px){.step{flex-direction:row;font-size:18px;min-height:72px;gap:10px}}
+
+.act{display:grid;gap:8px}
+.hint{font-size:16px;color:var(--mute);background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:10px 12px}
+.find{position:relative}
+.find svg{position:absolute;inset-inline-start:14px;top:16px;width:22px;height:22px;fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linecap:round}
+.find input{padding-inline-start:46px}
+
+.list{display:grid;gap:8px}
+.day{font-size:15px;font-weight:700;color:var(--mute);margin:6px 2px 0}
+.doc{font:inherit;color:inherit;text-align:start;width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;min-height:64px;padding:10px 14px;
+  border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+@media (hover:hover){.doc:hover{background:#f6f8f8}}
+.doc b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .meta{grid-column:1;font-size:15px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.doc .meta bdi{direction:ltr}
+.doc .amt{grid-row:1/3;grid-column:2;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;text-align:end}
+.doc .amt small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.chip{font-size:13px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--graphite);color:var(--mute)}
+.chip.g{background:var(--green-soft);color:var(--green)}.chip.a{background:var(--amber-soft);color:var(--amber)}.chip.r{background:var(--red-soft);color:var(--red)}.chip.b{background:var(--brass-soft);color:var(--brass)}
+.empty{text-align:center;color:var(--mute);padding:22px 8px}
+.sk{height:64px;border-radius:12px;background:linear-gradient(90deg,#e3e7e9,#f1f3f4,#e3e7e9);background-size:200% 100%}
+.more{font:inherit;font-weight:700;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.toast{position:fixed;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:#23282c;color:#f4f1ea;border-radius:12px;padding:12px 16px;font-weight:600;z-index:9;text-align:center}
+@media (prefers-reduced-motion:no-preference){
+  .sk{animation:sk 1.2s linear infinite}@keyframes sk{to{background-position:-200% 0}}
+  .list .doc{animation:dIn .26s cubic-bezier(.2,.7,.2,1) both}.list .doc:nth-child(2){animation-delay:.02s}.list .doc:nth-child(3){animation-delay:.04s}.list .doc:nth-child(4){animation-delay:.06s}.list .doc:nth-child(5){animation-delay:.08s}.list .doc:nth-child(n+6){animation-delay:.1s}
+  @keyframes dIn{from{opacity:0;transform:translateY(6px)}}
+  .act>*{animation:dIn .22s ease-out both}
+  .step{transition:border-color .18s,background-color .18s,transform .1s}.step:active,.doc:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-qt" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12.5h3.5M9 16h6"/><path d="M14.5 10.5l1 1 2-2"/></symbol>
+<symbol id="i-deal" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></symbol>
+<symbol id="i-inv" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+<symbol id="i-rc" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5h.01M17.5 14.5h.01"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>מסמכים</h1><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <h2 style="margin:0">כניסה</h2>
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit">כניסה</button>
+  </form>
+</main>
+
+<main id="app" class="hidden">
+  <nav class="flow" id="flow" role="tablist" aria-label="מסמכים ללקוח לפי סדר המכירה">
+    <button class="step" type="button" role="tab" id="t-quotes" data-t="quotes" style="--g:var(--g-qt)" aria-controls="list"><span class="gl"><svg aria-hidden="true"><use href="#i-qt"/></svg></span>הצעת מחיר</button>
+    <button class="step" type="button" role="tab" id="t-orders" data-t="orders" style="--g:var(--g-deal)" aria-controls="list"><span class="gl"><svg aria-hidden="true"><use href="#i-deal"/></svg></span>הזמנה</button>
+    <button class="step" type="button" role="tab" id="t-invoices" data-t="invoices" style="--g:var(--g-inv)" aria-controls="list"><span class="gl"><svg aria-hidden="true"><use href="#i-inv"/></svg></span>חשבונית מס</button>
+    <button class="step" type="button" role="tab" id="t-receipts" data-t="receipts" style="--g:var(--g-rc)" aria-controls="list"><span class="gl"><svg aria-hidden="true"><use href="#i-rc"/></svg></span>קבלה</button>
+  </nav>
+  <div class="act" id="act"></div>
+  <div class="find"><svg aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="q">לחפש</label>
+    <input type="search" id="q" placeholder="מתחילים להקליד שם או מספר" autocomplete="off" enterkeyhint="search"></div>
+  <section class="list" id="list" role="tabpanel" aria-live="polite" aria-busy="true"></section>
+</main>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var money = function (n) { return '₪' + Number(n || 0).toLocaleString('he-IL', { maximumFractionDigits: 0 }); };
+var STATION = false; try { STATION = localStorage.getItem('zisoStation') === '1'; } catch (e) {}
+var TABS = STATION ? ['quotes', 'orders'] : ['quotes', 'orders', 'invoices', 'receipts'];
+var tab = 'quotes', me = null, rows = [], shown = 30, seq = 0, qT = null;
+var say = function (t) { $('live').textContent = ''; setTimeout(function () { $('live').textContent = t; }, 50); };
+function toast(t) { var el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.add('hidden'); }, 3500); }
+
+/* ---------- sign-in: the same staff account as the CRM ---------- */
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; $('loginBtn').disabled = true;
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    $('loginBtn').disabled = false;
+    if (r.error) { $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { $('loginBtn').disabled = false; $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(s) { if (me && me.email === s.user.email) return; me = s.user; $('login').classList.add('hidden'); $('app').classList.remove('hidden'); start(); }
+sb.auth.onAuthStateChange(function (ev, s) { if (s && s.user) signedIn(s); else { me = null; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); } });
+
+/* ---------- the four steps ---------- */
+TABS.length < 4 && ['invoices', 'receipts'].forEach(function (t) { $('t-' + t).remove(); });
+if (TABS.length < 4) $('flow').classList.add('two');
+var ACT = {
+  quotes: '<a class="go" href="order.html?new=1&amp;quote=1"><svg width="22" height="22" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><use href="#i-plus"/></svg>הצעת מחיר חדשה</a>',
+  orders: '<a class="go" href="order.html?new=1"><svg width="22" height="22" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><use href="#i-plus"/></svg>הזמנה חדשה</a>',
+  invoices: '<p class="hint">חשבוניות מס יוצאות כרגע מפריוריטי. כאן מוצאים כל חשבונית ושולחים אותה ללקוח בוואטסאפ בנגיעה.</p>',
+  receipts: '<a class="go" href="kupa.html">לקבל תשלום בקופה</a><p class="hint">קבלות יוצאות כרגע מפריוריטי. כאן מוצאים כל קבלה ושולחים אותה ללקוח בוואטסאפ בנגיעה.</p>'
+};
+function pick(t, focus) {
+  if (TABS.indexOf(t) < 0) t = 'quotes';
+  tab = t; shown = 30;
+  TABS.forEach(function (x) { var b = $('t-' + x); b.setAttribute('aria-selected', x === t ? 'true' : 'false'); b.tabIndex = x === t ? 0 : -1; });
+  $('list').setAttribute('aria-labelledby', 't-' + t);
+  $('act').innerHTML = ACT[t];
+  history.replaceState(null, '', '#' + t);
+  if (focus) $('t-' + t).focus();
+  load();
+}
+$('flow').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) pick(b.dataset.t); });
+$('flow').addEventListener('keydown', function (e) {
+  var i = TABS.indexOf(tab), n = e.key === 'ArrowLeft' ? i + 1 : e.key === 'ArrowRight' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : null;
+  if (n == null) return; e.preventDefault(); pick(TABS[(n + TABS.length) % TABS.length], true);
+});
+$('q').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(load, 260); });
+window.addEventListener('hashchange', function () { var t = location.hash.slice(1); if (t && t !== tab) pick(t); });
+window.crmRefresh = function () { if (me) load(); };
+function start() { pick(location.hash.slice(1) || 'quotes'); }
+
+/* ---------- loading: ours and Priority's, newest first ---------- */
+function clean(q) { return q.replace(/[,()%*\\"'.:]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function skel() { $('list').setAttribute('aria-busy', 'true'); $('list').innerHTML = '<div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>'; }
+function tails(list) {
+  var nos = list.filter(function (r) { return r.cust_no && !r.t9; }).map(function (r) { return r.cust_no; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+  if (!nos.length) return Promise.resolve(list);
+  return sb.from('priority_customers').select('cust_no,tail9').in('cust_no', nos).then(function (r) {
+    var m = {}; (r.data || []).forEach(function (c) { if (c.tail9) m[c.cust_no] = c.tail9; });
+    list.forEach(function (x) { if (!x.t9 && m[x.cust_no]) x.t9 = m[x.cust_no]; }); return list;
+  });
+}
+function load() {
+  var my = ++seq, q = clean($('q').value), like = '%' + q + '%', N = q ? 60 : 50, jobs = [];
+  skel();
+  function prio(table, num, cols) {
+    var s = sb.from(table).select(cols).order('date', { ascending: false }).order(num, { ascending: false }).limit(N);
+    if (q) s = s.or('cust_name.ilike.' + like + ',' + num + '.ilike.' + like);
+    return s;
+  }
+  if (tab === 'quotes') {
+    var cq = sb.from('crm_deals').select('id,deal_no,customer_name,customer_tail9,total_sell,quote_at,seen_at,cancelled_at').not('quote_at', 'is', null).order('quote_at', { ascending: false }).limit(N);
+    if (q) cq = cq.or('customer_name.ilike.' + like + ',deal_no.ilike.' + like);
+    jobs.push(cq.then(function (r) { return (r.data || []).map(function (d) { return { src: 'crm', id: d.id, no: d.deal_no, name: d.customer_name, t9: d.customer_tail9, date: d.quote_at, amt: d.total_sell,
+      chip: d.cancelled_at ? ['r', 'בוטלה'] : d.seen_at ? ['g', 'הלקוח פתח'] : ['b', 'נשלחה בוואטסאפ'] }; }); }));
+    jobs.push(prio('priority_quotes', 'pq', 'pq,cust_no,cust_name,date,status,total').then(function (r) { return (r.data || []).map(function (d) { return { src: 'prio', kind: 'quote', no: d.pq, name: d.cust_name, cust_no: d.cust_no, date: d.date, amt: d.total,
+      chip: d.status === 'אושרה' ? ['g', 'אושרה'] : d.status === 'נשלחה' ? ['b', 'נשלחה'] : ['', d.status || 'טיוטה'] }; }); }));
+  } else if (tab === 'orders') {
+    var co = sb.from('crm_deals').select('id,deal_no,customer_name,customer_tail9,total_sell,status,created_at,cancelled_at').order('created_at', { ascending: false }).limit(N);
+    if (q) co = co.or('customer_name.ilike.' + like + ',deal_no.ilike.' + like);
+    jobs.push(co.then(function (r) { return (r.data || []).map(function (d) { return { src: 'crm', id: d.id, no: d.deal_no, name: d.customer_name || 'בלי לקוח עדיין', t9: d.customer_tail9, date: d.created_at, amt: d.total_sell,
+      chip: d.cancelled_at ? ['r', 'בוטלה'] : d.status === 'ordered' ? ['g', 'הוזמן מהספקים'] : ['a', 'בבנייה'] }; }); }));
+    jobs.push(prio('priority_orders', 'so', 'so,cust_no,cust_name,tail9,date,status,open_total').then(function (r) { return (r.data || []).map(function (d) { return { src: 'prio', kind: 'order', no: d.so, name: d.cust_name, cust_no: d.cust_no, t9: d.tail9, date: d.date, amt: d.open_total, open: true,
+      chip: /נסגר/.test(d.status || '') ? ['g', 'נסגרה'] : ['', d.status || 'פתוחה'] }; }); }));
+  } else if (tab === 'invoices' || tab === 'receipts') {
+    var inv = tab === 'invoices', table = inv ? 'priority_invoices' : 'priority_receipts';
+    jobs.push(prio(table, 'doc', inv ? 'doc,cust_no,cust_name,date,amount' : 'doc,cust_no,cust_name,date,amount,method').then(function (r) { return (r.data || []).map(function (d) { return { src: 'prio', kind: inv ? 'invoice' : 'receipt', no: d.doc, name: d.cust_name, cust_no: d.cust_no, date: d.date, amt: d.amount,
+      chip: d.method ? ['', d.method] : null }; }); }));
+    /* documents issued through SUMIT (none until the move from Priority); drafts are never listed here */
+    var kinds = inv ? ['invoice', 'invoice_receipt', 'credit_invoice', 'credit_invoice_receipt'] : ['receipt', 'credit_receipt'];
+    var sq = sb.from('acc_sales_docs').select('id,kind,customer_name,total,sumit_document_number,download_url,created_at').eq('is_draft', false).eq('status', 'created').in('kind', kinds).order('created_at', { ascending: false }).limit(N);
+    if (q) sq = sq.ilike('customer_name', like);
+    jobs.push(sq.then(function (r) { return (r.data || []).map(function (d) { return { src: 'sumit', no: String(d.sumit_document_number || ''), name: d.customer_name, date: d.created_at, amt: d.total, url: d.download_url,
+      chip: /credit/.test(d.kind) ? ['r', 'זיכוי'] : d.kind === 'invoice_receipt' ? ['g', 'חשבונית מס קבלה'] : null }; }); }));
+  }
+  Promise.all(jobs).then(function (parts) {
+    var all = [].concat.apply([], parts);
+    all.sort(function (a, b) { return String(b.date).slice(0, 10) < String(a.date).slice(0, 10) ? -1 : String(b.date).slice(0, 10) > String(a.date).slice(0, 10) ? 1 : (a.src === 'prio') - (b.src === 'prio'); });
+    return tails(all);
+  }).then(function (all) {
+    if (my !== seq) return;
+    rows = all; draw();
+  }).catch(function () {
+    if (my !== seq) return;
+    $('list').setAttribute('aria-busy', 'false');
+    $('list').innerHTML = '<div class="empty">לא נטען. לבדוק חיבור ולנסות שוב.<br><button class="more" type="button" id="again" style="margin-top:10px;padding:0 18px">לנסות שוב</button></div>';
+    $('again').onclick = load;
+  });
+}
+
+/* ---------- the list, grouped by day ---------- */
+var NAME = { quotes: 'הצעות מחיר', orders: 'הזמנות', invoices: 'חשבוניות מס', receipts: 'קבלות' };
+function ymd(d) { var x = new Date(d); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+function dayName(k) {
+  var t = ymd(new Date()), y = ymd(new Date(Date.now() - 864e5));
+  if (k === t) return 'היום'; if (k === y) return 'אתמול';
+  var p = k.split('-'); return p[2] + '/' + p[1] + (p[0] !== t.slice(0, 4) ? '/' + p[0].slice(2) : '');
+}
+function draw() {
+  var L = $('list'), q = clean($('q').value);
+  L.setAttribute('aria-busy', 'false');
+  if (!rows.length) { L.innerHTML = '<div class="empty">' + (q ? 'לא נמצא. לנסות שם אחר או מספר מסמך.' : 'עוד אין ' + NAME[tab] + '.') + '</div>'; say(q ? 'לא נמצא' : ''); return; }
+  var h = '', last = '';
+  rows.slice(0, shown).forEach(function (r, i) {
+    var k = !r.date ? '' : String(r.date).length > 10 ? ymd(r.date) : String(r.date).slice(0, 10);
+    if (k && k !== last) { h += '<h2 class="day">' + dayName(k) + '</h2>'; last = k; }
+    h += '<button class="doc" type="button" data-i="' + i + '"><b>' + esc(r.name || 'בלי שם') + '</b>' +
+      '<span class="amt">' + (STATION || r.amt == null ? '' : (r.open ? '<small>פתוח</small>' : '') + money(r.amt)) + '</span>' +
+      '<span class="meta">' + (r.no ? '<bdi>' + esc(r.no) + '</bdi>' : '') + (r.chip ? '<span class="chip ' + r.chip[0] + '">' + esc(r.chip[1]) + '</span>' : '') + '</span></button>';
+  });
+  if (rows.length > shown) h += '<button class="more" type="button" id="more">עוד</button>';
+  L.innerHTML = h;
+  if ($('more')) $('more').onclick = function () { shown += 30; draw(); };
+  say(rows.length + ' ' + NAME[tab]);
+}
+$('list').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-i]'); if (!b) return;
+  var r = rows[Number(b.dataset.i)]; if (!r) return;
+  if (r.src === 'crm') { location.href = 'order.html?d=' + r.id + (tab === 'quotes' ? '&quote=1' : ''); return; }
+  if (r.src === 'sumit') { if (/^https:\/\//.test(r.url || '')) window.open(r.url, '_blank', 'noopener'); else toast('הקובץ עוד לא מוכן'); return; }
+  if (!r.t9) { toast('ללקוח הזה אין טלפון בכרטיס, לכן אין לו כרטיס לקוח. מוסיפים טלפון בפריוריטי.'); return; }
+  /* the customer card opens the Priority copy right away, ready to send on WhatsApp */
+  location.href = 'index.html#card/' + r.t9 + (r.kind === 'invoice' || r.kind === 'receipt' ? '/' + r.kind + ':' + encodeURIComponent(r.no) : '');
+});
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=3019"></script>
+</body>
+</html>

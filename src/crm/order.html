@@ -134,6 +134,7 @@ details.sec>.bd{padding:0 16px 16px}
 #bar .in{max-width:980px;margin:0 auto;display:flex;gap:6px 20px;align-items:center;flex-wrap:wrap}
 #bar .k{font-size:12px;color:var(--mute);display:block}#bar .v{font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
 #bar .big .v{font-size:23px}
+#qtBar{display:none}body.qmode #qtBar{display:inline-flex}body.qmode #payBtn{display:none}
 #bar .profit .v{color:var(--green)}#bar .profit.neg .v{color:var(--red)}#bar .due .v{color:var(--amber)}#bar .due.zero .v{color:var(--green)}
 #payBtn{margin-inline-start:auto;min-height:50px;font-size:18px;padding:0 22px}
 .sheet{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -354,6 +355,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
   <div class="cost"><span class="k">עלות לפני מע"מ</span><span class="v" id="bCost">₪0</span></div>
   <div class="cost profit" id="bP"><span class="k">רווח לפני מע"מ</span><span class="v" id="bProfit">₪0</span></div>
   <button class="btn brass" id="payBtn" type="button">קבלת תשלום</button>
+  <button class="btn brass" id="qtBar" type="button">לשלוח הצעת מחיר</button>
 </div></div>
 
 <div class="sheet hidden" id="paySheet" role="dialog" aria-modal="true" aria-labelledby="pTitle"><div class="box">
@@ -426,7 +428,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
 var PO_FN = SB_URL + '/functions/v1/crm-po', PAY_FN = SB_URL + '/functions/v1/crm-pay', VAT = 1.18, CASH_MAX = 6000;
-var session = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
+var session = null, qmode = false, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
@@ -488,7 +490,7 @@ function totals(d) {
   return { cost: r2(cost), sell: r2(sell), profit: r2(rev - cost), pct: cost > 0 ? Math.round((rev - cost) / cost * 100) : 0, unknown: unknown };
 }
 function showList() {
-  deal = null; cust = null; $('v-deal').classList.add('hidden'); $('bar').classList.add('hidden'); $('v-list').classList.remove('hidden'); $('title').textContent = 'הזמנות'; document.body.classList.remove('deal', 'cx'); clearTimeout(adv.t);
+  deal = null; cust = null; $('v-deal').classList.add('hidden'); $('bar').classList.add('hidden'); $('v-list').classList.remove('hidden'); $('title').textContent = 'הזמנות'; qmode = false; document.body.classList.remove('deal', 'cx', 'qmode'); clearTimeout(adv.t);
   history.replaceState(null, '', location.pathname);
   sb.from('crm_deals').select('*').neq('status', 'closed').order('updated_at', { ascending: false }).limit(60).then(function (r) {
     if (r.error) { $('v-list').classList.add('hidden'); $('needDb').classList.remove('hidden'); return; }
@@ -523,8 +525,10 @@ function setDeal(d) {
   deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
   $('v-list').classList.add('hidden'); $('needDb').classList.add('hidden'); $('v-deal').classList.remove('hidden'); $('bar').classList.remove('hidden'); document.body.classList.add('deal');
-  history.replaceState(null, '', '?d=' + d.id);
-  $('title').textContent = 'הזמנה ' + d.deal_no;
+  history.replaceState(null, '', '?d=' + d.id + (qmode ? '&quote=1' : ''));
+  document.body.classList.toggle('qmode', qmode);
+  $('title').textContent = (qmode ? 'הצעת מחיר ' : 'הזמנה ') + d.deal_no;
+  if (qmode) $('secQt').open = true;
   $('mk').value = d.markup == null ? 40 : d.markup; $('q').value = ''; last = []; sres = null; fsup = null; sKey = ''; drawResults();
   loadCust(); drawDv(); drawNotes(); draw(); loadPicPaths(); loadPos(); drawShare(); loadNotes(); loadCases(); loadPa(); loadPays(); loadDlv(); loadDocs(); loadStock(deal.lines.map(function (l) { return l.sku; }));
   advReset(); advLoad(); advSoon(); drawCx();
@@ -1521,13 +1525,20 @@ function qtGo(e, wa) {
   var w = window.open('', '_blank');   // opened inside the tap, so the phone does not block it
   makeToken().then(function (tok) {
     var url = QT + tok, first = String(deal.customer_name || '').trim().split(/\s+/)[0];
-    if (wa) sb.from('crm_customers').update({ quote_at: new Date().toISOString(), quote_by: me.email }).eq('tail9', deal.customer_tail9).then(function () {});
+    if (wa) {
+      var now = new Date().toISOString();
+      sb.from('crm_customers').update({ quote_at: now, quote_by: me.email }).eq('tail9', deal.customer_tail9).then(function () {});
+      /* the documents screen lists the quotes sent from here */
+      sb.from('crm_deals').update({ quote_at: now, quote_by: me.email }).eq('id', deal.id).then(function () {});
+    }
     var to = wa ? 'https://wa.me/972' + deal.customer_tail9 + '?text=' + encodeURIComponent('שלום' + (first ? ' ' + first : '') + ', כאן זיסו קרמיקה. הצעת המחיר שלך מוכנה, עם הדמיה של החדר: ' + url + '\nבכניסה מקלידים את 4 הספרות האחרונות של הטלפון.') : url;
     if (w) w.location.href = to; else location.href = to;
   }).catch(function () { if (w) w.close(); $('qtErr').textContent = 'לא הצלחתי להכין את ההצעה. לנסות שוב.'; });
 }
 $('qtWa').addEventListener('click', function (e) { qtGo(e, true); });
 $('qtOpen').addEventListener('click', function (e) { qtGo(e, false); });
+/* a quote (documents.html "הצעת מחיר חדשה", order.html?quote=1) is an order that starts as a quote: the bar sends it */
+$('qtBar').addEventListener('click', function (e) { qtGo(e, true); });
 var shArm = 0;
 $('shOff2').addEventListener('click', function () {
   var b = $('shOff2');
@@ -1787,15 +1798,16 @@ sessionSure(4).then(function (r) {
     sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; })
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
-    if (id) openDeal(id);
+    var wantQ = /[?&]quote=1/.test(location.search);
+    if (id) { qmode = wantQ; openDeal(id); }
     /* order.html?new=1 (the "הזמנה חדשה" quick action on the home screen) opens a new order right away */
-    else if (/[?&]new=1/.test(location.search)) { showList(); history.replaceState(null, '', 'order.html'); $('newDeal').click(); }
+    else if (/[?&]new=1/.test(location.search)) { showList(); history.replaceState(null, '', 'order.html'); qmode = wantQ; $('newDeal').click(); }
     else showList();
   });
 });
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>

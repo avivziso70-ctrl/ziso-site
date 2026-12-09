@@ -345,6 +345,20 @@ body:not(.station) .quick.qrow{display:block;width:100%;margin:0 0 16px}
 .quick.qrow .qa[data-k="kupa"]{background:var(--green-soft);border-color:var(--green)}
 @media (prefers-reduced-motion:no-preference){.quick.qrow .qa{animation:qIn .32s cubic-bezier(.2,.8,.2,1) both}.quick.qrow .qa:nth-child(2){animation-delay:.04s}.quick.qrow .qa:nth-child(3){animation-delay:.08s}.quick.qrow .qa:nth-child(4){animation-delay:.12s}.quick.qrow .qa:nth-child(5){animation-delay:.16s}@keyframes qIn{from{opacity:0;transform:translateY(6px)}}}
 .qgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+/* the four customer documents (Aviv 9.12.2026): one strip, four steps joined by arrows, right to left like the sale itself */
+.dflow{display:grid;grid-template-columns:repeat(4,1fr);width:100%;container-type:inline-size;margin:0 0 16px;border:1px solid var(--grout);border-radius:var(--r);background:var(--tile)}
+.dflow a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:86px;padding:10px 2px;font-weight:700;font-size:14px;line-height:1.15;text-align:center;transition:background .16s,transform .1s}
+.dflow a:first-child{border-radius:0 var(--r) var(--r) 0}.dflow a:last-child{border-radius:var(--r) 0 0 var(--r)}
+.dflow a+a{border-inline-start:1px solid var(--grout)}
+.dflow a:hover{background:var(--tile-2)}.dflow a:active{transform:scale(.97);background:#eaeeef}
+.dflow .glaze{width:44px;height:44px;border-radius:12px}.dflow .glaze .ic{width:24px;height:24px}
+.dflow .ar{position:absolute;left:-11px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--tile);border:1px solid var(--grout);display:grid;place-items:center;color:var(--mute);z-index:1}
+.dflow .ar .ic{width:14px;height:14px}
+@container (min-width:640px){.dflow a{flex-direction:row;gap:12px;min-height:72px;font-size:18px}}
+body.station .dflow{grid-template-columns:repeat(2,1fr);margin:0 0 20px}
+body.station .dflow [data-m]{display:none}body.station .dflow a:nth-child(2){border-radius:var(--r) 0 0 var(--r)}body.station .dflow a:nth-child(2) .ar{display:none}
+body.station .dflow a{font-size:21px;min-height:84px}
+@media (prefers-reduced-motion:no-preference){.dflow a{animation:qIn .32s cubic-bezier(.2,.8,.2,1) both}.dflow a:nth-child(2){animation-delay:.04s}.dflow a:nth-child(3){animation-delay:.08s}.dflow a:nth-child(4){animation-delay:.12s}}
 .qa{display:flex;align-items:center;gap:12px;min-height:84px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--grout);background:var(--tile);font-weight:700;font-size:19px;line-height:1.2;transition:background .16s,transform .1s;text-align:start;cursor:pointer}
 .qa:hover{background:var(--tile-2)}
 .qa:active{transform:scale(.98);background:#eaeeef}
@@ -361,13 +375,15 @@ body:not(.station) .quick.qrow{display:block;width:100%;margin:0 0 16px}
   #homeView .cols,#homeView .cols>div,#homeView .cols>aside{display:contents}
   #homeView>#results{order:-3}
   #homeView>.quick.qrow{order:-3}
+  #homeView>.dflow{order:-4}
   #homeView .cols>div>section:first-child{order:-2;margin-bottom:20px}
   #homeView>.chathome{order:-1;height:max(420px,calc(100dvh - 190px))}
 }
 @media (min-width:1024px){
   #homeView{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);column-gap:32px;align-items:start}
   #homeView>*{grid-column:2}
-  #homeView>.chathome{grid-column:1;grid-row:1 / span 6;position:sticky;top:16px;height:max(480px,calc(100dvh - 260px));max-height:none;margin:0}
+  #homeView>.dflow{grid-column:1 / -1;margin-bottom:20px}
+  #homeView>.chathome{grid-column:1;grid-row:2 / span 6;position:sticky;top:16px;height:max(480px,calc(100dvh - 260px));max-height:none;margin:0}
   #homeView .cols{grid-template-columns:1fr;gap:24px}
   #homeView .doors{grid-template-columns:repeat(2,1fr)}
 }
@@ -484,6 +500,13 @@ body.station .acctb{display:none}
 
   <div id="app" class="hidden">
     <div id="homeView">
+    <!-- Aviv 9.12.2026: the four customer documents at the very top, in the order a sale moves (documents.html) -->
+    <nav class="dflow" id="dflow" aria-label="מסמכים ללקוח">
+      <a href="documents.html#quotes" style="--g:var(--g-price)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-deal"/></svg></span>הצעת מחיר<span class="ar" aria-hidden="true"><svg class="ic"><use href="#i-go"/></svg></span></a>
+      <a href="documents.html#orders" style="--g:var(--g-deal)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg></span>הזמנה<span class="ar" aria-hidden="true"><svg class="ic"><use href="#i-go"/></svg></span></a>
+      <a href="documents.html#invoices" data-m="1" style="--g:var(--g-inv)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-inv"/></svg></span>חשבונית מס<span class="ar" aria-hidden="true"><svg class="ic"><use href="#i-go"/></svg></span></a>
+      <a href="documents.html#receipts" data-m="1" style="--g:var(--g-kupa)"><span class="glaze"><svg class="ic" aria-hidden="true"><use href="#i-cash"/></svg></span>קבלה</a>
+    </nav>
     <section class="chathome" id="chatHome" data-ask-inline aria-label="הצ׳אט עם קלוד: כותבים, מדברים או מצלמים, וקלוד עושה"></section>
     <section id="results" class="hidden" aria-live="polite">
       <div class="h"><h2>תוצאות</h2><span class="n" id="resN"></span></div>
@@ -750,7 +773,8 @@ function drawQuick() {
   if (q.nextElementSibling !== ch) ch.parentNode.insertBefore(q, ch);
   q.classList.add('qrow');
   Array.prototype.forEach.call(q.querySelectorAll('.qa'), function (a) {
-    a.hidden = set.indexOf(a.dataset.k) < 0;
+    /* "הזמנה חדשה" lives in the documents strip above (הזמנה, then the first big button), so the row keeps one door per job */
+    a.hidden = set.indexOf(a.dataset.k) < 0 || a.dataset.k === 'deals';
     var t = a.lastChild; if (t && t.nodeType === 3) t.textContent = a.dataset.s;
   });
 }
@@ -1280,6 +1304,6 @@ document.addEventListener('visibilitychange', function () {
 });
 })();
 </script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>
