@@ -114,6 +114,16 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   .keys[aria-disabled="true"]{display:none}
   @media (prefers-reduced-motion: no-preference){.key{transition:background .08s,border-color .08s,transform .08s}.key:active{transform:scale(.97)}}
 }
+/* ---------- the steps, numbered in the order they are done ---------- */
+.sl{font-size:22px;font-weight:700}
+.sn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--graphite);color:var(--ink);font-size:16px;font-weight:700;margin-inline-end:10px;vertical-align:2px;font-variant-numeric:tabular-nums}
+.box.ok .sn{background:var(--green);color:#fff}
+/* a step left empty when the button is pressed turns red, with the reason under it */
+.box.bad .sn{background:var(--red);color:#fff}
+.box.bad input:not([readonly]):not(#phone),.box.bad textarea,#phone.bad{border-color:var(--red);background:var(--red-soft)}
+.box.bad .opt[aria-pressed="false"]{border-color:var(--red)}
+.box.bad .err::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-inline-end:8px;vertical-align:2px}
+@media (prefers-reduced-motion: no-preference){.sn{transition:background .2s,color .2s}}
 /* ---------- charging on the counter terminal from this screen (any device) ---------- */
 #cardNow{grid-column:1/-1;order:-2}
 .tn{text-align:center;display:grid;gap:14px;justify-items:center}
@@ -150,33 +160,20 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 
 <main id="form" class="hidden">
   <div class="colA">
-  <section class="box" id="bAmount">
-    <label for="amount" style="font-size:22px">כמה כסף קיבלת?</label>
-    <div class="amt"><span aria-hidden="true">₪</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="eAmount"></div>
-    <div class="locked hidden" id="amtLock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>הסכום הגיע מהמסוף</span></div>
-    <div class="keys" id="keys" role="group" aria-label="מקשי ספרות">
-      <button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button>
-      <button type="button" class="key" data-k="4">4</button><button type="button" class="key" data-k="5">5</button><button type="button" class="key" data-k="6">6</button>
-      <button type="button" class="key" data-k="7">7</button><button type="button" class="key" data-k="8">8</button><button type="button" class="key" data-k="9">9</button>
-      <button type="button" class="key" data-k=".">.</button><button type="button" class="key" data-k="0">0</button><button type="button" class="key back" data-k="back" aria-label="למחוק ספרה">מחיקה</button>
-    </div>
-    <div class="err" id="eAmount" role="alert"></div>
-  </section>
-
   <section class="box" id="bMethod">
-    <h2 id="hMethod">איך שילמו?</h2>
+    <h2 id="hMethod"><span class="sn" aria-hidden="true">1</span>איך משלמים?</h2>
     <div class="grid2" role="group" aria-labelledby="hMethod">
       <button type="button" class="opt" data-method="card" aria-pressed="false">אשראי</button>
       <button type="button" class="opt" data-method="cash" aria-pressed="false">מזומן</button>
       <button type="button" class="opt" data-method="cheque" aria-pressed="false">צ׳ק</button>
-      <button type="button" class="opt" data-method="transfer" aria-pressed="false">העברה / ביט</button>
+      <button type="button" class="opt" data-method="transfer" aria-pressed="false">העברה או ביט</button>
     </div>
     <a class="go line hidden" id="chqLink" href="cheque.html" style="margin-top:10px">לצלם את הצ׳ק, והמערכת תמלא לבד</a>
     <div id="cardHow" class="hidden" style="margin-top:12px">
       <div class="grid2" role="group" aria-label="איך מחייבים את הכרטיס">
-        <button type="button" class="opt hidden" id="cardNow" data-card="card_now" aria-pressed="false">לחייב במסוף עכשיו</button>
-        <button type="button" class="opt" data-card="card_link" aria-pressed="true" style="font-size:17px">לחייב עכשיו בטלפון</button>
-        <button type="button" class="opt" data-card="card_terminal" aria-pressed="false" style="font-size:17px">כבר חייבתי במסוף</button>
+        <button type="button" class="opt hidden" id="cardNow" data-card="card_now" aria-pressed="false">לחייב עכשיו במסוף</button>
+        <button type="button" class="opt" data-card="card_link" aria-pressed="true" style="font-size:17px">לשלוח ללקוח לינק לתשלום</button>
+        <button type="button" class="opt" data-card="card_terminal" aria-pressed="false" style="font-size:17px">כבר חויב במסוף</button>
       </div>
       <div id="term" class="hidden" style="margin-top:14px">
         <div class="termhead"><b id="hTerm">איזה חיוב במסוף?</b><button type="button" class="linkbtn" id="termRe">לרענן</button></div>
@@ -192,11 +189,25 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     </div>
     <div class="err" id="eMethod" role="alert"></div>
   </section>
+
+  <section class="box" id="bAmount">
+    <label for="amount" class="sl"><span class="sn" aria-hidden="true">2</span><span id="lAmount">כמה כסף?</span></label>
+    <div class="amt"><span aria-hidden="true">₪</span><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="eAmount"></div>
+    <div class="locked hidden" id="amtLock"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>הסכום הגיע מהמסוף</span></div>
+    <div class="keys" id="keys" role="group" aria-label="מקשי ספרות">
+      <button type="button" class="key" data-k="1">1</button><button type="button" class="key" data-k="2">2</button><button type="button" class="key" data-k="3">3</button>
+      <button type="button" class="key" data-k="4">4</button><button type="button" class="key" data-k="5">5</button><button type="button" class="key" data-k="6">6</button>
+      <button type="button" class="key" data-k="7">7</button><button type="button" class="key" data-k="8">8</button><button type="button" class="key" data-k="9">9</button>
+      <button type="button" class="key" data-k=".">.</button><button type="button" class="key" data-k="0">0</button><button type="button" class="key back" data-k="back" aria-label="למחוק ספרה">מחיקה</button>
+    </div>
+    <div class="err" id="eAmount" role="alert"></div>
+  </section>
+
   </div>
 
   <div class="colB">
   <section class="box" id="bPayer">
-    <label for="payer" style="font-size:22px">מי שילם?</label>
+    <label for="payer" class="sl"><span class="sn" aria-hidden="true">3</span><span id="lPayer">מי הלקוח?</span></label>
     <div class="chips" id="ppl" role="group" aria-label="לקוחות עם הזמנה פתוחה"></div>
     <input id="payer" autocomplete="off" placeholder="לבחור למעלה, או לכתוב שם" aria-describedby="ePayer">
     <p class="muted" id="pplLine" style="margin-top:8px"></p>
@@ -207,7 +218,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   </section>
 
   <section class="box" id="bReason">
-    <label for="reason" style="font-size:22px">על מה הכסף?</label>
+    <label for="reason" class="sl"><span class="sn" aria-hidden="true">4</span>על מה התשלום?</label>
     <div class="chips" id="dealChips" role="group" aria-label="על ההזמנה"></div>
     <div class="chips" role="group" aria-label="סיבות נפוצות">
       <button type="button" class="chip" data-chip="מקדמה על הזמנה">מקדמה על הזמנה</button>
@@ -220,10 +231,10 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   </section>
 
   <section class="box" id="bGoods">
-    <h2 id="hGoods">הלקוח לקח סחורה?</h2>
+    <h2 id="hGoods"><span class="sn" aria-hidden="true">5</span>הלקוח לוקח סחורה עכשיו?</h2>
     <div class="grid2" role="group" aria-labelledby="hGoods">
-      <button type="button" class="opt" data-goods="yes" aria-pressed="false">כן, לקח</button>
-      <button type="button" class="opt" data-goods="no" aria-pressed="false">לא לקח</button>
+      <button type="button" class="opt" data-goods="yes" aria-pressed="false">כן, לוקח</button>
+      <button type="button" class="opt" data-goods="no" aria-pressed="false">לא</button>
     </div>
     <div id="goodsWrap" class="hidden" style="margin-top:12px">
       <div class="chips" id="leftChips" role="group" aria-label="מה עוד לא נמסר בהזמנה"></div>
@@ -392,13 +403,26 @@ function start() {
     if (r.error) { loginBusy(false); me = null; show('login'); $('loginErr').textContent = 'לא הצלחתי לטעון את החשבון (' + (r.error.message || 'אין חיבור') + '). לנסות שוב.'; return; }
     var mine = (r.data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0];
     if (!mine) { sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
-    loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); pplLoad(''); tnCheck();
+    loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); pplLoad(''); tnCheck(); relabel();
     if (/^#refund/.test(location.hash)) rfDeep();
   });
 }
 
 /* ---------- the form ---------- */
 function press(sel, attr, val) { document.querySelectorAll(sel).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === val)); }); }
+/* the same page charges now, sends a link, or writes down money that already came in: the words follow what is done */
+function mode() { return method !== 'card' ? (method ? 'done' : '') : cardHow === 'card_now' ? 'now' : cardHow === 'card_link' ? 'link' : 'done'; }
+function relabel() {
+  var m = mode(), sum = typedSum(), s = sum >= 1 ? ' ' + money(sum) : '';
+  $('lAmount').textContent = m === 'now' || m === 'link' ? 'כמה לחייב?' : m === 'done' ? 'כמה כסף התקבל?' : 'כמה כסף?';
+  $('lPayer').textContent = m === 'done' ? 'מי שילם?' : m ? 'מי משלם?' : 'מי הלקוח?';
+  if (!busy) $('save').textContent = m === 'now' ? 'לחייב' + s + ' במסוף' : m === 'link' ? (wide ? 'להמשיך לתשלום' : 'ליצור לינק לתשלום') + (s ? ' של' + s : '') : m === 'done' ? (s ? 'לרשום' + s + ' שהתקבלו' : 'לרשום תשלום שהתקבל') : 'שמירה';
+  $('bMethod').classList.toggle('ok', !!method); $('bAmount').classList.toggle('ok', sum >= 1);
+  $('bPayer').classList.toggle('ok', $('payer').value.trim().length >= 2); $('bReason').classList.toggle('ok', $('reason').value.trim().length >= 3);
+  $('bGoods').classList.toggle('ok', goods === 'no' || (goods === 'yes' && $('goods').value.trim().length >= 3));
+}
+document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('#form')) relabel(); });
+document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#form')) setTimeout(relabel, 0); });
 function phoneRule() { $('phoneOpt').textContent = method === 'card' && cardHow === 'card_link' ? '(חובה, ללינק התשלום)' : '(אם יש)'; }
 document.querySelectorAll('[data-method]').forEach(function (b) { b.addEventListener('click', function () {
   method = b.dataset.method; press('[data-method]', 'data-method', method);
@@ -406,7 +430,7 @@ document.querySelectorAll('[data-method]').forEach(function (b) { b.addEventList
 }); });
 document.querySelectorAll('[data-card]').forEach(function (b) { b.addEventListener('click', function () { cardHow = b.dataset.card; press('[data-card]', 'data-card', cardHow); phoneRule(); termSync(); }); });
 press('[data-card]', 'data-card', cardHow);
-if (wide) { document.querySelector('[data-card="card_link"]').textContent = 'לחייב כאן או בלינק'; $('reason').placeholder = 'לבחור למעלה, או לכתוב בקצרה.'; }
+if (wide) { document.querySelector('[data-card="card_link"]').textContent = 'להקליד כרטיס או לשלוח לינק'; $('reason').placeholder = 'לבחור למעלה, או לכתוב בקצרה.'; }
 
 /* ---------- the counter terminal (Aviv 9.12.2026: the till on the office PC works with the physical terminal).
    A charge made on the terminal shows up in Tranzila's own list within seconds. Here it is picked with one tap: the
@@ -527,7 +551,7 @@ $('amount').addEventListener('input', function () { this.value = this.value.repl
 ['payer', 'phone'].forEach(function (id) { $(id).addEventListener('input', function () { clearErr('Payer'); }); });
 $('reason').addEventListener('input', function () { clearErr('Reason'); });
 $('goods').addEventListener('input', function () { clearErr('Goods'); });
-function clearErr(k) { $('e' + k).textContent = ''; $('b' + k).classList.remove('bad'); }
+function clearErr(k) { $('e' + k).textContent = ''; $('b' + k).classList.remove('bad'); if (k === 'Payer') $('phone').classList.remove('bad'); }
 function tail9(p) { p = String(p || '').replace(/\D/g, ''); if (/^972/.test(p)) p = p.slice(3); return p.length >= 9 ? p.slice(-9) : null; }
 function read() {
   var v = {
@@ -541,15 +565,16 @@ function read() {
   var bad = [];
   if (!(v.amount >= 1 && v.amount <= 200000)) bad.push(['Amount', 'לכתוב את הסכום בשקלים.']);
   else if (v.now && v.amount > 50000) bad.push(['Amount', 'במסוף אפשר לחייב עד ₪50,000 בפעם אחת.']);
-  if (!method) bad.push(['Method', 'לבחור איך שילמו.']);
+  if (!method) bad.push(['Method', 'לבחור איך משלמים.']);
   if (v.payer_name.length < 2) bad.push(['Payer', 'לכתוב את שם הלקוח.']);
-  else if (v.phone && !v.tail9) bad.push(['Payer', 'מספר הטלפון קצר מדי.']);
-  else if (v.method === 'card_link' && !v.tail9) bad.push(['Payer', 'כדי לחייב אשראי בטלפון צריך את מספר הטלפון של הלקוח.']);
-  if (v.reason.length < 3) bad.push(['Reason', 'חייבים לכתוב על מה הכסף. בלי זה אי אפשר להוציא קבלה.']);
-  if (!goods) bad.push(['Goods', 'לבחור: לקח סחורה או לא.']);
-  else if (v.goods_taken && v.goods.length < 3) bad.push(['Goods', 'לכתוב איזו סחורה הלקוח לקח.']);
+  else if (v.phone && !v.tail9) bad.push(['Payer', 'מספר הטלפון קצר מדי.', 'phone']);
+  else if (v.method === 'card_link' && !v.tail9) bad.push(['Payer', 'כדי לשלוח לינק לתשלום צריך את מספר הטלפון של הלקוח.', 'phone']);
+  if (v.reason.length < 3) bad.push(['Reason', 'לכתוב על מה התשלום. בלי זה אי אפשר להוציא קבלה.']);
+  if (!goods) bad.push(['Goods', 'לבחור: לוקח סחורה עכשיו או לא.']);
+  else if (v.goods_taken && v.goods.length < 3) bad.push(['Goods', 'לכתוב איזו סחורה הלקוח לוקח.']);
   ['Amount', 'Method', 'Payer', 'Reason', 'Goods'].forEach(clearErr);
-  bad.forEach(function (b) { $('e' + b[0]).textContent = b[1]; $('b' + b[0]).classList.add('bad'); });
+  $('phone').classList.remove('bad');
+  bad.forEach(function (b) { $('e' + b[0]).textContent = b[1]; $('b' + b[0]).classList.add('bad'); if (b[2]) $(b[2]).classList.add('bad'); });
   if (bad.length) { $('b' + bad[0][0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); say(bad[0][1]); return null; }
   return v;
 }
@@ -586,7 +611,7 @@ $('save').addEventListener('click', function () {
     pending = null; finish(v, link);
   }).catch(function (e) {
     $('eSave').textContent = 'לא נשמר. לבדוק שיש קליטה ולנסות שוב. (' + (e.message || e) + ')'; say('לא נשמר');
-  }).then(function () { busy = false; $('save').disabled = false; $('save').textContent = 'שמירה'; });
+  }).then(function () { busy = false; $('save').disabled = false; $('save').textContent = 'שמירה'; relabel(); });
 });
 function finish(v, link) {
   show('after');
@@ -647,7 +672,7 @@ $('again').addEventListener('click', function () {
   press('[data-method]', 'data-method', ''); press('[data-goods]', 'data-goods', ''); press('[data-card]', 'data-card', cardHow);
   $('cardHow').classList.add('hidden'); $('goodsWrap').classList.add('hidden'); phoneRule();
   pick = null; pplLoad('');
-  show('form'); loadMine();
+  show('form'); loadMine(); relabel();
 });
 
 /* ---------- charge on the counter terminal from this screen, on any device (Aviv 9.12.2026: "להשתמש במסוף גם מהטלפון
@@ -662,6 +687,7 @@ function tnCheck() {
     tn.ok = ok; $('cardNow').classList.toggle('hidden', !ok);
     // the default moves only while nobody is choosing; a choice that is no longer possible falls back
     if (method !== 'card' ? cardHow !== defCard() : (!ok && cardHow === 'card_now')) { cardHow = defCard(); press('[data-card]', 'data-card', cardHow); phoneRule(); termSync(); }
+    relabel();
   });
 }
 function ilTime(ms) { return new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }); }
