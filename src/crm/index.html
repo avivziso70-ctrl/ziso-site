@@ -337,6 +337,7 @@ body.station:not(.amtshow) .amt::after{content:'••••';letter-spacing:.15
 #musicPanel{display:grid;gap:12px;width:min(360px,calc(100vw - 24px))}
 #musicPanel .styles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #musicPanel .styles button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+#musicPanel h3{margin:2px 0 -6px;font-size:13px;font-weight:600;color:var(--mute)}
 #musicPanel .ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #musicPanel .vol{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
 #musicPanel input[type=range]{width:100%;min-height:44px;accent-color:var(--brass)}
@@ -550,6 +551,8 @@ html.inline #askClose{display:none}html.embed #askSheet{display:flex!important;p
 <div id="musicPanel" class="pop hidden" role="dialog" aria-label="מוזיקה באולם">
   <div class="pophead"><h2>מוזיקה באולם</h2><button class="btn small" type="button" id="musicClose">סגירה</button></div>
   <div class="styles" id="musicStyles"></div>
+  <h3 id="musicRadioH" class="hidden">רדיו</h3>
+  <div class="styles hidden" id="musicRadio"></div>
   <div class="ctl"><button class="btn" id="musicPause">השהיה</button><button class="btn" id="musicNext">השיר הבא</button></div>
   <label class="vol"><span>שקט</span><input type="range" id="musicVol" min="0" max="100" step="5" aria-label="עוצמה"><span id="musicVolN"></span></label>
   <div class="now" id="musicNow" aria-live="polite"></div>
@@ -1569,15 +1572,18 @@ function loadCalls(t9) {
   });
 }
 /* ---------- showroom music ----------
-   The player runs on the main office PC (public-domain tracks only). This panel sets what should play in
-   public.showroom_music; the player picks it up within a few seconds and reports what is actually playing. */
+   The player runs on the main office PC: public-domain tracks by style, and live radio stations (Aviv 9.12.2026:
+   the business holds a public-performance licence). This panel sets what should play in public.showroom_music;
+   the player picks it up within a few seconds and reports what is actually playing. The list of stations comes
+   from the database (showroom_music.stations), so a station is added or removed there, not here. */
 var MUSIC_STYLES = [['piano', 'פסנתר רך'], ['lofi', 'לו-פיי רגוע'], ['ambient', 'אמביינט'], ['classic', 'קלאסי']], music = null, musicT = null, musicVolBusy = 0, musicSetAt = 0;
 function musicLoad() { if (!me) return; sb.rpc('showroom_music_state').then(function (r) { if (!r.error && r.data) { music = r.data; musicRender(); } }); }
 /* What to show: what the player really plays (it can also be changed on the player itself), except right after a press here. */
 function musicView() {
   var m = music, live = m.alive && Date.now() - musicSetAt > 8000;
-  return { style: live && m.now_style ? m.now_style : m.style, paused: live && m.now_paused != null ? m.now_paused : m.paused, volume: live && m.now_volume != null ? m.now_volume : m.volume };
+  return { style: live && (m.now_station || m.now_style) ? (m.now_station || m.now_style) : (m.station || m.style), paused: live && m.now_paused != null ? m.now_paused : m.paused, volume: live && m.now_volume != null ? m.now_volume : m.volume };
 }
+function musicStations() { return (music && Array.isArray(music.stations) ? music.stations : []).filter(function (x) { return x && x.k && x.n; }); }
 function musicSet(a) {
   musicSetAt = Date.now();
   sb.rpc('showroom_music_set', a).then(function (r) { if (r.error || !r.data) { toast('לא נשמר, נסו שוב'); return; } music = r.data; musicRender(); });
@@ -1585,10 +1591,14 @@ function musicSet(a) {
 function musicRender() {
   var m = music; if (!m) return;
   var v = musicView();
-  var nm = (MUSIC_STYLES.filter(function (x) { return x[0] === v.style; })[0] || [])[1] || '';
+  var st = musicStations(), radio = st.filter(function (x) { return x.k === v.style; })[0];
+  var nm = radio ? 'רדיו ' + radio.n : (MUSIC_STYLES.filter(function (x) { return x[0] === v.style; })[0] || [])[1] || '';
   $('musicLbl').textContent = v.paused ? 'מוזיקה מושהית' : 'מוזיקה';
   $('musicBtn').title = nm ? 'מתנגן באולם: ' + nm : '';
   $('musicStyles').innerHTML = MUSIC_STYLES.map(function (x) { return '<button class="btn" data-mstyle="' + x[0] + '" aria-pressed="' + (v.style === x[0]) + '">' + x[1] + '</button>'; }).join('');
+  $('musicRadioH').classList.toggle('hidden', !st.length); $('musicRadio').classList.toggle('hidden', !st.length);
+  $('musicRadio').innerHTML = st.map(function (x) { return '<button class="btn" data-mstyle="' + esc(x.k) + '" aria-pressed="' + (v.style === x.k) + '">' + esc(x.n) + '</button>'; }).join('');
+  $('musicNext').disabled = !!radio;
   $('musicPause').textContent = v.paused ? 'המשך' : 'השהיה';
   if (Date.now() - musicVolBusy > 3000) $('musicVol').value = v.volume;
   $('musicVolN').textContent = $('musicVol').value + '%';
@@ -1604,7 +1614,7 @@ function musicOpen(on) {
 }
 $('musicBtn').addEventListener('click', function () { musicOpen($('musicPanel').classList.contains('hidden')); });
 $('musicClose').addEventListener('click', function () { musicOpen(false); });
-$('musicStyles').addEventListener('click', function (e) { var b = e.target.closest('[data-mstyle]'); if (b) musicSet({ p_style: b.dataset.mstyle, p_paused: false }); });
+$('musicPanel').addEventListener('click', function (e) { var b = e.target.closest('[data-mstyle]'); if (b) musicSet({ p_style: b.dataset.mstyle, p_paused: false }); });
 $('musicPause').addEventListener('click', function () { if (music) musicSet({ p_paused: !musicView().paused }); });
 $('musicNext').addEventListener('click', function () { musicSet({ p_next: true, p_paused: false }); });
 $('musicVol').addEventListener('input', function () { musicVolBusy = Date.now(); $('musicVolN').textContent = $('musicVol').value + '%'; });
