@@ -594,6 +594,7 @@ body.station .acctb{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="account.js?v=1911"></script>
+<script src="piggy.js?v=0912"></script>
 <script>
 (function () {
 'use strict';
@@ -1218,6 +1219,19 @@ if (STATION) {
   setInterval(stationDraw, 15000);
   setInterval(feedLoad, 10 * 60000);
   setInterval(selfCheck, 2 * 60000);
+  /* the money pig: when the day's money in goes up (a till entry, a paid link, a charge on the terminal) it eats and
+     fills against the day's target. One number from the database, percent only, never a sum. Not while "יש לקוחות" hides the screen. */
+  var pigSeen = null, pigDay = '';
+  var pigPoll = function () {
+    if (!me) return;
+    sb.rpc('crm_piggy').then(function (r) {
+      var d = r.data; if (r.error || !d || d.pct === null || d.pct === undefined) return;
+      if (d.day !== pigDay) { pigDay = d.day; pigSeen = d.pct; return; }   // first look of the day: remember it, no show
+      if (d.pct < pigSeen) pigSeen = d.pct;
+      else if (d.pct > pigSeen && cvMode !== 'manual' && window.zisoPiggy) { pigSeen = d.pct; zisoPiggy(d.pct); }
+    }, function () {});
+  };
+  setInterval(pigPoll, 60000); setTimeout(pigPoll, 9000);
   /* touch screen: a long press must not open the browser menu */
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   tickClock();
