@@ -428,7 +428,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
 var PO_FN = SB_URL + '/functions/v1/crm-po', PAY_FN = SB_URL + '/functions/v1/crm-pay', VAT = 1.18, CASH_MAX = 6000;
-var session = null, qmode = false, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
+var session = null, qmode = false, preCust = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
@@ -514,7 +514,10 @@ $('newDeal').addEventListener('click', function () {
   sb.from('crm_deals').insert({ lines: [], markup: 40, by: me.email, by_name: me.name }).select('*').single().then(function (r) {
     b.disabled = false;
     if (r.error) { $('needDb').classList.remove('hidden'); return; }
-    setDeal(r.data); setTimeout(function () { $('cuQ').focus(); }, 50);
+    setDeal(r.data);
+    /* documents.html "הצעת מחיר חדשה ל..." passes the customer already chosen: no second search */
+    if (preCust) { var pc = preCust; preCust = null; useCustomer(pc.t9, pc.name, pc.phone, pc.cust); setTimeout(function () { $('q').focus(); }, 50); }
+    else setTimeout(function () { $('cuQ').focus(); }, 50);
   });
 });
 function openDeal(id) { sb.from('crm_deals').select('*').eq('id', id).single().then(function (r) { if (r.data) setDeal(r.data); else showList(); }); }
@@ -1798,7 +1801,8 @@ sessionSure(4).then(function (r) {
     sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; })
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
-    var wantQ = /[?&]quote=1/.test(location.search);
+    var wantQ = /[?&]quote=1/.test(location.search), sp = new URLSearchParams(location.search);
+    if (sp.get('pre') === '1') { try { var pc0 = JSON.parse(sessionStorage.getItem('zisoPreCust') || 'null'); sessionStorage.removeItem('zisoPreCust'); if (pc0 && /^\d{9}$/.test(pc0.t9 || '')) preCust = pc0; } catch (e) {} }
     if (id) { qmode = wantQ; openDeal(id); }
     /* order.html?new=1 (the "הזמנה חדשה" quick action on the home screen) opens a new order right away */
     else if (/[?&]new=1/.test(location.search)) { showList(); history.replaceState(null, '', 'order.html'); qmode = wantQ; $('newDeal').click(); }
