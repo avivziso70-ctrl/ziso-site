@@ -494,6 +494,8 @@ def build():
   shutil.copytree(os.path.join(HERE, "pay"), os.path.join(DIST, "pay"))
   #   my/                 <- the customer's live order page (personal #token link + last 4 phone digits, noindex, blocked in robots.txt)
   shutil.copytree(os.path.join(HERE, "my"), os.path.join(DIST, "my"))
+  #   rate/               <- "נשמח לדירוג": the short page behind the line under a payment link (Google + Facebook, noindex)
+  shutil.copytree(os.path.join(HERE, "rate"), os.path.join(DIST, "rate"))
 
   # Home
   video = ('<video class="herovid" autoplay muted loop playsinline preload="auto" poster="img/video/hero.jpg" data-hero aria-hidden="true"><source src="%s" type="video/mp4"></video>' % HERO_CLIP) if HERO_CLIP else ''
