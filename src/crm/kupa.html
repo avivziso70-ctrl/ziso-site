@@ -114,6 +114,23 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   .keys[aria-disabled="true"]{display:none}
   @media (prefers-reduced-motion: no-preference){.key{transition:background .08s,border-color .08s,transform .08s}.key:active{transform:scale(.97)}}
 }
+/* ---------- charging on the counter terminal from this screen (any device) ---------- */
+#cardNow{grid-column:1/-1;order:-2}
+.tn{text-align:center;display:grid;gap:14px;justify-items:center}
+.tn>*{width:100%}
+.tn svg{width:148px;height:148px;color:var(--ink)}
+.tn .sum{font-size:52px;font-weight:700;direction:ltr;line-height:1.1;font-variant-numeric:tabular-nums}
+.tn .wave{opacity:0}
+.tn[data-s="running"] .wave{opacity:.9}
+.tn[data-s="approved"] svg,.tn[data-s="unsaved"] svg{color:var(--green)}
+@media (prefers-reduced-motion: no-preference){
+  .tn .card{transition:transform .5s cubic-bezier(.16,1,.3,1)}
+  .tn[data-s="running"] .card{animation:tncard 2.2s cubic-bezier(.45,0,.2,1) infinite}
+  .tn[data-s="running"] .wave{animation:tnwave 2.2s ease-out infinite}
+  .tn[data-s="approved"] .card,.tn[data-s="unsaved"] .card{transform:translate(-12px,12px)}
+  @keyframes tncard{0%,100%{transform:translate(0,0)}40%,62%{transform:translate(-12px,12px)}}
+  @keyframes tnwave{0%,34%{opacity:0}46%,60%{opacity:.9}74%,100%{opacity:0}}
+}
 </style>
 </head>
 <body>
@@ -157,6 +174,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     <a class="go line hidden" id="chqLink" href="cheque.html" style="margin-top:10px">לצלם את הצ׳ק, והמערכת תמלא לבד</a>
     <div id="cardHow" class="hidden" style="margin-top:12px">
       <div class="grid2" role="group" aria-label="איך מחייבים את הכרטיס">
+        <button type="button" class="opt hidden" id="cardNow" data-card="card_now" aria-pressed="false">לחייב במסוף עכשיו</button>
         <button type="button" class="opt" data-card="card_link" aria-pressed="true" style="font-size:17px">לחייב עכשיו בטלפון</button>
         <button type="button" class="opt" data-card="card_terminal" aria-pressed="false" style="font-size:17px">כבר חייבתי במסוף</button>
       </div>
@@ -247,6 +265,25 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   </section>
 </main>
 
+<main id="charge" class="hidden">
+  <section class="box tn" id="tn" data-s="queued">
+    <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="12" y="38" width="52" height="74" rx="9"/>
+      <rect x="21" y="47" width="34" height="19" rx="3"/>
+      <path d="M26 78h3M37 78h3M48 78h3M26 89h3M37 89h3M48 89h3M26 100h3M37 100h3M48 100h3"/>
+      <g class="wave" stroke="var(--brass)"><path d="M47 30a12 12 0 0 1 17 0"/><path d="M41 23a21 21 0 0 1 29 0"/></g>
+      <g class="card"><rect x="70" y="12" width="40" height="27" rx="5" fill="var(--surface)" stroke="var(--brass)"/><rect x="77" y="19" width="9" height="7" rx="1.5" stroke="var(--brass)" stroke-width="2.4"/><path d="M79 32h22" stroke="var(--brass)"/></g>
+    </svg>
+    <div class="sum" id="tnSum"></div>
+    <div id="tnPays" style="font-weight:600;margin-top:-10px"></div>
+    <h2 id="tnTitle" tabindex="-1" style="margin:0;font-size:24px">להצמיד כרטיס או טלפון למסוף</h2>
+    <div class="state" id="tnState" role="status"></div>
+    <p class="muted small" id="tnHint"></p>
+    <button class="go line" id="tnCancel" type="button">ביטול</button>
+    <button class="go hidden" id="tnRetry" type="button">לשמור שוב</button>
+  </section>
+</main>
+
 <main id="refund" class="hidden">
   <section class="box">
     <h2 id="rfTitle" tabindex="-1">החזר כסף לכרטיס אשראי</h2>
@@ -321,10 +358,11 @@ var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { ma
 var METHOD = { card_link: 'אשראי', card_terminal: 'אשראי (מסוף)', cash: 'מזומן', cheque: 'צ׳ק', transfer: 'העברה / ביט' };
 /* On the office PC the card was usually charged on the counter terminal a moment ago; on a phone it is charged now, by link. */
 var wide = !!(window.matchMedia && window.matchMedia('(min-width:1000px)').matches);
-function defCard() { return wide ? 'card_terminal' : 'card_link'; }
+function defCard() { return wide ? (tn.ok ? 'card_now' : 'card_terminal') : 'card_link'; }
+var tn = { ok: false, id: null, t: null, v: null, paid: null, at: 0, asking: false };
 var me = null, method = null, cardHow = defCard(), pays = 1, goods = null, pollT = null, busy = false;
 var say = function (t) { $('live').textContent = ''; setTimeout(function () { $('live').textContent = t; }, 50); };
-function show(id) { ['login', 'form', 'after', 'refund'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
+function show(id) { ['login', 'form', 'after', 'charge', 'refund'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
 
 /* ---------- sign-in: the same staff account as the CRM, remembered on the phone ---------- */
 var loginT = null;
@@ -354,7 +392,7 @@ function start() {
     if (r.error) { loginBusy(false); me = null; show('login'); $('loginErr').textContent = 'לא הצלחתי לטעון את החשבון (' + (r.error.message || 'אין חיבור') + '). לנסות שוב.'; return; }
     var mine = (r.data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0];
     if (!mine) { sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
-    loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); pplLoad('');
+    loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); pplLoad(''); tnCheck();
     if (/^#refund/.test(location.hash)) rfDeep();
   });
 }
@@ -364,7 +402,7 @@ function press(sel, attr, val) { document.querySelectorAll(sel).forEach(function
 function phoneRule() { $('phoneOpt').textContent = method === 'card' && cardHow === 'card_link' ? '(חובה, ללינק התשלום)' : '(אם יש)'; }
 document.querySelectorAll('[data-method]').forEach(function (b) { b.addEventListener('click', function () {
   method = b.dataset.method; press('[data-method]', 'data-method', method);
-  $('cardHow').classList.toggle('hidden', method !== 'card'); $('chqLink').classList.toggle('hidden', method !== 'cheque'); phoneRule(); clearErr('Method'); termSync();
+  $('cardHow').classList.toggle('hidden', method !== 'card'); $('chqLink').classList.toggle('hidden', method !== 'cheque'); phoneRule(); clearErr('Method'); termSync(); if (method === 'card') tnCheck();
 }); });
 document.querySelectorAll('[data-card]').forEach(function (b) { b.addEventListener('click', function () { cardHow = b.dataset.card; press('[data-card]', 'data-card', cardHow); phoneRule(); termSync(); }); });
 press('[data-card]', 'data-card', cardHow);
@@ -494,13 +532,15 @@ function tail9(p) { p = String(p || '').replace(/\D/g, ''); if (/^972/.test(p)) 
 function read() {
   var v = {
     amount: Math.round(Number($('amount').value.replace(/,/g, '')) * 100) / 100,
-    method: method === 'card' ? cardHow : method, payments: method === 'card' ? pays : 1,
+    method: method === 'card' ? (cardHow === 'card_now' ? 'card_terminal' : cardHow) : method, payments: method === 'card' ? pays : 1,
+    now: method === 'card' && cardHow === 'card_now',
     payer_name: $('payer').value.trim(), phone: $('phone').value.trim(), tail9: tail9($('phone').value),
     reason: $('reason').value.trim().replace(/[:\s]+$/, ''), goods_taken: goods === 'yes', goods: goods === 'yes' ? $('goods').value.trim() : null,
     tz: termOn() && term.pick ? { tz_index: String(term.pick.index), tz_day: term.pick.day } : null
   };
   var bad = [];
   if (!(v.amount >= 1 && v.amount <= 200000)) bad.push(['Amount', 'לכתוב את הסכום בשקלים.']);
+  else if (v.now && v.amount > 50000) bad.push(['Amount', 'במסוף אפשר לחייב עד ₪50,000 בפעם אחת.']);
   if (!method) bad.push(['Method', 'לבחור איך שילמו.']);
   if (v.payer_name.length < 2) bad.push(['Payer', 'לכתוב את שם הלקוח.']);
   else if (v.phone && !v.tail9) bad.push(['Payer', 'מספר הטלפון קצר מדי.']);
@@ -518,10 +558,16 @@ function fn(name, body) {
     return fetch(SB_URL + '/functions/v1/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }).then(function (r) { return r.json(); });
 }
+function rowOf(v, j) {
+  var row = { by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null };
+  if (v.tz) { row.tz_index = v.tz.tz_index; row.tz_day = v.tz.tz_day; }
+  return row;
+}
 var pending = null;  // a created payment link whose row was not saved yet: a second tap must not create another link
 $('save').addEventListener('click', function () {
   if (busy) return;
   var v = read(); if (!v) return;
+  if (v.now) { $('eSave').textContent = ''; tnCharge(v); return; }
   busy = true; $('save').disabled = true; $('save').textContent = 'שומר…'; $('eSave').textContent = '';
   var key = v.tail9 + '|' + v.amount + '|' + v.payments, link;
   var step = v.method !== 'card_link' ? Promise.resolve(null)
@@ -532,9 +578,7 @@ $('save').addEventListener('click', function () {
       });
   step.then(function (j) {
     link = j;
-    var row = { by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null };
-    if (v.tz) { row.tz_index = v.tz.tz_index; row.tz_day = v.tz.tz_day; }
-    return sb.from('crm_takings').insert(row).select('id').single();
+    return sb.from('crm_takings').insert(rowOf(v, j)).select('id').single();
   }).then(function (r) {
     // the same terminal charge cannot be written down twice (someone else just took it): back to the list
     if (r.error && r.error.code === '23505' && v.tz) { termPick(null); term.rows = null; termLoad(true); throw new Error('החיוב הזה כבר נרשם בקופה. לבחור חיוב אחר'); }
@@ -562,7 +606,7 @@ function finish(v, link) {
     poll(String(link.pr_id));
   } else {
     $('aIcon').textContent = '✓'; $('aTitle').textContent = 'נשמר: ' + money(v.amount) + ' ' + METHOD[v.method] + (v.payments > 1 ? ', ' + v.payments + ' תשלומים' : '');
-    $('aText').textContent = (v.tz ? 'הסכום אומת מול החיוב במסוף. ' : '') + 'המשרד קיבל משימה דחופה להוציא קבלה ל' + v.payer_name + '. אין צורך לעשות שום דבר נוסף.';
+    $('aText').textContent = (v.now ? 'החיוב אושר במסוף' + (v.last4 ? ', בכרטיס שמסתיים ב-' + v.last4 : '') + '. ' : v.tz ? 'הסכום אומת מול החיוב במסוף. ' : '') + 'המשרד קיבל משימה דחופה להוציא קבלה ל' + v.payer_name + '. אין צורך לעשות שום דבר נוסף.';
   }
   $('aTitle').focus(); say($('aTitle').textContent);
   if (window.zisoPiggy) zisoPiggy();
@@ -595,7 +639,7 @@ function poll(prId) {
   pollT = setInterval(tick, 5000);
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden && me && !$('form').classList.contains('hidden')) loadMine(); });
-setInterval(function () { if (!document.hidden && me && !$('form').classList.contains('hidden')) loadMine(); }, 20000); // yellow turns green by itself
+setInterval(function () { if (!document.hidden && me && !$('form').classList.contains('hidden')) { loadMine(); tnCheck(); } }, 20000); // yellow turns green by itself
 $('aWa').addEventListener('click', function () { if (window.zisoPiggy) zisoPiggy(); });
 $('again').addEventListener('click', function () {
   payHere(null); clearInterval(pollT); termPick(null); term.rows = null; method = null; goods = null; cardHow = defCard(); pays = 1; press('[data-pays]', 'data-pays', '1'); termSync();
@@ -604,6 +648,86 @@ $('again').addEventListener('click', function () {
   $('cardHow').classList.add('hidden'); $('goodsWrap').classList.add('hidden'); phoneRule();
   pick = null; pplLoad('');
   show('form'); loadMine();
+});
+
+/* ---------- charge on the counter terminal from this screen, on any device (Aviv 9.12.2026: "להשתמש במסוף גם מהטלפון
+   או מהאייפד"). The till asks our server for a charge; a small agent on the main office PC runs the terminal the way
+   Priority does and the answer comes back here. The button exists only while the feature is switched on AND that PC
+   answered in the last seconds. Nothing is written to the till before the terminal approved; an approved charge is
+   then tied to its row in Tranzila's list like a charge picked by hand, so it cannot be written down twice. ---------- */
+function tnCheck() {
+  if (!me) return;
+  sb.rpc('crm_terminal_state').then(function (r) {
+    var d = r.data || {}, ok = !r.error && d.on === true && d.alive === true;
+    tn.ok = ok; $('cardNow').classList.toggle('hidden', !ok);
+    // the default moves only while nobody is choosing; a choice that is no longer possible falls back
+    if (method !== 'card' ? cardHow !== defCard() : (!ok && cardHow === 'card_now')) { cardHow = defCard(); press('[data-card]', 'data-card', cardHow); phoneRule(); termSync(); }
+  });
+}
+function ilTime(ms) { return new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }); }
+function tnShow(s, text, hint) {
+  $('tn').dataset.s = s; $('tnState').textContent = text; $('tnState').className = 'state' + (s === 'approved' ? ' ok' : '');
+  $('tnHint').textContent = hint || ''; $('tnCancel').classList.toggle('hidden', s !== 'queued'); $('tnRetry').classList.toggle('hidden', s !== 'unsaved'); say(text);
+}
+function tnBack(msg) {
+  clearInterval(tn.t); tn.id = null; busy = false; show('form');
+  $('eSave').textContent = msg; say(msg); $('save').scrollIntoView({ block: 'center' });
+}
+function tnCharge(v) {
+  busy = true; tn.v = v; tn.at = Date.now();
+  $('tnSum').textContent = money(v.amount);
+  $('tnPays').textContent = v.payments > 1 ? v.payments + ' תשלומים' : '';
+  show('charge'); tnShow('queued', 'שולח למסוף…'); $('tnTitle').focus();
+  sb.rpc('crm_terminal_charge', { p_amount: v.amount, p_payments: v.payments }).then(function (r) {
+    if (r.error || !r.data) return tnBack('החיוב לא נשלח למסוף. לבדוק שיש קליטה ולנסות שוב.');
+    if (r.data.refused) { tnCheck(); return tnBack(r.data.refused); }
+    tn.id = r.data.id; clearInterval(tn.t); tn.t = setInterval(tnTick, 1200);
+  }, function () { tnBack('החיוב לא נשלח למסוף. לבדוק שיש קליטה ולנסות שוב.'); });
+}
+function tnTick() {
+  if (!tn.id || tn.asking) return; tn.asking = true;
+  sb.rpc('crm_terminal_job', { p_id: tn.id }).then(function (r) {
+    tn.asking = false; var j = r.data;
+    if (!tn.id) return;
+    if (r.error || !j) { if (Date.now() - tn.at > 300000) tnBack('אין תשובה מהמסוף. לבדוק ברשימת החיובים לפני שמחייבים שוב.'); return; }
+    if (j.status === 'queued') return;
+    if (j.status === 'running') { if ($('tn').dataset.s !== 'running') tnShow('running', 'המסוף מחכה לכרטיס', 'לביטול: המקש האדום במסוף.'); return; }
+    clearInterval(tn.t);
+    if (j.status !== 'approved') return tnBack(j.message || 'החיוב לא אושר.');
+    tn.id = null; tn.paid = { id: j.id }; tn.v.last4 = j.last4 || null;
+    if (navigator.vibrate) navigator.vibrate(200);
+    tnShow('approved', 'אושר ✓ רושם בקופה…'); tnMatch(tn.v, 0);
+  }, function () { tn.asking = false; });
+}
+/* the approved charge appears in Tranzila's list within seconds: the same sum, from the last minutes, not written down yet */
+function tnMatch(v, n) {
+  var day = ilDay(0), from = ilTime(tn.at - 120000), over = false;
+  var late = setTimeout(function () { over = true; tnSave(v); }, 9000);   // the list never holds up the save
+  Promise.all([
+    fn('crm-refund', { action: 'list', day: day }),
+    sb.from('crm_takings').select('tz_index').eq('tz_day', day).not('tz_index', 'is', null).is('cancelled_at', null)
+  ]).then(function (a) {
+    if (over) return; clearTimeout(late);
+    var used = {}; ((a[1] && a[1].data) || []).forEach(function (x) { used[String(x.tz_index)] = 1; });
+    var c = ((a[0] && a[0].ok && a[0].rows) || []).filter(function (t) {
+      return !used[String(t.index)] && !t.name && !t.refunded && Math.abs(t.amount - v.amount) < 0.005 && String(t.time) >= from;
+    }).sort(function (x, y) { return Number(y.index) - Number(x.index); })[0];
+    if (c) { v.tz = { tz_index: String(c.index), tz_day: day }; tnSave(v); }
+    else if (n < 2) setTimeout(function () { tnMatch(v, n + 1); }, 2500);
+    else tnSave(v);
+  }).catch(function () { if (over) return; clearTimeout(late); tnSave(v); });
+}
+function tnSave(v) {
+  sb.from('crm_takings').insert(rowOf(v, null)).select('id').single().then(function (r) {
+    if (r.error && r.error.code === '23505' && v.tz) { v.tz = null; return tnSave(v); }   // someone picked that charge a second ago: the row is saved without the tie
+    if (r.error) throw new Error(r.error.message);
+    tn.paid = null; busy = false; finish(v, null);
+  }).catch(function () { tnShow('unsaved', 'החיוב אושר במסוף, אבל הרישום בקופה לא נשמר', 'לא לחייב שוב. לבדוק שיש קליטה וללחוץ "לשמור שוב".'); });
+}
+$('tnRetry').addEventListener('click', function () { if (!tn.paid) return; tnShow('approved', 'רושם בקופה…'); tnSave(tn.v); });
+$('tnCancel').addEventListener('click', function () {
+  if (!tn.id) return;
+  sb.rpc('crm_terminal_cancel', { p_id: tn.id }).then(function (r) { if (r.data === true) tnBack('בוטל. שום דבר לא חויב.'); });
 });
 
 /* ---------- my last entries: what still waits for a receipt, and undoing a card charge that never happened ---------- */
