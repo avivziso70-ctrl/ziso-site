@@ -17,7 +17,7 @@
 param([switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.0'
+$VERSION = '1.1'
 $DIR  = 'C:\ZisoTerminal'
 $RUN  = Join-Path $DIR 'run'
 $LOG  = Join-Path $DIR 'agent.log'
@@ -111,6 +111,33 @@ function Done($id, $a) {
   Log "job ${id}: the answer could not be sent"
 }
 
+function Wait-Listening($started, $in, $p) {
+  # Ready = today's Tranzila log has the line naming OUR input file after we started it (seen 9.12: "Get Path from
+  # command: input <path>" then "App 3: InputFilePath ... InputFileEnding"); then one more second. Fallback: 14 s.
+  $log = Join-Path 'C:\Wintrans\Logs' ((Get-Date).ToString('dd-MM-yyyy') + '.txt')
+  $name = Split-Path $in -Leaf
+  while (((Get-Date) - $started).TotalSeconds -lt 25) {
+    if ($p.HasExited) { return $false }
+    try {
+      $fs = New-Object IO.FileStream($log, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+      try {
+        if ($fs.Length -gt 65536) { $fs.Seek(-65536, [IO.SeekOrigin]::End) | Out-Null }
+        $tail = (New-Object IO.StreamReader($fs)).ReadToEnd()
+      } finally { $fs.Close() }
+      $k = $tail.LastIndexOf($name)
+      if ($k -ge 0 -and $tail.IndexOf('InputFileEnding', $k) -ge 0) { Start-Sleep -Milliseconds 1200; return $true }
+    } catch {}
+    if (((Get-Date) - $started).TotalSeconds -ge 14) { return $false }
+    Start-Sleep -Milliseconds 300
+  }
+  return $false
+}
+function Stop-Ours($p) {
+  # only the process this agent started, never Priority's
+  try { if (-not $p.HasExited) { $p.CloseMainWindow() | Out-Null; $p.WaitForExit(5000) | Out-Null } } catch {}
+  try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
+}
+
 function Run-Job($job) {
   $id = [long]$job.id
   $fail = @{ status = 'failed'; response = $null; last4 = $null; message = '' }
@@ -122,9 +149,15 @@ function Run-Job($job) {
   try {
     if (-not (Test-Path $RUN)) { New-Item -ItemType Directory -Path $RUN | Out-Null }
     Remove-Item $in, $out -Force -ErrorAction SilentlyContinue
-    [IO.File]::WriteAllText($in, $line + $script:EOL, [Text.Encoding]::ASCII)
+    # Tranzila's program starts the pinpad first (7-9 s) and only then watches the folder for a NEW .txt file
+    # (FileSystemWatcher, Created only): the input is written after it is listening, never before, never renamed.
     $p = Start-Process -FilePath $EXE -ArgumentList ('"' + $in + '" "' + $out + '"') -WorkingDirectory (Split-Path $EXE) -PassThru
   } catch { $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: start failed: $($_.Exception.Message)"; return }
+  $ready = Wait-Listening $started $in $p
+  if ($p.HasExited) { $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: program closed before it was ready"; return }
+  try { [IO.File]::WriteAllText($in, $line + "`r`n", [Text.Encoding]::ASCII) }   # one write, as a new file, CRLF like Priority
+  catch { Stop-Ours $p; $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: input not written: $($_.Exception.Message)"; return }
+  Log ("job ${id}: input written after " + [int]((Get-Date) - $started).TotalSeconds + 's' + $(if ($ready) { '' } else { ' (no ready line seen)' }))
   $text = $null
   while (((Get-Date) - $started).TotalSeconds -lt $MAX_WAIT) {
     Start-Sleep -Milliseconds 400
@@ -135,6 +168,10 @@ function Run-Job($job) {
     }
     if ($p.HasExited -and -not (Test-Path $out)) { Start-Sleep -Milliseconds 800; if (-not (Test-Path $out)) { break } }
   }
+  if (-not $p.HasExited) {                                   # it exits by itself after an answer; give it a moment
+    $p.WaitForExit(15000) | Out-Null
+    if (-not $p.HasExited) { Stop-Ours $p; Log "job ${id}: our own Tranzila window was closed so Priority can use the terminal" }
+  }
   $a = Read-Answer $text ([int]$job.agorot)
   $text = $null
   Remove-Item $in, $out -Force -ErrorAction SilentlyContinue  # the answer file holds card details: it never stays on disk
@@ -142,12 +179,8 @@ function Run-Job($job) {
   Log ("job ${id}: " + $a.status + ' ' + $a.response + ' ' + [int]((Get-Date) - $started).TotalSeconds + 's')
 }
 
-$TOKEN = $null; $EOL = ''
-try {
-  $cfg = Get-Content (Join-Path $DIR 'agent.json') -Raw | ConvertFrom-Json
-  $TOKEN = $cfg.token
-  if ($cfg.eol -eq 'crlf') { $EOL = "`r`n" }                 # install.ps1 writes what Priority's own input files end with
-} catch {}
+$TOKEN = $null
+try { $TOKEN = (Get-Content (Join-Path $DIR 'agent.json') -Raw | ConvertFrom-Json).token } catch {}
 if (-not $TOKEN) { Log 'no token in agent.json'; exit 1 }
 Log "agent $VERSION started"
 $lastSeen = [DateTime]::MinValue; $errs = 0
