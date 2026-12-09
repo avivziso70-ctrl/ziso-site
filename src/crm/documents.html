@@ -77,6 +77,12 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:
 .chip.g{background:var(--green-soft);color:var(--green)}.chip.a{background:var(--amber-soft);color:var(--amber)}.chip.r{background:var(--red-soft);color:var(--red)}.chip.b{background:var(--brass-soft);color:var(--brass)}
 .empty{text-align:center;color:var(--mute);padding:22px 8px}
 .sk{height:64px;border-radius:12px;background:linear-gradient(90deg,#e3e7e9,#f1f3f4,#e3e7e9);background-size:200% 100%}
+.newfor{display:grid;gap:8px;background:var(--surface);border:2px solid var(--brass);border-radius:var(--r);padding:12px 14px}
+.newfor h2{margin:0;font-size:16px;font-weight:700;color:var(--brass)}
+.newfor .chips{display:flex;flex-wrap:wrap;gap:8px}
+.newfor button{font:inherit;font-weight:700;font-size:17px;min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.newfor button small{font-weight:600;color:var(--mute);direction:ltr}
+@media (prefers-reduced-motion:no-preference){.newfor{animation:dIn .24s ease-out both}}
 .more{font:inherit;font-weight:700;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .toast{position:fixed;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:#23282c;color:#f4f1ea;border-radius:12px;padding:12px 16px;font-weight:600;z-index:9;text-align:center}
 @media (prefers-reduced-motion:no-preference){
@@ -119,7 +125,8 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:
   </nav>
   <div class="act" id="act"></div>
   <div class="find"><svg aria-hidden="true"><use href="#i-search"/></svg><label class="sr" for="q">לחפש</label>
-    <input type="search" id="q" placeholder="מתחילים להקליד שם או מספר" autocomplete="off" enterkeyhint="search"></div>
+    <input type="search" id="q" placeholder="מתחילים להקליד שם לקוח או מספר מסמך" autocomplete="off" enterkeyhint="search"></div>
+  <section class="newfor hidden" id="newFor" aria-live="polite"></section>
   <section class="list" id="list" role="tabpanel" aria-live="polite" aria-busy="true"></section>
 </main>
 <div class="toast hidden" id="toast" role="status"></div>
@@ -192,9 +199,30 @@ function tails(list) {
     list.forEach(function (x) { if (!x.t9 && m[x.cust_no]) x.t9 = m[x.cust_no]; }); return list;
   });
 }
+/* typing a name on "הצעת מחיר" or "הזמנה" also offers a new one for that customer: one tap, the customer is already chosen
+   (Aviv 9.12.2026: typing a name here used to lead only to old documents and to the customer's chat) */
+var NEWFOR = { quotes: 'הצעת מחיר חדשה ל:', orders: 'הזמנה חדשה ל:' }, nf = [];
+function newFor(q, my) {
+  var box = $('newFor');
+  if (!NEWFOR[tab] || q.length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  sb.rpc('crm_search', { p_q: q, p_limit: 8 }).then(function (r) {
+    if (my !== seq) return;
+    var seen = {}; nf = (r.data || []).filter(function (x) { if (!x.tail9 || seen[x.tail9]) return false; seen[x.tail9] = 1; return true; }).slice(0, 4);
+    if (!nf.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.innerHTML = '<h2>' + NEWFOR[tab] + '</h2><div class="chips">' + nf.map(function (x, i) {
+      return '<button type="button" data-nf="' + i + '">' + esc(x.name || ('0' + x.tail9)) + (x.phone || x.tail9 ? ' <small>' + esc(String(x.phone || '0' + x.tail9).replace(/^972/, '0')) + '</small>' : '') + '</button>';
+    }).join('') + '</div>';
+    box.classList.remove('hidden');
+  }, function () {});
+}
+$('newFor').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-nf]'), x = b && nf[Number(b.dataset.nf)]; if (!x) return;
+  try { sessionStorage.setItem('zisoPreCust', JSON.stringify({ t9: x.tail9, name: x.name || '', phone: x.phone || '', cust: x.cust_no || '' })); } catch (er) {}
+  location.href = 'order.html?new=1&pre=1' + (tab === 'quotes' ? '&quote=1' : '');
+});
 function load() {
   var my = ++seq, q = clean($('q').value), like = '%' + q + '%', N = q ? 60 : 50, jobs = [];
-  skel();
+  skel(); newFor(q, my);
   function prio(table, num, cols) {
     var s = sb.from(table).select(cols).order('date', { ascending: false }).order(num, { ascending: false }).limit(N);
     if (q) s = s.or('cust_name.ilike.' + like + ',' + num + '.ilike.' + like);

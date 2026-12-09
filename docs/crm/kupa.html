@@ -649,6 +649,12 @@ function fn(name, body) {
     return fetch(SB_URL + '/functions/v1/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }).then(function (r) { return r.json(); });
 }
+/* Trial (Aviv 9.12.2026): money in at the till -> the document goes to the customer's WhatsApp by itself. The books thread's
+   sumit-docs action 'auto' decides everything on the server (trial flag, the allow-list crm_settings.auto_docs_tail9, draft
+   only until 1.1.2027) and queues the PDF for wa-doc-deliver. The till only says which row was paid, never waits for it and
+   never shows anything for it. A payment link calls it when the payment arrives. */
+function autoDoc(id) { if (id) fn('sumit-docs', { action: 'auto', taking_id: id }).catch(function () {}); }
+var lastTaking = null;
 function rowOf(v, j) {
   var row = { by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null };
   if (v.tz) { row.tz_index = v.tz.tz_index; row.tz_day = v.tz.tz_day; }
@@ -674,7 +680,7 @@ $('save').addEventListener('click', function () {
     // the same terminal charge cannot be written down twice (someone else just took it): back to the list
     if (r.error && r.error.code === '23505' && v.tz) { termPick(null); term.rows = null; termLoad(true); throw new Error('החיוב הזה כבר נרשם בקופה. לבחור חיוב אחר'); }
     if (r.error) throw new Error(r.error.message);
-    pending = null; finish(v, link);
+    pending = null; lastTaking = r.data && r.data.id; if (!link) autoDoc(lastTaking); finish(v, link);
   }).catch(function (e) {
     $('eSave').textContent = 'לא נשמר. לבדוק שיש קליטה ולנסות שוב. (' + (e.message || e) + ')'; say('לא נשמר');
   }).then(function () { busy = false; $('save').disabled = false; $('save').textContent = 'שמירה'; relabel(); });
@@ -724,6 +730,7 @@ function poll(prId) {
         payHere(null); $('aHere').classList.add('hidden'); $('aOpen').classList.add('hidden'); $('aWa').classList.add('hidden'); $('aIcon').textContent = '✓'; say('התשלום עבר');
         if (navigator.vibrate) navigator.vibrate(200);
         if (window.zisoPiggy) zisoPiggy();
+        autoDoc(lastTaking); lastTaking = null;
       }
     });
   };
@@ -814,7 +821,7 @@ function tnSave(v) {
   sb.from('crm_takings').insert(rowOf(v, null)).select('id').single().then(function (r) {
     if (r.error && r.error.code === '23505' && v.tz) { v.tz = null; return tnSave(v); }   // someone picked that charge a second ago: the row is saved without the tie
     if (r.error) throw new Error(r.error.message);
-    tn.paid = null; busy = false; finish(v, null);
+    tn.paid = null; busy = false; autoDoc(r.data && r.data.id); finish(v, null);
   }).catch(function () { tnShow('unsaved', 'החיוב אושר במסוף, אבל הרישום בקופה לא נשמר', 'לא לחייב שוב. לבדוק שיש קליטה וללחוץ "לשמור שוב".'); });
 }
 $('tnRetry').addEventListener('click', function () { if (!tn.paid) return; tnShow('approved', 'רושם בקופה…'); tnSave(tn.v); });
