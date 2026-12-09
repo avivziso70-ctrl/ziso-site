@@ -17,7 +17,7 @@
 param([switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.1'
+$VERSION = '1.2'
 $DIR  = 'C:\ZisoTerminal'
 $RUN  = Join-Path $DIR 'run'
 $LOG  = Join-Path $DIR 'agent.log'
@@ -111,26 +111,32 @@ function Done($id, $a) {
   Log "job ${id}: the answer could not be sent"
 }
 
-function Wait-Listening($started, $in, $p) {
-  # Ready = today's Tranzila log has the line naming OUR input file after we started it (seen 9.12: "Get Path from
-  # command: input <path>" then "App 3: InputFilePath ... InputFileEnding"); then one more second. Fallback: 14 s.
-  $log = Join-Path 'C:\Wintrans\Logs' ((Get-Date).ToString('dd-MM-yyyy') + '.txt')
-  $name = Split-Path $in -Leaf
-  while (((Get-Date) - $started).TotalSeconds -lt 25) {
-    if ($p.HasExited) { return $false }
+function Press-Emv($p) {
+  # Read from the program itself (9.12.2026, static look at TranzilaApplication 1.6.8): in this mode it reads the input
+  # file at start, then opens a small window with three buttons and waits for a person: "EMV" sends the deal to the
+  # pinpad (this is the click staff make at the PC on every charge from Priority), "regular deal" opens manual typing,
+  # "cancel" cancels. We press "EMV" (control btnMinimize), only in the window of the process we started.
+  try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes } catch { return 'no_uia' }
+  $A = [System.Windows.Automation.AutomationElement]
+  $byPid = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
+  $byId  = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'btnMinimize')
+  $t0 = Get-Date
+  while (((Get-Date) - $t0).TotalSeconds -lt 30) {
+    if ($p.HasExited) { return 'exited' }
     try {
-      $fs = New-Object IO.FileStream($log, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
-      try {
-        if ($fs.Length -gt 65536) { $fs.Seek(-65536, [IO.SeekOrigin]::End) | Out-Null }
-        $tail = (New-Object IO.StreamReader($fs)).ReadToEnd()
-      } finally { $fs.Close() }
-      $k = $tail.LastIndexOf($name)
-      if ($k -ge 0 -and $tail.IndexOf('InputFileEnding', $k) -ge 0) { Start-Sleep -Milliseconds 1200; return $true }
+      $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $byPid)
+      foreach ($w in $wins) {
+        $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byId)
+        if ($b -and $b.Current.Name -match 'EMV') {
+          Start-Sleep -Milliseconds 400
+          $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+          return 'pressed'
+        }
+      }
     } catch {}
-    if (((Get-Date) - $started).TotalSeconds -ge 14) { return $false }
     Start-Sleep -Milliseconds 300
   }
-  return $false
+  return 'no_window'
 }
 function Stop-Ours($p) {
   # only the process this agent started, never Priority's
@@ -148,16 +154,16 @@ function Run-Job($job) {
   $started = Get-Date
   try {
     if (-not (Test-Path $RUN)) { New-Item -ItemType Directory -Path $RUN | Out-Null }
-    Remove-Item $in, $out -Force -ErrorAction SilentlyContinue
-    # Tranzila's program starts the pinpad first (7-9 s) and only then watches the folder for a NEW .txt file
-    # (FileSystemWatcher, Created only): the input is written after it is listening, never before, never renamed.
+    Remove-Item (Join-Path $RUN '*') -Force -ErrorAction SilentlyContinue   # the program takes the first .txt it finds here
+    [IO.File]::WriteAllText($in, $line + "`r`n", [Text.Encoding]::ASCII)   # must exist BEFORE the program starts
     $p = Start-Process -FilePath $EXE -ArgumentList ('"' + $in + '" "' + $out + '"') -WorkingDirectory (Split-Path $EXE) -PassThru
   } catch { $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: start failed: $($_.Exception.Message)"; return }
-  $ready = Wait-Listening $started $in $p
-  if ($p.HasExited) { $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: program closed before it was ready"; return }
-  try { [IO.File]::WriteAllText($in, $line + "`r`n", [Text.Encoding]::ASCII) }   # one write, as a new file, CRLF like Priority
-  catch { Stop-Ours $p; $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: input not written: $($_.Exception.Message)"; return }
-  Log ("job ${id}: input written after " + [int]((Get-Date) - $started).TotalSeconds + 's' + $(if ($ready) { '' } else { ' (no ready line seen)' }))
+  $press = Press-Emv $p
+  Log ("job ${id}: EMV " + $press + ' after ' + [int]((Get-Date) - $started).TotalSeconds + 's')
+  if ($press -ne 'pressed') {
+    Stop-Ours $p; Remove-Item $in, $out -Force -ErrorAction SilentlyContinue
+    $fail.message = 'start_failed'; Done $id $fail; return
+  }
   $text = $null
   while (((Get-Date) - $started).TotalSeconds -lt $MAX_WAIT) {
     Start-Sleep -Milliseconds 400
