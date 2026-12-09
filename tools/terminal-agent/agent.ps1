@@ -17,7 +17,7 @@
 param([switch]$SelfTest)
 
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.2'
+$VERSION = '1.3'
 $DIR  = 'C:\ZisoTerminal'
 $RUN  = Join-Path $DIR 'run'
 $LOG  = Join-Path $DIR 'agent.log'
@@ -65,6 +65,30 @@ function Read-Answer([string]$text, [int]$agorot) {
   return $r
 }
 
+$WIN32 = @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class ZisoWin {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static string Text(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
+  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static List<IntPtr> Tops(uint pid) {
+    var r = new List<IntPtr>();
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) r.Add(h); return true; }, IntPtr.Zero);
+    return r;
+  }
+  public static List<IntPtr> Kids(IntPtr top) { var r = new List<IntPtr>(); EnumChildWindows(top, (h, l) => { r.Add(h); return true; }, IntPtr.Zero); return r; }
+}
+"@
+
 if ($SelfTest) {
   $ok = $true
   function Check($name, $got, $want) { if ($got -ceq $want) { "ok   $name" } else { $script:ok = $false; "FAIL $name`n     got  $got`n     want $want" } }
@@ -84,6 +108,7 @@ if ($SelfTest) {
   Check 'empty'           (Read-Answer '' 100).message 'no_answer'
   try { Build-Line @{ agorot = 50; payments = 1; remark = 9001 } | Out-Null; $ok = $false; 'FAIL tiny amount passed' } catch { 'ok   tiny amount refused' }
   try { Build-Line @{ agorot = 60000; payments = 3; first = 20000; each = 20000; more = 1; remark = 9001 } | Out-Null; $ok = $false; 'FAIL bad split passed' } catch { 'ok   bad split refused' }
+  try { Add-Type -TypeDefinition $WIN32; [void][ZisoWin]::Tops([uint32]$PID); 'ok   window helper compiles' } catch { $ok = $false; 'FAIL window helper: ' + $_.Exception.Message }
   if ($ok) { 'ALL OK'; exit 0 } else { 'SOME FAILED'; exit 1 }
 }
 
@@ -113,29 +138,30 @@ function Done($id, $a) {
 
 function Press-Emv($p) {
   # Read from the program itself (9.12.2026, static look at TranzilaApplication 1.6.8): in this mode it reads the input
-  # file at start, then opens a small window with three buttons and waits for a person: "EMV" sends the deal to the
-  # pinpad (this is the click staff make at the PC on every charge from Priority), "regular deal" opens manual typing,
-  # "cancel" cancels. We press "EMV" (control btnMinimize), only in the window of the process we started.
-  try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes } catch { return 'no_uia' }
-  $A = [System.Windows.Automation.AutomationElement]
-  $byPid = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
-  $byId  = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'btnMinimize')
+  # file at start, then opens a small top-level window (no title) with three buttons and waits for a person: "EMV"
+  # (btnMinimize) sends the deal to the pinpad; this is the click staff make at the PC on every charge from Priority.
+  # We click "EMV" with BM_CLICK, only in a window of the process we started. Works even if the window is hidden.
+  try { if (-not ('ZisoWin' -as [type])) { Add-Type -TypeDefinition $WIN32 } } catch { return 'no_win32' }
   $t0 = Get-Date
   while (((Get-Date) - $t0).TotalSeconds -lt 30) {
     if ($p.HasExited) { return 'exited' }
-    try {
-      $wins = $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $byPid)
-      foreach ($w in $wins) {
-        $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byId)
-        if ($b -and $b.Current.Name -match 'EMV') {
-          Start-Sleep -Milliseconds 400
-          $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    foreach ($w in [ZisoWin]::Tops([uint32]$p.Id)) {
+      foreach ($k in [ZisoWin]::Kids($w)) {
+        if ([ZisoWin]::Text($k) -eq 'EMV' -and [ZisoWin]::Cls($k) -match 'BUTTON') {
+          if (-not [ZisoWin]::IsWindowEnabled($k)) { return 'emv_disabled' }        # the program could not start the pinpad
+          if (-not [ZisoWin]::IsWindowVisible($w)) { [ZisoWin]::ShowWindow($w, 1) | Out-Null }
+          Start-Sleep -Milliseconds 500
+          [ZisoWin]::PostMessage($k, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null   # BM_CLICK
           return 'pressed'
         }
       }
-    } catch {}
+    }
     Start-Sleep -Milliseconds 300
   }
+  try {                                                         # for the log: what windows did it have
+    $d = foreach ($w in [ZisoWin]::Tops([uint32]$p.Id)) { [ZisoWin]::Cls($w) + '/' + [ZisoWin]::IsWindowVisible($w) + '/' + ((@([ZisoWin]::Kids($w) | ForEach-Object { [ZisoWin]::Cls($_) }) | Select-Object -First 6) -join ',') }
+    Log ('windows: ' + ($d -join ' | '))
+  } catch {}
   return 'no_window'
 }
 function Stop-Ours($p) {
@@ -156,7 +182,7 @@ function Run-Job($job) {
     if (-not (Test-Path $RUN)) { New-Item -ItemType Directory -Path $RUN | Out-Null }
     Remove-Item (Join-Path $RUN '*') -Force -ErrorAction SilentlyContinue   # the program takes the first .txt it finds here
     [IO.File]::WriteAllText($in, $line + "`r`n", [Text.Encoding]::ASCII)   # must exist BEFORE the program starts
-    $p = Start-Process -FilePath $EXE -ArgumentList ('"' + $in + '" "' + $out + '"') -WorkingDirectory (Split-Path $EXE) -PassThru
+    $p = Start-Process -FilePath $EXE -ArgumentList ('"' + $in + '" "' + $out + '"') -WorkingDirectory (Split-Path $EXE) -WindowStyle Normal -PassThru
   } catch { $fail.message = 'start_failed'; Done $id $fail; Log "job ${id}: start failed: $($_.Exception.Message)"; return }
   $press = Press-Emv $p
   Log ("job ${id}: EMV " + $press + ' after ' + [int]((Get-Date) - $started).TotalSeconds + 's')
