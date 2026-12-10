@@ -85,6 +85,7 @@
       { t: 'הצ׳אט עם קלוד', h: 'index.html#ask', i: 'spark' }
     ] },
     { g: 'רכש וסחורה', items: [
+      { t: 'להזמין מהספקים', h: 'tobuy.html', i: 'truck' },
       { t: 'מחירון ספקים ורכש', h: 'prices.html', i: 'list' },
       { t: 'הגיעה סחורה', h: 'receive.html', i: 'box' }
     ] },
