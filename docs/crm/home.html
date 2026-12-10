@@ -627,6 +627,7 @@ body.station .acctb{display:none}
 <div id="cover" class="hidden" role="dialog" aria-modal="true" aria-label="מסך מכוסה" tabindex="-1"><div><div class="lg"><img src="../img/logo.jpg" alt=""><b>זיסו קרמיקה</b></div><div class="ck" id="cvClock"></div><div class="dy" id="cvDay"></div><div class="feed" id="cvFeed" aria-live="polite"></div><div class="cw" id="cvWait"></div><div class="hint" id="cvHint"></div></div><span class="ring"></span></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="tobuy-core.js?v=1012"></script>
 <script src="account.js?v=1911"></script>
 <script src="piggy.js?v=0912"></script>
 <script>
@@ -718,10 +719,11 @@ function load() {
     sees(['eilat', 'owner']) ? soft(sb.from('acc_supplier_invoices').select('id').eq('status', 'draft').limit(50)) : null,
     sees(['shir', 'eilat', 'owner']) ? soft(sb.from('crm_visits').select('id,name,at,attended').is('cancelled_at', null).gte('at', sod).lte('at', eod).order('at').limit(20)) : null,
     sees(['moshe']) ? soft(sb.rpc('crm_home_money')) : null,
-    soft(sb.from('crm_tasks').select('id').is('done_at', null).not('grp', 'is', null).lte('due', eod).limit(99))
+    soft(sb.from('crm_tasks').select('id').is('done_at', null).not('grp', 'is', null).lte('due', eod).limit(99)),
+    sees(['eilat', 'owner']) && window.zisoToBuy ? window.zisoToBuy(sb).then(null, function () { return null; }) : null
   ]).then(function (x) {
     D = { convs: x[0] || [], late: (x[1] || []).filter(function (t) { return t.by !== 'תמלול שיחה'; }), loops: x[2] || [], deals: x[3] || [], takes: x[4] || [],
-      shop: (x[5] || []).filter(function (o) { return !o.test; }), supinv: x[6] || [], visits: x[7] || [], money: x[8] || null, morn: x[9] || [], at: Date.now() };
+      shop: (x[5] || []).filter(function (o) { return !o.test; }), supinv: x[6] || [], visits: x[7] || [], money: x[8] || null, morn: x[9] || [], buy: x[10] || null, at: Date.now() };
     draw();
   });
 }
@@ -737,6 +739,9 @@ function needRows() {
   add(D.takes.length, '', 'תשלום מחכה לקבלה', 'תשלומים מחכים לקבלה', 'מקלידים בפריוריטי ומסמנים שיצאה קבלה', 'index.html#today', 90);
   add(D.shop.length, '', 'הזמנה מהחנות מחכה לטיפול', 'הזמנות מהחנות מחכות לטיפול', 'שולמו באתר ועוד לא יצאו ללקוח', 'shop.html', 70);
   if (isOwner()) add(D.supinv.length, '', 'חשבונית ספק מחכה לאישור', 'חשבוניות ספק מחכות לאישור', 'רק אחרי אישור היא נכנסת לספרים', 'receive.html#invoices', 65);
+  /* products sold to customers that were not ordered from a supplier yet (tobuy.html, Aviv 10.12.2026) */
+  if (D.buy && D.buy.lines) { var bg = D.buy.groups;
+    add(D.buy.lines, '', 'מוצר שנמכר ועוד לא הוזמן מהספק', 'מוצרים שנמכרו ועוד לא הוזמנו מהספק', cnt(bg.length, 'אצל ספק אחד', 'ספקים') + '. לחיצה אחת שולחת לספק בוואטסאפ', 'tobuy.html', 88); }
   var stuck = D.loops.filter(function (l) { return l.stuck; });
   add(stuck.length, 'late', 'דבר תקוע שצריך לסגור', 'דברים תקועים שצריך לסגור', stuck.length ? stuck[0].title : '', 'status.html', 85);
   if (r === 'moshe' && D.money && D.money.cheques) {
