@@ -951,6 +951,7 @@ function wallOpenNow() {
   return p.weekday === 'Sat' ? false : p.weekday === 'Fri' ? m >= 480 && m < 810 : m >= 480 && m < 1080;
 }
 function wallBeep() {
+  return; /* Aviv 10.12.2026: no CRM beeps at all, staff ignore them */
   try {
     wallCtx = wallCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (wallCtx.state === 'suspended') wallCtx.resume();
@@ -963,6 +964,7 @@ function wallBeep() {
 }
 /* one short, quiet tone for a new alert on the wall screen; the three loud beeps stay only for a customer waiting over 15 minutes */
 function wallChime() {
+  return; /* Aviv 10.12.2026: no CRM beeps at all, staff ignore them */
   try {
     wallCtx = wallCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (wallCtx.state === 'suspended') wallCtx.resume();
