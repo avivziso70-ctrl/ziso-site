@@ -1188,6 +1188,7 @@ function openNow() {
 }
 /* three short beeps once a minute, only when a customer has waited 15 working minutes, only in opening hours, never under "יש לקוחות" */
 function beep() {
+  return; /* Aviv 10.12.2026: no CRM beeps at all, staff ignore them */
   try {
     wCtx = wCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (wCtx.state === 'suspended') wCtx.resume();
