@@ -866,7 +866,7 @@ function start() {
     if (timer) clearInterval(timer);
     // open chat every 10s, list every 20s, AI verdicts every 3 minutes; nothing runs while the tab is hidden
     timer = setInterval(function () { if (!WALL && document.visibilityState !== 'visible') return; tick++; if (cur) loadChat(cur, true); if (tick % 2 === 0) loadConvs(true); if (tick % 18 === 0) loadAiMap(); }, 10000);
-    if (!started) { started = true; document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && me) { loadConvs(true); if (cur) loadChat(cur, true); } }); }
+    if (!started) { started = true; document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && me) { loadConvs(true); if (cur) loadChat(cur, true); if (askLoaded) askHistLoadFresh(); } }); }
   });
 }
 var tick = 0, started = false, convSig = '', aiMap = {};
@@ -2249,7 +2249,7 @@ function askPhoto(file) {
     askHist.push({ role: 'assistant', content: e && e.message === 'img' ? 'לא הצלחתי לפתוח את התמונה. לצלם שוב.' : e && e.name === 'AbortError' ? 'הקריאה לקחה יותר מדי זמן. הצילום נשמר: אפשר לפתוח אותו במסך "הגיעה סחורה".' : 'ההעלאה לא הצליחה. לבדוק חיבור לאינטרנט ולנסות שוב.', err: true });
   }).then(function () { askBusy = false; askWait = ''; askRender(); });
 }
-function askOpen(voice) { lastFocus = document.activeElement; if (!EMBED) askCtxSet(askCtxHere()); $('askSheet').classList.remove('hidden'); askRender(); if (voice === true) askListen(); else if (!INLINE || innerWidth >= 900) setTimeout(function () { $('askQ').focus(); }, 50); }
+function askOpen(voice) { lastFocus = document.activeElement; if (!EMBED) askCtxSet(askCtxHere()); $('askSheet').classList.remove('hidden'); askRender(); if (askLoaded) askHistLoadFresh(); if (voice === true) askListen(); else if (!INLINE || innerWidth >= 900) setTimeout(function () { $('askQ').focus(); }, 50); }
 function askClose() { askQuiet(); if (EMBED) { askTell({ crm: 'ask-close' }); return; } $('askSheet').classList.add('hidden'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
 /* ---------- the chat everywhere (Aviv 30.11.2026: "the main idea of the whole system - on chat. every user has history and memory") ----------
    The screen underneath tells the chat what is open (askdock.js posts it); here, the open customer card or WhatsApp chat.

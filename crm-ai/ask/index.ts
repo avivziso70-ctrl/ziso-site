@@ -1486,8 +1486,16 @@ const SYSTEM_STATIC = `את/ה "קלוד", העוזר הפנימי של צוות
 // Prompt caching (Aviv 30.11.2026, API cost): tools + the fixed instructions are the same on every call, so they are cached
 // (cache read = 0.1x the input price). Only the clock and the day calendar change, so they come after the cached part.
 const TOOLS_C: any[] = TOOLS.map((t, i) => (i === TOOLS.length - 1 ? { ...t, cache_control: { type: "ephemeral" } } : t));
-const SYSTEM = () => [
-  { type: "text", text: SYSTEM_STATIC, cache_control: { type: "ephemeral" } },
+// The staff Claude project (Aviv 17.12.2026, "שיהיה גם וגם"): the "Ziso CRM" connector (crm-mcp) asks here with
+// surface "staff". That surface never has bank, cash, card, cheque, debt or till tools, for anyone, and cannot prepare a
+// payment or a card charge. A body can only narrow what it gets: the CRM page itself never sends a surface.
+const MONEY_TOOLS = new Set(["sales_summary", "cash_position", "bank_position", "bank_movements", "money_summary", "card_sales", "bank_lines",
+  "supplier_cheques", "supplier_debt", "till", "customer_debts", "kupa", "transfer_proofs", "weekly_brief", "suggest_payment", "suggest_pay_link",
+  "cheques", "cheque_photo"]);
+const TOOLS_STAFF: any[] = (() => { const t = TOOLS.filter((x) => !MONEY_TOOLS.has(x.name)); return t.map((x, i) => (i === t.length - 1 ? { ...x, cache_control: { type: "ephemeral" } } : x)); })();
+const STAFF_NOTE = "\n\nהשיחה הזו מגיעה מפרויקט Claude של הצוות (דרך המחבר). כאן אין שום מידע על כסף: לא בנק, לא תזרים, לא אשראי, לא שיקים, לא חובות ולא קופה, ואי אפשר להכין תשלום או חיוב. אם שואלים על אלה, לומר בקצרה שזה נמצא רק ב-CRM עצמו, בלי לנחש מספרים. כרטיס פעולה שתכין יופיע לאיש הצוות לאישור בצ׳אט של ה-CRM.";
+const SYSTEM = (staff = false) => [
+  { type: "text", text: SYSTEM_STATIC + (staff ? STAFF_NOTE : ""), cache_control: { type: "ephemeral" } },
   { type: "text", text: `עכשיו: ${nowIL()} (תאריך ${todayISO()}).\nלוח ימים: ${calLine()}.` },
 ];
 // The last message is marked too, so the next step of the same question (after a tool answer) reads the whole
@@ -1532,6 +1540,7 @@ Deno.serve(async (req: Request) => {
     who = email;
   }
 
+  const STAFF = !hook && body.surface === "staff";
   const R = mkRefs();
   const { data: staffRows } = await admin.from("crm_staff").select("email,name").eq("active", true);
   const C: Ctx = { acts: [], who, staff: (staffRows || []).map((s: any) => ({ email: String(s.email || "").toLowerCase(), name: String(s.name || "") })) };
@@ -1610,7 +1619,7 @@ Deno.serve(async (req: Request) => {
     for (; steps < MAX_STEPS; steps++) {
       const last = steps === MAX_STEPS - 1;
       const res: any = await client.messages.create({
-        model: MODEL, max_tokens: 3000, system: SYSTEM(), tools: TOOLS_C, messages: cached(messages),
+        model: MODEL, max_tokens: 3000, system: SYSTEM(STAFF), tools: STAFF ? TOOLS_STAFF : TOOLS_C, messages: cached(messages),
         thinking: { type: "disabled" }, output_config: { effort: "medium" },
         ...(last ? { tool_choice: { type: "none" } } : {}),
       } as any);
@@ -1618,7 +1627,7 @@ Deno.serve(async (req: Request) => {
       if (res.stop_reason === "tool_use") {
         messages.push({ role: "assistant", content: res.content });
         const calls = res.content.filter((b: any) => b.type === "tool_use"); C.opts = [];
-        const results = await Promise.all(calls.map(async (c: any) => { used.push(c.name); const content = await runTool(R, c.name, c.input || {}, who, C); for (const w of content.match(LATIN) || []) known.add(w.toLowerCase()); return { type: "tool_result", tool_use_id: c.id, content }; }));
+        const results = await Promise.all(calls.map(async (c: any) => { used.push(c.name); const content = STAFF && MONEY_TOOLS.has(c.name) ? "לא זמין כאן: מידע על כסף נמצא רק ב-CRM." : await runTool(R, c.name, c.input || {}, who, C); for (const w of content.match(LATIN) || []) known.add(w.toLowerCase()); return { type: "tool_result", tool_use_id: c.id, content }; }));
         messages.push({ role: "user", content: [...results, { type: "text", text: HE }] });
         continue;
       }
@@ -1641,7 +1650,7 @@ Deno.serve(async (req: Request) => {
       if (!fixed.length) fixed = foreign.slice(0, 8);
       messages.push({ role: "assistant", content: answer }, { role: "user", content: "התשובה הזו לא בעברית פשוטה: יש בה מילים באנגלית (" + foreign.slice(0, 6).join(", ") + "). כתוב את אותה תשובה מחדש בעברית בלבד, עם שמות הלקוחות והפריטים בדיוק כפי שהם מופיעים בנתונים. בלי הקדמה ובלי הסבר על התיקון." });
       const fix: any = await client.messages.create({
-        model: MODEL, max_tokens: 3000, system: SYSTEM(), tools: TOOLS_C, messages: cached(messages), tool_choice: { type: "none" },
+        model: MODEL, max_tokens: 3000, system: SYSTEM(STAFF), tools: STAFF ? TOOLS_STAFF : TOOLS_C, messages: cached(messages), tool_choice: { type: "none" },
         thinking: { type: "disabled" }, output_config: { effort: "medium" },
       } as any);
       tin += fix.usage?.input_tokens || 0; tout += fix.usage?.output_tokens || 0; cr += fix.usage?.cache_read_input_tokens || 0; cw += fix.usage?.cache_creation_input_tokens || 0;
@@ -1649,7 +1658,7 @@ Deno.serve(async (req: Request) => {
       if (fix.stop_reason === "refusal" || !t) break;
       answer = t;
     }
-    await admin.from("crm_audit").insert({ who, action: "ai_ask", detail: { q: scrub(q).slice(0, 300), model: MODEL, in: tin, out: tout, cache_read: cr, cache_write: cw, steps: steps + 1, tools: used, ...(fixed.length ? { hebrew_fix: fixed } : {}), ...(C.acts.length ? { proposed: C.acts.map((a) => ({ kind: a.kind, title: a.title })) } : {}) } });
+    await admin.from("crm_audit").insert({ who, action: "ai_ask", detail: { q: scrub(q).slice(0, 300), model: MODEL, ...(STAFF ? { surface: "staff" } : {}), in: tin, out: tout, cache_read: cr, cache_write: cw, steps: steps + 1, tools: used, ...(fixed.length ? { hebrew_fix: fixed } : {}), ...(C.acts.length ? { proposed: C.acts.map((a) => ({ kind: a.kind, title: a.title })) } : {}) } });
     if (!answer && stop !== "refusal" && C.acts.length) answer = 'הכנתי. נשאר ללחוץ "אשר".';
     if (stop === "refusal" || !answer) return json(req, { ok: false, error: "לא הצלחתי לענות על זה, נסו לנסח אחרת" }, 502);
     // Refs are internal: strip any that slipped into the text.
