@@ -36,6 +36,7 @@ body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);fo
 a{color:var(--brass)}button{font:inherit;color:inherit}
 h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:.02em;margin:0}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+#fVat:placeholder-shown,#cVat:placeholder-shown{direction:rtl}
 ::selection{background:var(--brass);color:var(--brass-ink)}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 *{scrollbar-color:var(--grout) transparent}
@@ -744,6 +745,7 @@ html.inline #askClose{display:none}html.embed #askSheet{display:flex!important;p
 <script src="piggy.js?v=0912"></script>
 <script src="../pay/pay.js?v=1811b"></script>
 <script src="account.js?v=1911"></script>
+<script src="idnum.js?v=1712"></script>
 <script>
 (function () {
 'use strict';
@@ -1483,6 +1485,9 @@ function renderCard() {
     '<dt>טלפון</dt><dd class="ltr">' + esc(localPhone(c.contact && c.contact.phone || (pr[0] && pr[0].phone) || c.tail9)) + '</dd>' +
     '<dt>עיר</dt><dd><input id="cCity" value="' + esc(crm.city || (pr[0] && pr[0].city) || '') + '" aria-label="עיר"></dd>' +
     '<dt>סוג</dt><dd><select id="cKind" aria-label="סוג"><option value="">—</option>' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + (crm.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></dd>' +
+    /* ת.ז. / ח.פ. (Aviv 17.12.2026): typed once, saved, shown only masked; an empty box keeps what is saved */
+    '<dt>ת.ז. / ח.פ.</dt><dd><input id="cVat" dir="ltr" inputmode="numeric" maxlength="12" autocomplete="off" aria-label="ת.ז. או ח.פ." placeholder="' + (crm.vat_id ? 'שמור ' + esc(zisoId.mask(crm.vat_id)) + '. להחלפה מקלידים חדש' : 'לחשבונית מעל ₪5,900') + '"></dd>' +
+    '<dt>פרטי / עסק</dt><dd><select id="cBiz" aria-label="פרטי או עסק"><option value="">לא ידוע</option><option value="false"' + (crm.is_business === false ? ' selected' : '') + '>פרטי</option><option value="true"' + (crm.is_business === true ? ' selected' : '') + '>עסק (מקבל מע"מ בחזרה)</option></select></dd>' +
     (pr.length ? '<dt>פריוריטי</dt><dd>' + pr.map(function (p) { return 'לקוח ' + esc(p.cust_no) + (p.name !== name ? ' (' + esc(p.name) + ')' : ''); }).join(', ') + '</dd>' : '<dt>פריוריטי</dt><dd class="muted">עדיין לא לקוח בפריוריטי</dd>') +
     '<dt>מאיפה הגיע</dt><dd><select id="cSource" aria-label="מאיפה הגיע"><option value="">לא ידוע, לשאול</option>' + SOURCES.map(function (k) { return '<option value="' + k[0] + '"' + (crm.source === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>' +
       (lead ? '<div class="small muted">פנייה ראשונה: ' + esc(channelLabel(lead.channel)) + (lead.source_detail ? ' · ' + esc(lead.source_detail) : '') + ' · ' + esc(fmtDate(lead.created_at)) + '</div>' : '') + '</dd>' +
@@ -1788,6 +1793,10 @@ function ensureCust() {
 }
 function saveCust() {
   var v = { name: $('cName').value.trim() || null, city: $('cCity').value.trim() || null, kind: $('cKind').value || null, source: $('cSource').value || null, updated_by: me.email, updated_at: new Date().toISOString() };
+  var vat = $('cVat').value.replace(/\D/g, '');
+  if (vat && !zisoId.ok(vat)) { toast(zisoId.BAD, 5000); $('cVat').focus(); return; }
+  if (vat) v.vat_id = zisoId.clean(vat);
+  v.is_business = $('cBiz').value === '' ? null : $('cBiz').value === 'true';
   ensureCust().then(function () { return sb.from('crm_customers').update(v).eq('tail9', card.tail9); }).then(function (r) { if (r.error) throw r.error; sb.rpc('crm_log', { p_action: 'customer_save', p_tail9: card.tail9 }); toast('נשמר'); openCard(card.tail9); loadConvs(true); }).catch(function (e) { toast('לא נשמר: ' + (e.message || e)); });
 }
 function delCust() {
