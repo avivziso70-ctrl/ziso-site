@@ -60,20 +60,38 @@ do $$ begin
   end if;
 end $$;
 
+-- Gradual start (Aviv 17.12.2026: "ננסה את אלברט", step by step): which tiles the warehouse phone shows, and how many items
+-- a day's count holds. Starts with one tile. Only the owner asks for a change; nothing here is open to the browser.
+create table if not exists public.crm_wh_conf (
+  id int primary key default 1 check (id = 1),
+  tiles text[] not null default '{out}',        -- any of: in, out, prep, count, bad, promo
+  count_n int not null default 5 check (count_n between 1 and 20),
+  updated_at timestamptz not null default now());
+insert into public.crm_wh_conf (id) values (1) on conflict do nothing;
+alter table public.crm_wh_conf enable row level security;
+create or replace function public.crm_wh_tiles_sys() returns text[]
+language sql stable security definer set search_path to 'public' as $$
+  select coalesce((select tiles from crm_wh_conf where id = 1), '{out}'::text[])
+$$;
+revoke all on function public.crm_wh_tiles_sys() from public, anon, authenticated;
+grant execute on function public.crm_wh_tiles_sys() to service_role;
+
 alter table public.crm_wh_counts add column if not exists pick smallint;   -- why it was chosen: 1 came in lately, 2 sold lately, 3 in an open order, 4 by value
 
--- today's ten, by priority (Aviv 17.12.2026: we must know when goods were released even if nobody recorded anything):
+-- today's few (crm_wh_conf.count_n, five to start), only items counted by the piece (tiles in metres wait until cartons
+-- can be counted), and only once the count tile is on. By priority (Aviv 17.12.2026: we must know when goods were released even if nobody recorded anything):
 -- first what came in during the last 30 days, then what appears on invoices of the last 14 days, then what open customer
 -- orders wait for, then the rest by stock value. No item twice within 14 days.
 create or replace function public.crm_wh_count_list_sys() returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
-declare today date := (now() at time zone 'Asia/Jerusalem')::date;
+declare today date := (now() at time zone 'Asia/Jerusalem')::date; n int := coalesce((select count_n from crm_wh_conf where id = 1), 5);
 begin
+  if not ('count' = any (crm_wh_tiles_sys())) then return '[]'::jsonb; end if;
   if not exists (select 1 from crm_wh_counts where day = today) then
     insert into crm_wh_counts (day, part_no, part_desc, unit, sys_qty, pick)
     with st as (
       select s.part_no, max(s.part_desc) part_desc, max(s.unit) unit, sum(s.qty) qty, crm_code_norm(s.part_no) code
-      from priority_stock s where s.qty > 0 and coalesce(btrim(s.part_desc), '') <> '' group by s.part_no),
+      from priority_stock s where s.qty > 0 and coalesce(btrim(s.part_desc), '') <> '' and btrim(s.unit) = 'יחד' group by s.part_no),
     cin as (select distinct crm_code_norm(m.sku) code from crm_stock_moves m where m.kind = 'in' and m.void_at is null and m.at > now() - interval '30 days' and m.sku is not null),
     inv as (select distinct crm_code_norm(l.sku) code from priority_doc_lines l where l.date > today - 14 and l.doc_type in ('invoice', 'invoice_receipt', 'delivery') and l.sku is not null),
     ord as (select distinct crm_code_norm(coalesce(x.l ->> 'sku', x.l ->> 'item')) code
@@ -86,7 +104,7 @@ begin
       from st left join val v on v.part_no = st.part_no
       where not exists (select 1 from crm_wh_counts k where k.part_no = st.part_no and k.day > today - 14))
     select today, c.part_no, c.part_desc, c.unit, c.qty, c.pick from c
-    order by c.pick, c.worth desc, md5(c.part_no || today::text) limit 10
+    order by c.pick, c.worth desc, md5(c.part_no || today::text) limit n
     on conflict do nothing;
   end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'code', c.part_no, 'name', c.part_desc, 'unit', c.unit, 'done', c.counted is not null) order by c.counted is not null, c.id), '[]'::jsonb)
@@ -107,7 +125,7 @@ begin
     select string_agg(part_desc || ' (' || part_no || '): ברשימה ' || trim(to_char(coalesce(sys_qty, 0), 'FM999990.##'), '.') || ', נספרו ' || trim(to_char(counted, 'FM999990.##'), '.'), E'\n' order by id)
       into txt from crm_wh_counts where day = today and counted <> coalesce(sys_qty, 0);
     insert into crm_tasks (text, due, "by", at)
-    values ('ספירת מחסן ' || to_char(today, 'FMDD.FMMM') || ': ' || diff_n || ' מתוך 10 לא תואמים לרשימת המלאי. לבדוק (ספירה חוזרת, תעודה שלא נקלטה, מכירה שלא ירדה) לפני כל תיקון:' || E'\n' || txt,
+    values ('ספירת מחסן ' || to_char(today, 'FMDD.FMMM') || ': ' || diff_n || ' מתוך ' || (select count(*) from crm_wh_counts where day = today) || ' לא תואמים לרשימת המלאי. לבדוק (ספירה חוזרת, תעודה שלא נקלטה, מכירה שלא ירדה) לפני כל תיקון:' || E'\n' || txt,
             now(), 'ספירת מחסן', now())
     returning id into v_task;
     update crm_wh_counts set task_id = v_task where day = today;

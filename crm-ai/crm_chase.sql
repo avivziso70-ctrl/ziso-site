@@ -20,6 +20,16 @@ select o, s.email from (values ('משרד', 'אילת'), ('אוטומטי', 'א�
 join public.crm_staff s on s.name = v.n and s.active
 on conflict (owner) do nothing;
 
+-- Who does what (Aviv 17.12.2026: "להעמיס על שיר כמה שיותר את נושא המכירות והלקוחות. שאילת תתפנה לניהול שוטף יותר של צילום
+-- המסמכים. ובדיקת עלויות של הספקים"). A loop kind that is about a customer goes to Shir; documents, receipts, cheques and
+-- supplier checks stay with the office map above (Eilat). A loop that names a person keeps that person.
+create table if not exists public.crm_chase_kind (kind text primary key, email text not null);
+alter table public.crm_chase_kind enable row level security;
+insert into public.crm_chase_kind (kind, email)
+select v.k, s.email from (values ('deal_check', 'שיר'), ('dlv_none', 'שיר'), ('goods_out_doc', 'שיר')) v(k, n)
+join public.crm_staff s on s.name = v.n and s.active
+on conflict (kind) do nothing;
+
 create table if not exists public.crm_chase_log (
   id bigserial primary key,
   item text not null,
@@ -62,8 +72,9 @@ language sql stable security definer set search_path to 'public' as $$
       and not exists (select 1 from crm_loop_alerts a join crm_tasks t on t.id = a.task_id where a.kind = l.kind and a.ref = l.ref and t.done_at is not null)
   )
   select l.item, l.kind, l.label, l.title, l.opened_at, l.link,
-         coalesce((select lower(o.email) from crm_chase_owner o where o.owner = l.owner),
-                  (select s.email from staff s where l.owner = s.name or l.owner ilike s.name || ' %' order by length(s.name) desc limit 1),
+         coalesce((select s.email from staff s where l.owner = s.name or l.owner ilike s.name || ' %' order by length(s.name) desc limit 1),
+                  (select lower(k.email) from crm_chase_kind k where k.kind = l.kind and l.owner <> 'הנהלה'),
+                  (select lower(o.email) from crm_chase_owner o where o.owner = l.owner),
                   (select lower(o.email) from crm_chase_owner o where o.owner = '*'))
   from loops l
   union all
