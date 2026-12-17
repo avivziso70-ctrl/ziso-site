@@ -7,6 +7,13 @@
 //   { action: "guess", dir: "in" | "out", image: <base64 jpeg> }  -> { id, cands: [{ item_id, name, code, n, img, sure }], read }
 //   { action: "confirm", id, item_id, qty?, n? }                  -> the stock move
 //   { action: "unknown", id }                                      -> waits for the office
+// The warehouse phone's other jobs (Aviv 17.12.2026, "תכין לו משהו פשוט לתפעול"; crm-ai/crm_warehouse.sql):
+//   { action: "home" }                      -> how many deliveries still to prepare and how many items left to count today
+//   { action: "today" } / { action: "ready", id }       -> the deliveries of today and tomorrow, and "the goods are ready"
+//   { action: "count_list" } / { action: "count_save", id, qty } -> ten items a day, counted blind (no book quantity is sent)
+//   { action: "report", kind: "defect" | "short", image }       -> a photo that becomes a task for the office
+//   { action: "promo", image }              -> a photo of goods for marketing (marketing_media; goods only, never people)
+//   { action: "photo", id }                 -> staff sign-in only: a short-lived link to a report's photo
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { Buffer } from "node:buffer";
@@ -144,6 +151,74 @@ async function guess(req: Request, me: { email: string; name: string }, body: Ro
   }
 }
 
+function jpeg(body: Row) {
+  const b64 = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
+  const buf = Buffer.from(b64, "base64");
+  return buf.length < 2000 || buf.length > 3e6 || buf[0] !== 0xff || buf[1] !== 0xd8 ? null : buf;
+}
+const ilStamp = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}_${p.hour}${p.minute}`;
+};
+// The warehouse jobs that are not "what is this item". Every one is a single thing; lists come from the database functions.
+async function warehouse(req: Request, me: { email: string; name: string }, body: Row, viaToken: boolean): Promise<Response | null> {
+  const a = body.action;
+  if (a === "home") {
+    const [t, c] = await Promise.all([admin.rpc("crm_wh_today_sys"), admin.rpc("crm_wh_count_list_sys")]);
+    return json(req, { ok: true, prep: ((t.data || []) as Row[]).filter((x) => !x.ready && !x.tomorrow).length, count: ((c.data || []) as Row[]).filter((x) => !x.done).length });
+  }
+  if (a === "today") {
+    const { data, error } = await admin.rpc("crm_wh_today_sys");
+    return error ? json(req, { ok: false, error: "הרשימה לא נטענה. לנסות שוב" }, 500) : json(req, { ok: true, rows: data || [] });
+  }
+  if (a === "ready") {
+    const id = Number(body.id); if (!Number.isInteger(id)) return json(req, { ok: false, error: "חסר מספר" }, 400);
+    const { data, error } = await admin.rpc("crm_wh_ready_sys", { p_id: id, p_who: me.email });
+    return error ? json(req, { ok: false, error: "לא נשמר. לנסות שוב" }, 500) : json(req, data);
+  }
+  if (a === "count_list") {
+    const { data, error } = await admin.rpc("crm_wh_count_list_sys");
+    return error ? json(req, { ok: false, error: "הרשימה לא נטענה. לנסות שוב" }, 500) : json(req, { ok: true, rows: data || [] });
+  }
+  if (a === "count_save") {
+    const id = Number(body.id), qty = Number(body.qty);
+    if (!Number.isInteger(id) || !isFinite(qty)) return json(req, { ok: false, error: "כמות לא תקינה" }, 400);
+    const { data, error } = await admin.rpc("crm_wh_count_save_sys", { p_id: id, p_qty: qty, p_who: me.email });
+    return error ? json(req, { ok: false, error: "לא נשמר. לנסות שוב" }, 500) : json(req, data);
+  }
+  if (a === "report") {
+    const kind = body.kind === "short" ? "short" : body.kind === "defect" ? "defect" : null, buf = jpeg(body);
+    if (!kind) return json(req, { ok: false, error: "פגום או חסר?" }, 400);
+    if (!buf) return json(req, { ok: false, error: "הצילום לא הגיע. לצלם שוב" }, 400);
+    const path = `snap/report/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.jpg`;
+    const up = await admin.storage.from(BUCKET).upload(path, buf, { contentType: "image/jpeg", upsert: false });
+    if (up.error) return json(req, { ok: false, error: "הצילום לא נשמר. לנסות שוב" }, 500);
+    const { data, error } = await admin.rpc("crm_wh_report_sys", { p_kind: kind, p_path: path, p_who: me.email, p_who_name: me.name });
+    return error ? json(req, { ok: false, error: "לא נשמר. לנסות שוב" }, 500) : json(req, data);
+  }
+  if (a === "promo") {
+    const buf = jpeg(body); if (!buf) return json(req, { ok: false, error: "הצילום לא הגיע. לצלם שוב" }, 400);
+    const since = new Date(Date.now() - 86400000).toISOString();
+    const { count } = await admin.from("marketing_media").select("id", { count: "exact", head: true }).eq("by_email", me.email).gte("created_at", since);
+    if ((count || 0) >= 30) return json(req, { ok: false, error: "מספיק צילומים להיום. תודה" }, 429);
+    const id = crypto.randomUUID(), path = `staff/wh-${id}.jpg`;
+    const up = await admin.storage.from("marketing-media").upload(path, buf, { contentType: "image/jpeg", upsert: false });
+    if (up.error) return json(req, { ok: false, error: "הצילום לא נשמר. לנסות שוב" }, 500);
+    const { error } = await admin.from("marketing_media").insert({ wamid: "crm:" + id, phone: "", sender: "machsan", ts: new Date().toISOString(), type: "image", media_id: "-", mime: "image/jpeg",
+      caption: "(צולם במחסן ע״י " + me.name + ", לשיווק)\nסחורה במלאי. לבדוק שאין אנשים בתמונה לפני פרסום.", storage_path: path, file_name: `${ilStamp()}_machsan_${id.slice(0, 8)}.jpg`, size_bytes: buf.length,
+      status: "stored", source: "crm", by_email: me.email });
+    return error ? json(req, { ok: false, error: "לא נשמר. לנסות שוב" }, 500) : json(req, { ok: true });
+  }
+  if (a === "photo") {
+    if (viaToken) return json(req, { ok: false, error: "לא מורשה" }, 403);
+    const id = Number(body.id); if (!Number.isInteger(id)) return json(req, { ok: false, error: "חסר מספר" }, 400);
+    const { data } = await admin.from("crm_wh_reports").select("kind, path, by_name, created_at").eq("id", id).maybeSingle();
+    if (!data) return json(req, { ok: false, error: "הצילום לא נמצא" }, 404);
+    return json(req, { ok: true, kind: data.kind, by_name: data.by_name, at: data.created_at, url: await signed(BUCKET, data.path) });
+  }
+  return null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
   if (req.method !== "POST") return json(req, { ok: false, error: "POST only" }, 405);
@@ -156,6 +231,8 @@ Deno.serve(async (req: Request) => {
       if (!Deno.env.get("ANTHROPIC_API_KEY")) return json(req, { ok: false, error: "הזיהוי לא מחובר" }, 503);
       return await guess(req, me, body);
     }
+    const wh = await warehouse(req, me, body, !!req.headers.get("x-snap-token"));
+    if (wh) return wh;
     const id = Number(body.id);
     if (!Number.isInteger(id)) return json(req, { ok: false, error: "חסר מספר צילום" }, 400);
     if (body.action === "confirm") {
