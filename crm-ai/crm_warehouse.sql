@@ -60,19 +60,33 @@ do $$ begin
   end if;
 end $$;
 
--- today's ten: items with stock that were not counted in the last 90 days, a different mix every day
+alter table public.crm_wh_counts add column if not exists pick smallint;   -- why it was chosen: 1 came in lately, 2 sold lately, 3 in an open order, 4 by value
+
+-- today's ten, by priority (Aviv 17.12.2026: we must know when goods were released even if nobody recorded anything):
+-- first what came in during the last 30 days, then what appears on invoices of the last 14 days, then what open customer
+-- orders wait for, then the rest by stock value. No item twice within 14 days.
 create or replace function public.crm_wh_count_list_sys() returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
 declare today date := (now() at time zone 'Asia/Jerusalem')::date;
 begin
   if not exists (select 1 from crm_wh_counts where day = today) then
-    insert into crm_wh_counts (day, part_no, part_desc, unit, sys_qty)
-    select today, s.part_no, max(s.part_desc), max(s.unit), sum(s.qty)
-    from priority_stock s
-    where s.qty > 0 and coalesce(btrim(s.part_desc), '') <> ''
-      and not exists (select 1 from crm_wh_counts c where c.part_no = s.part_no and c.day > today - 90)
-    group by s.part_no
-    order by md5(s.part_no || today::text) limit 10
+    insert into crm_wh_counts (day, part_no, part_desc, unit, sys_qty, pick)
+    with st as (
+      select s.part_no, max(s.part_desc) part_desc, max(s.unit) unit, sum(s.qty) qty, crm_code_norm(s.part_no) code
+      from priority_stock s where s.qty > 0 and coalesce(btrim(s.part_desc), '') <> '' group by s.part_no),
+    cin as (select distinct crm_code_norm(m.sku) code from crm_stock_moves m where m.kind = 'in' and m.void_at is null and m.at > now() - interval '30 days' and m.sku is not null),
+    inv as (select distinct crm_code_norm(l.sku) code from priority_doc_lines l where l.date > today - 14 and l.doc_type in ('invoice', 'invoice_receipt', 'delivery') and l.sku is not null),
+    ord as (select distinct crm_code_norm(coalesce(x.l ->> 'sku', x.l ->> 'item')) code
+            from crm_deals d, jsonb_array_elements(case when jsonb_typeof(d.lines) = 'array' then d.lines else '[]'::jsonb end) x(l)
+            where d.status = 'open' and coalesce(x.l ->> 'sku', x.l ->> 'item') is not null),
+    val as (select p.part_no, max(p.price) price from priority_part_prices p group by p.part_no),
+    c as (
+      select st.*, case when st.code in (select code from cin) then 1 when st.code in (select code from inv) then 2 when st.code in (select code from ord) then 3 else 4 end pick,
+             st.qty * coalesce(v.price, 0) worth
+      from st left join val v on v.part_no = st.part_no
+      where not exists (select 1 from crm_wh_counts k where k.part_no = st.part_no and k.day > today - 14))
+    select today, c.part_no, c.part_desc, c.unit, c.qty, c.pick from c
+    order by c.pick, c.worth desc, md5(c.part_no || today::text) limit 10
     on conflict do nothing;
   end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'code', c.part_no, 'name', c.part_desc, 'unit', c.unit, 'done', c.counted is not null) order by c.counted is not null, c.id), '[]'::jsonb)
@@ -97,11 +111,43 @@ begin
             now(), 'ספירת מחסן', now())
     returning id into v_task;
     update crm_wh_counts set task_id = v_task where day = today;
+    -- the same task stands for each shortfall in the open loops (crm_wh_count_loops below), so no second task is opened
+    insert into crm_loop_alerts (kind, ref, task_id)
+    select 'goods_out_count', 'goodscount:' || c.id, v_task from crm_wh_counts c where c.day = today and c.counted < coalesce(c.sys_qty, 0);
   end if;
   return jsonb_build_object('ok', true, 'left', left_n);
 end $$;
 revoke all on function public.crm_wh_count_save_sys(bigint, numeric, text) from public, anon, authenticated;
 grant execute on function public.crm_wh_count_save_sys(bigint, numeric, text) to service_role;
+
+-- A count below the books with no document that explains it: goods may have left without anyone recording it.
+-- Explained = documents (from the day before the list, the stock list can be a day old) or recorded out moves cover the gap.
+-- The loop closes when such a document shows up, or when the office finishes the day's count task (a person checked it).
+create or replace function public.crm_wh_count_loops() returns table (
+  kind text, label text, ref text, title text, amount numeric, owner text, opened_at timestamptz, due_at timestamptz, stuck boolean, tail9 text, link text)
+language sql stable security definer set search_path to 'public' as $$
+  select 'goods_out_count'::text, 'ספירה ← מסמך', 'goodscount:' || c.id,
+         'חסר בספירה בלי מסמך: ' || left(coalesce(c.part_desc, ''), 50) || ' (' || c.part_no || '): ברשימה ' || trim(to_char(c.sys_qty, 'FM999990.##'), '.') || ', נספרו ' || trim(to_char(c.counted, 'FM999990.##'), '.'),
+         null::numeric, 'משרד', c.counted_at, c.counted_at, true, null::text, null::text
+  from crm_wh_counts c
+  where c.counted is not null and c.counted < coalesce(c.sys_qty, 0) and c.counted_at > now() - interval '45 days'
+    and not exists (select 1 from crm_tasks t where t.id = c.task_id and t.done_at is not null)
+    and coalesce((select sum(l.qty) from priority_doc_lines l where l.doc_type in ('invoice', 'invoice_receipt', 'delivery') and l.date >= c.day - 1 and crm_code_norm(l.sku) = crm_code_norm(c.part_no)), 0)
+      + coalesce((select sum(m.qty) from crm_stock_moves m where m.kind = 'out' and m.void_at is null and m.at >= (c.day - 1)::timestamp at time zone 'Asia/Jerusalem' and crm_code_norm(m.sku) = crm_code_norm(c.part_no)), 0)
+      < c.sys_qty - c.counted
+$$;
+revoke all on function public.crm_wh_count_loops() from public, anon, authenticated;
+
+-- join the general list of open loops, after the goods loops (crm_goods_out.sql must be applied before this part)
+do $do$
+declare def text; anchor text := 'union all select g.* from public.crm_goods_out_loops() g';
+begin
+  def := pg_get_functiondef('public.crm_open_loops()'::regprocedure);
+  if position('crm_wh_count_loops' in def) = 0 then
+    if position(anchor in def) = 0 then raise exception 'crm_open_loops has no goods loops yet: apply crm_goods_out.sql first'; end if;
+    execute replace(def, anchor, anchor || E'\n    union all select w.* from public.crm_wh_count_loops() w');
+  end if;
+end $do$;
 
 /* ---------- damaged / missing: a photo that becomes a task for the office ---------- */
 create table if not exists public.crm_wh_reports (
