@@ -24,8 +24,11 @@ create table if not exists public.crm_snaps (
 );
 create index if not exists crm_snaps_open on public.crm_snaps (created_at desc) where status in ('guessed', 'unknown');
 alter table public.crm_snaps enable row level security;
-drop policy if exists crm_snaps_staff on public.crm_snaps;
-create policy crm_snaps_staff on public.crm_snaps for select to authenticated using (public.crm_me() is not null);
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_snaps' and policyname = 'crm_snaps_staff') then
+    create policy crm_snaps_staff on public.crm_snaps for select to authenticated using (public.crm_me() is not null);
+  end if;
+end $$;
 
 -- Reference photos per item: every confirmed photo, so the next photo of the same packaging is recognised faster.
 create table if not exists public.crm_item_photos (
@@ -37,8 +40,11 @@ create table if not exists public.crm_item_photos (
 );
 create index if not exists crm_item_photos_item on public.crm_item_photos (item_id, created_at desc);
 alter table public.crm_item_photos enable row level security;
-drop policy if exists crm_item_photos_staff on public.crm_item_photos;
-create policy crm_item_photos_staff on public.crm_item_photos for select to authenticated using (public.crm_me() is not null);
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'crm_item_photos' and policyname = 'crm_item_photos_staff') then
+    create policy crm_item_photos_staff on public.crm_item_photos for select to authenticated using (public.crm_me() is not null);
+  end if;
+end $$;
 
 -- The item a code points to for a supplier: its own card, or what a person once chose for that code (crm_item_alias).
 create or replace function public.crm_snap_item_of(p_supplier uuid, p_code text)

@@ -10,7 +10,12 @@
 <link rel="stylesheet" href="../fonts.css">
 <style>
 /* Warehouse photos (Aviv 10.12.2026): every item that comes in or goes out is photographed; the system suggests the item and a
-   person confirms with one tap. Built for someone who does not use computers: two huge buttons, pictures, almost no words. */
+   person confirms with one tap. Built for someone who does not use computers: huge buttons, pictures, almost no words.
+   17.12.2026 (Aviv about the warehouse worker: "תכין לו משהו פשוט לתפעול"): the same screen is his whole job list. Six
+   tiles: in, out, what to prepare for today's deliveries (one "מוכן" tap each), ten items to count, damaged or missing
+   goods (a photo that becomes a task for the office), and a photo for marketing. No menus, no typing except a number.
+   The phone has no user: it holds a link the owner made (bottom of this page when the owner opens it signed in).
+   Opened by signed-in staff with #r=<n> it only shows the photo of report n (the link inside the office's task). */
 :root{--wall:#eceff0;--surface:#fff;--line:#cdd3d6;--ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--in:#2e7d4f;--out:#9a4a1f;--red:#b8432f;
   --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;color-scheme:light}
 *{box-sizing:border-box}
@@ -20,9 +25,30 @@ main{max-width:560px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-i
 h1{font-family:var(--display);font-weight:400;font-size:28px;margin:4px 0 0;text-align:center}
 .hidden{display:none!important}
 .file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.big{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:38vh;border-radius:24px;color:#fff;font-size:32px;font-weight:700;cursor:pointer;user-select:none;transition:transform .12s ease}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}
+.big{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:22vh;border-radius:22px;color:#fff;font-size:25px;line-height:1.15;font-weight:700;text-align:center;padding:10px;cursor:pointer;user-select:none;transition:transform .12s ease;border:0;font-family:inherit;animation:up .28s ease both}
+.grid > :nth-child(3),.grid > :nth-child(4){animation-delay:.04s}.grid > :nth-child(n+5){animation-delay:.08s}
+.big.prep{background:#2f5f8a}.big.count{background:#5a4a8a}.big.bad{background:var(--red)}.big.promo{background:var(--brass)}
+.big .n{position:absolute;top:10px;inset-inline-start:10px;min-width:40px;height:40px;padding:0 8px;border-radius:20px;background:#fff;color:var(--ink);font-size:22px;display:flex;align-items:center;justify-content:center}
+.big .n:empty{display:none}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;animation:up .25s ease both}
+.card.ok{border-color:var(--in);background:#eef6f0}
+.card h2{margin:0;font-size:24px}
+.card .sub{color:var(--mute);font-size:18px}
+.card ul{margin:0;padding:0 18px 0 0;font-size:19px}
+.yes{font:inherit;font-weight:700;font-size:26px;min-height:72px;border-radius:999px;border:0;background:var(--in);color:#fff;cursor:pointer}
+.yes[disabled]{opacity:.5}
+.day{font-weight:700;color:var(--mute);margin:6px 0 0}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px;color:var(--mute);min-height:30vh}
+.num{width:150px;text-align:center;font:inherit;font-size:44px;font-weight:700;border:3px solid var(--line);border-radius:16px;padding:6px;background:var(--surface);color:var(--ink)}
+.num:focus-visible,.btn:focus-visible,.yes:focus-visible,.big:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.cname{font-size:28px;font-weight:700;text-align:center;line-height:1.2}
+.ccode{text-align:center;color:var(--mute);direction:ltr;font-size:18px}
+.prog{text-align:center;color:var(--mute);font-size:18px}
+.link{font:inherit;font-size:16px;color:var(--mute);background:none;border:0;text-decoration:underline;cursor:pointer;padding:10px;align-self:center}
+.linkbox{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;font-size:17px;display:flex;flex-direction:column;gap:10px}
 .big:active{transform:scale(.97)}
-.big svg{width:64px;height:64px}
+.big svg{width:52px;height:52px}
 .big.in{background:var(--in)}.big.out{background:var(--out)}
 .file:focus-visible + .big{outline:4px solid var(--ink);outline-offset:4px}
 .shot{width:100%;max-height:34vh;object-fit:contain;border-radius:16px;background:#d9dee0}
@@ -55,16 +81,65 @@ h1{font-family:var(--display);font-weight:400;font-size:28px;margin:4px 0 0;text
   <h1 id="title">מחסן</h1>
 
   <section id="home" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
-    <input class="file" type="file" id="camIn" accept="image/*" capture="environment">
-    <label class="big in" for="camIn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
-      נכנס למחסן
-    </label>
-    <input class="file" type="file" id="camOut" accept="image/*" capture="environment">
-    <label class="big out" for="camOut">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21V9m0 0l-5 5m5-5l5 5M4 3h16"/></svg>
-      יוצא מהמחסן
-    </label>
+    <div class="grid">
+      <input class="file" type="file" id="camIn" accept="image/*" capture="environment">
+      <label class="big in" for="camIn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
+        נכנס למחסן
+      </label>
+      <input class="file" type="file" id="camOut" accept="image/*" capture="environment">
+      <label class="big out" for="camOut">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21V9m0 0l-5 5m5-5l5 5M4 3h16"/></svg>
+        יוצא מהמחסן
+      </label>
+      <button type="button" class="big prep" id="goPrep"><span class="n" id="nPrep"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z"/></svg>
+        להכין להיום
+      </button>
+      <button type="button" class="big count" id="goCount"><span class="n" id="nCount"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+        ספירה
+      </button>
+      <button type="button" class="big bad" id="goBad">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v5m0 4h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+        פגום או חסר
+      </button>
+      <input class="file" type="file" id="camPromo" accept="image/*" capture="environment">
+      <label class="big promo" for="camPromo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/></svg>
+        צילום לשיווק
+      </label>
+    </div>
+    <button type="button" class="link hidden" id="mkLink">קישור לטלפון של המחסן</button>
+    <div class="linkbox hidden" id="linkBox"><div id="linkT"></div><button type="button" class="yes" id="linkShare">לשלוח את הקישור</button></div>
+  </section>
+
+  <section id="prep" class="hidden" style="display:flex;flex-direction:column;gap:12px;flex:1">
+    <div id="prepList" style="display:flex;flex-direction:column;gap:12px;flex:1"></div>
+    <button type="button" class="btn" data-home>חזרה</button>
+  </section>
+
+  <section id="count" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
+    <div id="countBody" style="display:flex;flex-direction:column;gap:14px;flex:1;justify-content:center"></div>
+    <p id="cErr" class="err" role="alert"></p>
+    <button type="button" class="btn" data-home>חזרה</button>
+  </section>
+
+  <section id="bad" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
+    <div class="grid" style="grid-template-columns:1fr">
+      <input class="file" type="file" id="camDefect" accept="image/*" capture="environment">
+      <label class="big bad" for="camDefect">הגיע פגום<small style="font-size:18px;font-weight:400">לצלם את הפגם</small></label>
+      <input class="file" type="file" id="camShort" accept="image/*" capture="environment">
+      <label class="big out" for="camShort">חסר במשלוח<small style="font-size:18px;font-weight:400">לצלם את תעודת המשלוח</small></label>
+    </div>
+    <button type="button" class="btn" data-home>חזרה</button>
+  </section>
+
+  <section id="send" class="hidden done"><div class="wait"><span class="spin" aria-hidden="true"></span>שולח…</div><p id="sErr" class="err" role="alert"></p><button type="button" class="btn hidden" id="sBack" data-home style="flex:none;width:100%">חזרה</button></section>
+
+  <section id="view" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><h2 id="vT"></h2><div class="sub" id="vS"></div></div>
+    <img id="vImg" class="shot" style="max-height:70vh" alt="הצילום מהמחסן">
   </section>
 
   <section id="pick" class="hidden" style="display:flex;flex-direction:column;gap:14px">
@@ -104,6 +179,7 @@ var FN = SB_URL + '/functions/v1/crm-snap';
 var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
 var $ = function (id) { return document.getElementById(id); };
 var TK = 'zisoSnapTok', tok = null, jwt = null, snap = null, dir = null, qty = 1, busy = false;
+var REPORT = (/^#r=(\d{1,9})$/.exec(location.hash) || [])[1] || null;
 
 // the warehouse phone gets a link .../snap.html#t=<token> once; the token stays on the phone and leaves the address bar
 try {
@@ -112,7 +188,7 @@ try {
   tok = localStorage.getItem(TK);
 } catch (e) {}
 
-function show(id) { ['home', 'pick', 'done', 'nologin'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); }
+function show(id) { ['home', 'pick', 'done', 'nologin', 'prep', 'count', 'bad', 'send', 'view'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); window.scrollTo(0, 0); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function call(body) {
   var h = { 'content-type': 'application/json' };
@@ -171,12 +247,120 @@ function confirm(x) {
     busy = false;
     if (!r || !r.ok) { $('err').textContent = (r && r.error) || 'לא נשמר. לנסות שוב'; return; }
     if (navigator.vibrate) navigator.vibrate(80);
-    $('doneT').textContent = (r.name || x.name) + ' × ' + qty;
-    show('done');
-    setTimeout(home, 1600);
+    doneThen((r.name || x.name) + ' × ' + qty);
   }).catch(function () { busy = false; $('err').textContent = 'אין חיבור. לנסות שוב'; });
 }
-function home() { $('title').textContent = 'מחסן'; $('camIn').value = ''; $('camOut').value = ''; show('home'); }
+function home() {
+  $('title').textContent = 'מחסן'; ['camIn', 'camOut', 'camPromo', 'camDefect', 'camShort'].forEach(function (i) { $(i).value = ''; });
+  show('home');
+  call({ action: 'home' }).then(function (r) { if (r && r.ok) { $('nPrep').textContent = r.prep > 0 ? r.prep : ''; $('nCount').textContent = r.count > 0 ? r.count : ''; } }).catch(function () {});
+}
+function doneThen(t) { if (navigator.vibrate) navigator.vibrate(80); $('doneT').textContent = t; show('done'); setTimeout(home, 1600); }
+
+/* ---------- what to prepare: today's deliveries and pickups, one tap each ---------- */
+var HOW = { pickup: 'הלקוח אוסף', carrier: 'משלוח', supplier: 'ישר מהספק' };
+function prepOpen() {
+  $('title').textContent = 'להכין להיום'; $('prepList').innerHTML = '<div class="wait"><span class="spin" aria-hidden="true"></span>טוען…</div>'; show('prep');
+  call({ action: 'today' }).then(function (r) {
+    if (!r || !r.ok) { $('prepList').innerHTML = '<p class="err">' + esc((r && r.error) || 'אין חיבור. לנסות שוב') + '</p>'; return; }
+    var rows = r.rows || [], h = '', tom = false;
+    if (!rows.length) { $('prepList').innerHTML = '<div class="empty">אין מה להכין היום 👍</div>'; return; }
+    rows.sort(function (a, b) { return (a.tomorrow - b.tomorrow) || (a.ready - b.ready); }).forEach(function (x) {
+      if (x.tomorrow && !tom) { tom = true; h += '<p class="day">מחר</p>'; }
+      h += '<div class="card' + (x.ready ? ' ok' : '') + '"><h2>' + esc(x.name || 'לקוח') + '</h2><div class="sub">' + esc([x.kind === 'install' ? 'התקנה' : HOW[x.how] || 'משלוח', x.win, x.deal_no].filter(Boolean).join(' · ')) + '</div><ul>' +
+        (x.items || []).map(function (i) { return '<li>' + esc(i.d) + (i.s ? ' ' + esc(i.s) : '') + (i.q ? ' × ' + esc(i.q) : '') + '</li>'; }).join('') + '</ul>' +
+        (x.ready ? '<div class="sub" style="color:var(--in);font-weight:700">מוכן ✓</div>' : '<button type="button" class="yes" data-ready="' + x.id + '">מוכן</button>') + '</div>';
+    });
+    $('prepList').innerHTML = h;
+  }).catch(function () { $('prepList').innerHTML = '<p class="err">אין חיבור. לנסות שוב</p>'; });
+}
+$('prepList').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-ready]'); if (!b || b.disabled) return;
+  b.disabled = true; b.textContent = 'שומר…';
+  call({ action: 'ready', id: Number(b.dataset.ready) }).then(function (r) {
+    if (!r || !r.ok) { b.disabled = false; b.textContent = 'מוכן'; return; }
+    if (navigator.vibrate) navigator.vibrate(80); prepOpen();
+  }).catch(function () { b.disabled = false; b.textContent = 'מוכן'; });
+});
+
+/* ---------- the daily count: one item on the screen, a number, save. The book quantity never comes to the phone ---------- */
+var cRows = [];
+function countOpen() {
+  $('title').textContent = 'ספירה'; $('cErr').textContent = ''; $('countBody').innerHTML = '<div class="wait"><span class="spin" aria-hidden="true"></span>טוען…</div>'; show('count');
+  call({ action: 'count_list' }).then(function (r) {
+    if (!r || !r.ok) { $('countBody').innerHTML = ''; $('cErr').textContent = (r && r.error) || 'אין חיבור. לנסות שוב'; return; }
+    cRows = r.rows || []; countNext();
+  }).catch(function () { $('countBody').innerHTML = ''; $('cErr').textContent = 'אין חיבור. לנסות שוב'; });
+}
+function countNext() {
+  var left = cRows.filter(function (x) { return !x.done; }), x = left[0];
+  if (!cRows.length) { $('countBody').innerHTML = '<div class="empty">אין ספירה היום</div>'; return; }
+  if (!x) { $('countBody').innerHTML = '<div class="empty">הספירה של היום גמורה. תודה! 👍</div>'; return; }
+  $('countBody').innerHTML = '<p class="prog">' + (cRows.length - left.length + 1) + ' מתוך ' + cRows.length + '</p><div class="cname">' + esc(x.name) + '</div><div class="ccode">' + esc(x.code) + '</div>' +
+    '<p class="prog">כמה יש על המדף?' + (x.unit ? ' (' + esc(x.unit) + ')' : '') + '</p>' +
+    '<div class="qty"><button type="button" data-c="-1" aria-label="פחות">−</button><input class="num" id="cNum" type="number" inputmode="decimal" min="0" step="1" value="0" aria-label="כמות"><button type="button" data-c="1" aria-label="יותר">+</button></div>' +
+    '<button type="button" class="yes" id="cSave" data-id="' + x.id + '">שמור</button>';
+}
+$('countBody').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var n = $('cNum');
+  if (b.dataset.c) { n.value = Math.max(0, (Number(n.value) || 0) + Number(b.dataset.c)); return; }
+  if (b.id !== 'cSave' || b.disabled) return;
+  var q = Number(n.value); if (n.value === '' || !isFinite(q) || q < 0) { $('cErr').textContent = 'לכתוב מספר'; return; }
+  b.disabled = true; $('cErr').textContent = '';
+  call({ action: 'count_save', id: Number(b.dataset.id), qty: q }).then(function (r) {
+    if (!r || !r.ok) { b.disabled = false; $('cErr').textContent = (r && r.error) || 'לא נשמר. לנסות שוב'; return; }
+    if (navigator.vibrate) navigator.vibrate(60);
+    cRows.forEach(function (x) { if (x.id === Number(b.dataset.id)) x.done = true; }); countNext();
+  }).catch(function () { b.disabled = false; $('cErr').textContent = 'אין חיבור. לנסות שוב'; });
+});
+
+/* ---------- a photo that is not "which item": damaged, missing, or for marketing ---------- */
+function sendPhoto(file, body, okText) {
+  if (!file) return;
+  $('sErr').textContent = ''; $('sBack').classList.add('hidden'); $('send').querySelector('.wait').classList.remove('hidden'); show('send');
+  var fail = function (m) { $('send').querySelector('.wait').classList.add('hidden'); $('sErr').textContent = m; $('sBack').classList.remove('hidden'); };
+  shrink(file).then(function (data) { body.image = data; return call(body); }).then(function (r) {
+    if (!r || !r.ok) return fail((r && r.error) || 'לא נשמר. לנסות שוב');
+    doneThen(okText);
+  }).catch(function () { fail('אין חיבור. לנסות שוב'); });
+}
+$('camDefect').addEventListener('change', function () { sendPhoto(this.files[0], { action: 'report', kind: 'defect' }, 'נשלח למשרד. תודה'); });
+$('camShort').addEventListener('change', function () { sendPhoto(this.files[0], { action: 'report', kind: 'short' }, 'נשלח למשרד. תודה'); });
+$('camPromo').addEventListener('change', function () { sendPhoto(this.files[0], { action: 'promo' }, 'נשלח לשיווק. תודה'); });
+$('goPrep').addEventListener('click', prepOpen);
+$('goCount').addEventListener('click', countOpen);
+$('goBad').addEventListener('click', function () { $('title').textContent = 'פגום או חסר'; show('bad'); });
+document.addEventListener('click', function (e) { if (e.target.closest('[data-home]')) home(); });
+
+/* ---------- the office opens a report's photo from its task (signed-in staff only) ---------- */
+function viewReport() {
+  $('title').textContent = 'צילום מהמחסן'; show('view'); $('vT').textContent = 'טוען…';
+  call({ action: 'photo', id: Number(REPORT) }).then(function (r) {
+    if (!r || !r.ok || !r.url) { $('vT').textContent = (r && r.error) || 'הצילום לא נמצא'; return; }
+    $('vT').textContent = r.kind === 'short' ? 'חסר במשלוח' : 'סחורה פגומה';
+    $('vS').textContent = (r.by_name || 'מחסן') + ' · ' + new Date(r.at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    $('vImg').src = r.url;
+  }).catch(function () { $('vT').textContent = 'אין חיבור. לנסות שוב'; });
+}
+
+/* ---------- the owner makes the link for the warehouse phone (a new link cancels the old one) ---------- */
+var linkUrl = '';
+$('mkLink').addEventListener('click', function () {
+  $('mkLink').disabled = true;
+  sb.rpc('crm_wh_link_new').then(function (r) {
+    $('mkLink').disabled = false; $('linkBox').classList.remove('hidden');
+    if (r.error || !r.data) { $('linkT').textContent = 'רק אביב יכול להכין את הקישור למחסן.'; $('linkShare').classList.add('hidden'); return; }
+    linkUrl = location.origin + location.pathname + '#t=' + r.data;
+    $('linkT').textContent = 'הקישור מוכן. שולחים אותו לטלפון של המחסן, פותחים שם פעם אחת, וזהו. קישור קודם כבר לא עובד.';
+    $('linkShare').classList.remove('hidden');
+  });
+});
+$('linkShare').addEventListener('click', function () {
+  if (!linkUrl) return;
+  if (navigator.share) navigator.share({ title: 'מחסן זיסו', url: linkUrl }).catch(function () {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(linkUrl).then(function () { $('linkT').textContent = 'הקישור הועתק. להדביק בוואטסאפ לטלפון של המחסן.'; });
+});
 
 $('camIn').addEventListener('change', function () { shoot(this.files[0], 'in'); });
 $('camOut').addEventListener('change', function () { shoot(this.files[0], 'out'); });
@@ -188,10 +372,12 @@ $('unknown').addEventListener('click', function () {
   call({ action: 'unknown', id: snap }).finally(function () { $('doneT').textContent = 'נשמר. המשרד יזהה'; show('done'); setTimeout(home, 1600); });
 });
 
-if (tok) home();
+if (tok && !REPORT) home();
 else sb.auth.getSession().then(function (s) {
   jwt = s && s.data && s.data.session && s.data.session.access_token;
-  if (jwt) home(); else show('nologin');
+  if (jwt && REPORT) { tok = null; viewReport(); }
+  else if (jwt) { $('mkLink').classList.remove('hidden'); home(); }
+  else show('nologin');
 });
 })();
 </script>
