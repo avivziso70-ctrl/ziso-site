@@ -243,6 +243,8 @@ details.sect:not([open]){gap:0}
 .asklog .act .done{color:var(--green);margin:10px 0 0;font-weight:600}
 .asklog .act .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .asklog .act .acts .btn{min-height:52px;flex:1;min-width:120px}
+.asklog .act .acts.ways .btn{flex:1 1 100%;white-space:normal}
+@media (min-width:700px){.asklog .act .acts.ways .btn{flex:1 1 30%}}
 .asklog .act .hint{color:var(--mute);font-size:14px;margin:10px 0 0}
 .asklog .act.off{border-color:var(--line);opacity:.7}.asklog .act.done{border-color:var(--green)}
 /* a cancel card (Aviv 30.11.2026: cancel from the chat too): the reason is one tap, the likeliest already chosen */
@@ -1921,7 +1923,12 @@ function askActHtml(a, mi, ai) {
     return h + '<p class="hint">למה מבטלים?</p><div class="rsn">' + rs.map(function (r, i) { return '<button type="button" data-rsn="' + k + ':' + i + '" aria-pressed="' + (i === ri) + '">' + esc(r.label) + '</button>'; }).join('') + '</div>' +
       '<div class="acts"><button class="btn danger" type="button" data-ok="' + k + '">' + esc(st === 'fail' ? 'לנסות שוב' : (rs[ri] && rs[ri].ok) || cd.ok || 'לבטל') + '</button><button class="btn" type="button" data-no="' + k + '">לא לבטל</button></div></div>';
   }
-  if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
+  /* a card charge (Aviv 17.12.2026: "תשאל אם לפתוח דף תשלום מסוף אינטרנטי, או שתעביר את הפקודה הפיזית למסוף בעסק"):
+     two ways, one tap. The page = Tranzila's form here in the chat (or a link to the customer); the terminal = the counter
+     terminal through the same queue the till uses (crm_terminal_charge). */
+  if (a.kind === 'pay' && (st === 'new' || st === 'fail')) h += (st === 'fail' ? '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p>' : '') + '<p class="hint">איך הלקוח משלם?</p><div class="acts ways"><button class="btn brass" type="button" data-ok="' + k + '">דף תשלום (מסוף אינטרנטי)</button><button class="btn brass" type="button" data-term="' + k + '">למסוף בעסק</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
+  else if (a.kind === 'pay' && st === 'busy' && a.term) h += '<p class="paywait" role="status"><i></i>' + esc(a.msg || 'נשלח למסוף…') + '</p>' + (a.term.s === 'queued' ? '<button class="undo" type="button" data-termx="' + k + '">לבטל, עוד לא חויב</button>' : a.term.s === 'running' ? '<p class="hint">לביטול: המקש האדום במסוף.</p>' : '');
+  else if (st === 'new') h += '<div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">אשר</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div><p class="hint">צריך לתקן משהו? כותבים למטה מה לשנות.</p>';
   else if (st === 'busy') h += '<p class="hint">רגע, מבצע…</p>';
   /* a card charge: until Tranzila confirms it, the card says so and offers the card form (inside the chat) again */
   else if (wait) h += '<p class="paywait"><i></i>' + esc(a.msg || 'ממתין לתשלום.') + '</p><div class="acts">' +
@@ -2211,6 +2218,67 @@ function askApprove(k) {
   a.state = 'busy'; askRender();
   askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; askTell({ crm: 'changed', kind: a.kind }); }, function (e) { a.state = 'fail'; a.msg = askFriendly(e); }).then(askRender);
 }
+/* The same card charge on the counter terminal: the till's own queue (crm_terminal_jobs). Nothing is written before the
+   terminal approved; then one crm_takings row, tied to its line in Tranzila's list so it cannot be written twice. */
+function askTerm(k) {
+  var a = askActAt(k); if (!a || a.kind !== 'pay' || (a.state && a.state !== 'new' && a.state !== 'fail')) return;
+  var d = a['do'] || {}, fail = function (m) { a.state = 'fail'; a.msg = m; a.term = null; askRender(); };
+  a.state = 'busy'; a.term = { s: 'check', at: Date.now() }; a.msg = 'בודק שהמסוף פנוי…'; askRender();
+  sb.rpc('crm_terminal_state').then(function (r) {
+    var s = r.data || {};
+    if (r.error || s.on !== true || s.alive !== true) { a.state = 'new'; a.term = null; a.msg = ''; askRender(); toast('המסוף בעסק לא מחובר כרגע. אפשר לבחור דף תשלום.'); return; }
+    return askEnsureCust(d).then(function () { return sb.rpc('crm_terminal_charge', { p_amount: d.amount, p_payments: d.payments || 1 }); }).then(function (q) {
+      if (q.error || !q.data) return fail('החיוב לא נשלח למסוף. לנסות שוב.');
+      if (q.data.refused) return fail(q.data.refused);
+      a.term = { id: q.data.id, s: 'queued', at: Date.now() }; a.msg = 'נשלח למסוף…'; askRender(); askTermTick(a);
+    });
+  }).catch(function () { fail('החיוב לא נשלח למסוף. לנסות שוב.'); });
+}
+function askTermTick(a) {
+  var t = setInterval(function () {
+    var tn = a.term; if (!tn || !tn.id) return clearInterval(t);
+    if (tn.asking) return; tn.asking = true;
+    sb.rpc('crm_terminal_job', { p_id: tn.id }).then(function (r) {
+      tn.asking = false; var j = r.data; if (a.term !== tn) return clearInterval(t);
+      if (r.error || !j) { if (Date.now() - tn.at > 300000) { clearInterval(t); a.state = 'fail'; a.msg = 'אין תשובה מהמסוף. לבדוק ברשימת החיובים בקופה לפני שמחייבים שוב.'; a.term = null; askRender(); } return; }
+      if (j.status === 'queued') return;
+      if (j.status === 'running') { if (tn.s !== 'running') { tn.s = 'running'; a.msg = 'המסוף מחכה לכרטיס.'; askRender(); } return; }
+      clearInterval(t);
+      if (j.status !== 'approved') { a.state = 'fail'; a.msg = j.message || 'החיוב לא אושר. שום דבר לא חויב.'; a.term = null; askRender(); return; }
+      tn.s = 'approved'; a.msg = 'אושר במסוף. רושם בקופה…'; if (navigator.vibrate) navigator.vibrate(200); askRender(); askTermSave(a, j, 0);
+    }, function () { tn.asking = false; });
+  }, 1200);
+}
+function askTermSave(a, j, n) {
+  var d = a['do'] || {}, day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()), over = false;
+  var from = new Date(a.term.at - 120000).toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+  var why = d.deal_no ? 'הזמנה ' + d.deal_no : String(d.description || '').trim().length >= 3 ? String(d.description).trim() : 'חיוב באשראי';
+  var save = function (tz) {
+    var row = { by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_terminal', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, payments: d.payments || 1 };
+    if (tz) { row.tz_index = tz.tz_index; row.tz_day = tz.tz_day; }
+    sb.from('crm_takings').insert(row).select('id').single().then(function (r) {
+      if (r.error && r.error.code === '23505' && tz) return save(null);   // someone picked that charge in the till a second ago
+      if (r.error) throw r.error;
+      a.takingId = r.data.id; a.term = null; a.state = 'done'; a.pop = true;
+      a.msg = 'שולם במסוף' + (j.last4 ? ' (כרטיס ' + j.last4 + ')' : '') + ' ונרשם בקופה.' + (d.deal_no ? ' ההזמנה ' + d.deal_no + ' עודכנה.' : '');
+      sb.rpc('crm_log', { p_action: 'bot_pay_terminal', p_tail9: d.tail9, p_detail: { id: r.data.id, amount: d.amount, deal_no: d.deal_no || null } });
+      sb.auth.getSession().then(function (s) { return fetch(FN + 'sumit-docs', { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'auto', taking_id: r.data.id }) }); }).catch(function () {});
+      askTell({ crm: 'changed', kind: 'taking' }); askRender();
+    }).catch(function () { a.state = 'done'; a.term = null; a.msg = 'החיוב אושר במסוף, אבל הרישום בקופה לא נשמר. לא לחייב שוב: לרשום את התשלום בקופה מתוך רשימת החיובים של היום.'; askRender(); });
+  };
+  var late = setTimeout(function () { over = true; save(null); }, 9000);   // Tranzila's list never holds up the save
+  Promise.all([refundFn({ action: 'list', day: day }), sb.from('crm_takings').select('tz_index').eq('tz_day', day).not('tz_index', 'is', null).is('cancelled_at', null)]).then(function (x) {
+    if (over) return;
+    var used = {}; ((x[1] && x[1].data) || []).forEach(function (q) { used[String(q.tz_index)] = 1; });
+    var c = ((x[0] && x[0].ok && x[0].rows) || []).filter(function (q) { return !used[String(q.index)] && !q.name && !q.refunded && Math.abs(q.amount - d.amount) < 0.005 && String(q.time) >= from; }).sort(function (p, q) { return Number(q.index) - Number(p.index); })[0];
+    if (!c && n < 2) { clearTimeout(late); return setTimeout(function () { askTermSave(a, j, n + 1); }, 2500); }
+    clearTimeout(late); save(c ? { tz_index: String(c.index), tz_day: day } : null);
+  }).catch(function () { if (over) return; clearTimeout(late); save(null); });
+}
+function askTermCancel(k) {
+  var a = askActAt(k); if (!a || !a.term || !a.term.id) return; var id = a.term.id;
+  sb.rpc('crm_terminal_cancel', { p_id: id }).then(function (r) { if (r.data === true && a.term && a.term.id === id) { a.term = null; a.state = 'new'; a.msg = ''; askRender(); toast('בוטל. שום דבר לא חויב.'); } });
+}
 /* A supplier's invoice or delivery note, photographed from here: same storage and same reader as receive.html. */
 function askShrink(file) {
   return new Promise(function (ok, bad) {
@@ -2406,6 +2474,8 @@ $('askLog').addEventListener('click', function (e) {
   if (b.dataset.t9) { askClose(); go('card', b.dataset.t9); }
   else if (b.dataset.opt) askSend(b.dataset.opt);
   else if (b.dataset.ok) askApprove(b.dataset.ok);
+  else if (b.dataset.term) askTerm(b.dataset.term);
+  else if (b.dataset.termx) askTermCancel(b.dataset.termx);
   else if (b.dataset.pay) askPayOpen(askActAt(b.dataset.pay));
   else if (b.dataset.paywa) askPayWa(askActAt(b.dataset.paywa));
   else if (b.dataset.rsn) { var rp = b.dataset.rsn.split(':'), ra = askActAt(rp[0] + ':' + rp[1]); if (ra && ra.state !== 'busy' && ra.state !== 'done') { ra.rsn = Number(rp[2]) || 0; askRender(); } }
