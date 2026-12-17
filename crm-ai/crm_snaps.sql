@@ -107,9 +107,11 @@ begin
 
   if s.dir = 'out' and v_deal is null then
     insert into crm_tasks (text, due, by, at)
-    values ('יצא מהמחסן בלי הזמנת לקוח פתוחה: ' || it.name || ' (' || it.code || ') × ' || v_qty || '. לבדוק למי זה יצא ושיש תשלום וחשבונית.',
+    values ('סחורה יצאה בלי מסמך: ' || it.name || ' (' || it.code || ') × ' || v_qty || '. יצאה מהמחסן בלי הזמנת לקוח פתוחה. לבדוק למי זה יצא ולהוציא חשבונית.',
             now(), 'צילום מחסן', now())
     returning id into v_task;
+    -- the same open loop as crm_goods_out.sql: it stays open until a document number is written on the move
+    insert into crm_loop_alerts (kind, ref, task_id) values ('goods_out_doc', 'goodsout:m' || v_move, v_task);
   end if;
 
   update crm_snaps set status = 'confirmed', item_id = v_item, qty = v_qty, move_id = v_move, deal_id = v_deal, po_id = v_po, task_id = v_task, done_at = now()

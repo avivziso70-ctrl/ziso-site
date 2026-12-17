@@ -148,7 +148,7 @@ begin
   end if;
   tok := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
   update ingest_tokens set active = false where name like 'snap-%' and active;
-  insert into ingest_tokens (name, token_sha256, active) values ('snap-' || to_char(now() at time zone 'Asia/Jerusalem', 'YYYYMMDD-HH24MISS'), encode(sha256(convert_to(tok, 'UTF8')), 'hex'), true);
+  insert into ingest_tokens (name, token_sha256, active) values ('snap-' || to_char(clock_timestamp() at time zone 'Asia/Jerusalem', 'YYYYMMDD-HH24MISS') || '-' || substr(gen_random_uuid()::text, 1, 6), encode(sha256(convert_to(tok, 'UTF8')), 'hex'), true);
   insert into crm_audit (who, action, detail) values (me, 'wh_link_new', '{}'::jsonb);
   return tok;
 end $$;

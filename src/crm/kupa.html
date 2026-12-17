@@ -73,6 +73,10 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 .state.ok{background:var(--green-soft);color:var(--green);border-color:var(--green)}
 .row{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:2px}
 .row:last-child{border-bottom:0}
+.grow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:18px;font-weight:600}
+.grow .gq{display:flex;align-items:center;gap:10px;flex:none}.grow .gq b{min-width:28px;text-align:center;font-size:20px}
+.qb{font:inherit;font-size:24px;font-weight:700;width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
+.gdoc{display:flex;gap:8px;margin-top:8px}.gdoc input{min-height:48px;padding:8px 12px}.gdoc button{flex:none;min-height:48px;padding:0 16px;border-radius:12px;border:0;background:var(--brass);color:var(--brass-ink);font:inherit;font-weight:700;cursor:pointer}
 .row b{font-size:20px}
 .tag{display:inline-block;font-size:15px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--red-soft);color:var(--red)}
 .tag.ok{background:var(--green-soft);color:var(--green)}.tag.wait{background:var(--amber-soft);color:var(--amber)}.tag.off{background:var(--graphite);color:var(--mute)}
@@ -280,8 +284,15 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     </div>
     <div id="goodsWrap" class="hidden" style="margin-top:12px">
       <div class="chips" id="leftChips" role="group" aria-label="מה עוד לא נמסר בהזמנה"></div>
-      <label for="goods">איזו סחורה, וכמה?</label>
-      <textarea id="goods" placeholder="למשל: 2 ברזים שחורים, 6 קרטונים אריח 60/60 אפור" aria-describedby="eGoods"></textarea>
+      <label for="gq">מה הלקוח לוקח? לחפש לפי שם או מק״ט, ולגעת בפריט</label>
+      <input id="gq" type="search" enterkeyhint="search" autocomplete="off" placeholder="למשל: ברז כנרת">
+      <div class="chips" id="gFound" role="group" aria-label="פריטים שנמצאו" style="margin-top:10px"></div>
+      <div id="gPicked" aria-live="polite"></div>
+      <button type="button" class="linkbtn" id="gFreeBtn">הפריט לא ברשימה</button>
+      <div id="gFreeWrap" class="hidden">
+        <label for="goods">לכתוב איזו סחורה, וכמה. המשרד ישלים את הפריט</label>
+        <textarea id="goods" placeholder="למשל: 2 ברזים שחורים" aria-describedby="eGoods"></textarea>
+      </div>
     </div>
     <div class="err" id="eGoods" role="alert"></div>
   </section>
@@ -293,6 +304,11 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
   </div>
 
   <button class="go line" id="toRefund" type="button">החזר כסף ללקוח לכרטיס אשראי</button>
+
+  <section class="box hidden" id="gWait" aria-labelledby="hGWait">
+    <h2 id="hGWait">סחורה שיצאה ומחכה למסמך</h2>
+    <div id="gWaitList"></div>
+  </section>
 
   <section class="box" id="mine" aria-labelledby="hMine">
     <h2 id="hMine">מה רשמתי לאחרונה</h2>
@@ -604,7 +620,7 @@ document.querySelectorAll('[data-pays]').forEach(function (b) { b.addEventListen
 document.querySelectorAll('[data-goods]').forEach(function (b) { b.addEventListener('click', function () {
   goods = b.dataset.goods; press('[data-goods]', 'data-goods', goods);
   $('goodsWrap').classList.toggle('hidden', goods !== 'yes'); clearErr('Goods');
-  if (goods === 'yes' && !$('leftChips').children.length) $('goods').focus();
+  if (goods === 'yes' && !$('leftChips').children.length) $('gq').focus();
 }); });
 document.querySelectorAll('[data-chip]').forEach(function (b) { b.addEventListener('click', function () {
   var r = $('reason'), t = b.dataset.chip;
@@ -627,7 +643,7 @@ function pplDraw() {
   $('pplDue').classList.toggle('hidden', !due); if (due) { $('pplDue').textContent = 'שילם את כל היתרה: ' + nis(due); $('pplDue').dataset.due = String(due); }
   $('dealChips').innerHTML = d ? ['מקדמה על הזמנה ' + d.deal_no, 'יתרה על הזמנה ' + d.deal_no, 'תשלום מלא על הזמנה ' + d.deal_no].map(function (t) { return '<button type="button" class="chip" data-why="' + esc2(t) + '">' + esc2(t.replace(' ' + d.deal_no, '')) + '</button>'; }).join('') : '';
   $('bReason').classList.toggle('hasdeal', !!d);
-  $('leftChips').innerHTML = d && (d.left || []).length ? d.left.slice(0, 12).map(function (l, i) { return '<button type="button" class="chip" data-left="' + i + '" aria-pressed="false">' + esc2((Number(l.q) || 1) + ' × ' + l.d) + '</button>'; }).join('') : '';
+  $('leftChips').innerHTML = d && (d.left || []).length ? d.left.slice(0, 12).map(function (l, i) { return '<button type="button" class="chip" data-left="' + i + '" aria-pressed="' + gPick.some(function (p) { return p.left === i; }) + '">' + esc2((Number(l.q) || 1) + ' × ' + l.d) + '</button>'; }).join('') : '';
 }
 $('ppl').addEventListener('click', function (e) {
   var b = e.target.closest('[data-ppl]'); if (!b) return; pick = ppl[Number(b.dataset.ppl)]; if (!pick) return;
@@ -636,11 +652,52 @@ $('ppl').addEventListener('click', function (e) {
 $('pplDue').addEventListener('click', function () { $('amount').value = this.dataset.due; clearErr('Amount'); var r = $('reason'); if (pick && pick.deal_no && !r.value.trim()) r.value = (Number(pick.paid) > 0 ? 'יתרה על הזמנה ' : 'תשלום מלא על הזמנה ') + pick.deal_no; clearErr('Reason'); });
 $('dealChips').addEventListener('click', function (e) { var b = e.target.closest('[data-why]'); if (!b) return; $('reason').value = b.dataset.why; clearErr('Reason'); });
 $('leftChips').addEventListener('click', function (e) {
-  var b = e.target.closest('[data-left]'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
-  $('goods').value = Array.prototype.filter.call($('leftChips').children, function (x) { return x.getAttribute('aria-pressed') === 'true'; }).map(function (x) { return x.textContent; }).join(', '); clearErr('Goods');
+  var b = e.target.closest('[data-left]'); if (!b || !pick) return; var i = Number(b.dataset.left), l = (pick.left || [])[i]; if (!l) return;
+  var at = gPick.findIndex(function (p) { return p.left === i; });
+  if (at >= 0) gPick.splice(at, 1); else gPick.push({ id: null, code: null, name: l.d, qty: Number(l.q) || 1, left: i });
+  b.setAttribute('aria-pressed', String(at < 0)); gDraw();
 });
+/* ---------- what the customer takes comes from the item cards (Aviv 17.12.2026: what leaves must match the document exactly).
+   A search, a tap, and - / + for the quantity. Lines of the chosen order are offered first. Free text is the last resort for an
+   item that has no card yet; the office completes it. ---------- */
+var gPick = [], gFound = [], gT = null, gFree = false;
+function gText() { return gPick.map(function (p) { return p.qty + ' × ' + p.name; }).join(', '); }
+function gDraw() {
+  $('gPicked').innerHTML = gPick.map(function (p, i) { return '<div class="grow"><span>' + esc2(p.name) + '</span><span class="gq"><button type="button" class="qb" data-gm="' + i + '" aria-label="פחות ' + esc2(p.name) + '">−</button><b>' + p.qty + '</b><button type="button" class="qb" data-gp="' + i + '" aria-label="עוד ' + esc2(p.name) + '">+</button></span></div>'; }).join('');
+  if (!gFree) $('goods').value = gText();
+  clearErr('Goods'); relabel();
+}
+$('gq').addEventListener('input', function () {
+  var q = this.value, ws = q.replace(/[,()*%"\\]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 2; }).slice(0, 4);
+  clearTimeout(gT); if (!ws.length) { $('gFound').innerHTML = ''; return; }
+  gT = setTimeout(function () {
+    var qy = sb.from('crm_items').select('id,code,name').is('same_as', null);
+    if (ws.length === 1) qy = qy.or('name.ilike.%' + ws[0] + '%,code.ilike.%' + ws[0] + '%'); else ws.forEach(function (w) { qy = qy.ilike('name', '%' + w + '%'); });
+    qy.limit(6).then(function (r) {
+      if (r.error || $('gq').value !== q) return;
+      gFound = (r.data || []).filter(function (k) { return k.name; });
+      $('gFound').innerHTML = gFound.length ? gFound.map(function (k, i) { return '<button type="button" class="chip" data-gi="' + i + '">' + esc2(k.name) + '</button>'; }).join('') : '<span class="muted small">לא נמצא. לנסות מילה אחרת.</span>';
+    });
+  }, 220);
+});
+$('gFound').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-gi]'); if (!b) return; var k = gFound[Number(b.dataset.gi)]; if (!k) return;
+  var have = gPick.find(function (p) { return p.id === k.id; });
+  if (have) have.qty += 1; else gPick.push({ id: k.id, code: k.code, name: k.name, qty: 1, left: null });
+  $('gq').value = ''; $('gFound').innerHTML = ''; gDraw();
+});
+$('gPicked').addEventListener('click', function (e) {
+  var m = e.target.closest('[data-gm]'), p = e.target.closest('[data-gp]'); if (!m && !p) return;
+  var i = Number((m || p).dataset.gm || (m || p).dataset.gp), x = gPick[i]; if (!x) return;
+  if (p) x.qty += 1; else if (x.qty > 1) x.qty -= 1; else { gPick.splice(i, 1); if (x.left != null) pplDraw(); }
+  gDraw();
+});
+$('gFreeBtn').addEventListener('click', function () { gFree = true; $('gFreeWrap').classList.remove('hidden'); this.classList.add('hidden'); $('goods').value = gText(); $('goods').focus(); });
+function gItems() {
+  return goods === 'yes' && gPick.length && !gFree ? gPick.map(function (p) { return p.id ? { item_id: p.id, code: p.code, name: p.name, qty: p.qty } : { name: p.name, qty: p.qty }; }) : null;
+}
 $('payer').addEventListener('input', function () {
-  var v = this.value.trim(); if (pick && v !== pick.name) { pick = null; pplDraw(); }
+  var v = this.value.trim(); if (pick && v !== pick.name) { pick = null; gPick = gPick.filter(function (p) { return p.left == null; }); pplDraw(); gDraw(); }
   clearTimeout(pplT); if (v.length < 2) { ppl = []; pplDraw(); return; } pplT = setTimeout(function () { pplLoad(v); }, 200);
 });
 $('amount').addEventListener('input', function () { this.value = this.value.replace(/[^\d.,]/g, ''); clearErr('Amount'); if (termOn()) termDraw(); });
@@ -670,7 +727,7 @@ function read() {
   else if (!$('idBox').classList.contains('hidden') && $('idnum').value.replace(/\D/g, '') && !v.tail9) bad.push(['Payer', 'כדי לשמור ת.ז. / ח.פ. בכרטיס צריך גם את הטלפון של הלקוח.', 'phone']);
   if (v.reason.length < 3) bad.push(['Reason', 'לכתוב על מה התשלום. בלי זה אי אפשר להוציא קבלה.']);
   if (!goods) bad.push(['Goods', 'לבחור: לוקח סחורה עכשיו או לא.']);
-  else if (v.goods_taken && v.goods.length < 3) bad.push(['Goods', 'לכתוב איזו סחורה הלקוח לוקח.']);
+  else if (v.goods_taken && v.goods.length < 3) bad.push(['Goods', 'לבחור מה הלקוח לוקח.']);
   ['Amount', 'Method', 'Payer', 'Reason', 'Goods'].forEach(clearErr);
   $('phone').classList.remove('bad');
   bad.forEach(function (b) { $('e' + b[0]).textContent = b[1]; $('b' + b[0]).classList.add('bad'); if (b[2]) $(b[2]).classList.add('bad'); });
@@ -689,7 +746,7 @@ function fn(name, body) {
 function autoDoc(id) { if (id) fn('sumit-docs', { action: 'auto', taking_id: id }).catch(function () {}); }
 var lastTaking = null;
 function rowOf(v, j) {
-  var row = { by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null };
+  var row = { by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, goods_items: gItems(), payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null };
   if (v.tz) { row.tz_index = v.tz.tz_index; row.tz_day = v.tz.tz_day; }
   return row;
 }
@@ -776,7 +833,8 @@ setInterval(function () { if (!document.hidden && me && !$('form').classList.con
 $('aWa').addEventListener('click', function () { if (window.zisoPiggy) zisoPiggy(); });
 $('again').addEventListener('click', function () {
   payHere(null); clearInterval(pollT); termPick(null); term.rows = null; method = null; goods = null; cardHow = defCard(); pays = 1; press('[data-pays]', 'data-pays', '1'); termSync();
-  ['amount', 'payer', 'phone', 'reason', 'goods', 'idnum'].forEach(function (id) { $(id).value = ''; }); idPend = null;
+  ['amount', 'payer', 'phone', 'reason', 'goods', 'idnum', 'gq'].forEach(function (id) { $(id).value = ''; }); idPend = null;
+  gPick = []; gFree = false; $('gFound').innerHTML = ''; $('gPicked').innerHTML = ''; $('gFreeWrap').classList.add('hidden'); $('gFreeBtn').classList.remove('hidden');
   press('[data-method]', 'data-method', ''); press('[data-goods]', 'data-goods', ''); cardSync();
   $('cardHow').classList.add('hidden'); $('goodsWrap').classList.add('hidden'); phoneRule();
   pick = null; ppl = []; pplDraw();
@@ -867,8 +925,36 @@ $('tnCancel').addEventListener('click', function () {
 
 /* ---------- my last entries: what still waits for a receipt, and undoing a card charge that never happened ---------- */
 window.crmRefresh = function () { if (me) loadMine(); };
+/* Goods that left and still have no document (anyone's rows): the number is written here in one line. */
+function gWaitLoad() {
+  Promise.all([
+    sb.from('crm_takings').select('id,at,amount,payer_name,goods,method,paid_at,closed_at').eq('goods_taken', true).is('cancelled_at', null).is('goods_doc', null).order('at', { ascending: false }).limit(12),
+    sb.from('crm_stock_moves').select('id,at,descr,qty').eq('kind', 'out').eq('dest', 'customer').is('deal_id', null).is('doc_no', null).is('void_at', null).gte('at', '2026-12-16T22:00:00Z').order('at', { ascending: false }).limit(12)
+  ]).then(function (rs) {
+    var rows = ((rs[0].data || []).filter(function (t) { return t.method !== 'card_link' || t.paid_at || t.closed_at; }).map(function (t) { return { k: String(t.id), at: t.at, head: '<b>' + money(t.amount) + '</b> · ' + esc(t.payer_name), what: t.goods || 'סחורה', who: t.payer_name }; }))
+      .concat((rs[1].data || []).map(function (m) { return { k: 'm' + m.id, at: m.at, head: '<b>יצא מהמחסן</b>', what: m.descr + ' × ' + m.qty, who: m.descr }; }));
+    $('gWait').classList.toggle('hidden', !rows.length);
+    $('gWaitList').innerHTML = rows.map(function (t) {
+      var d = new Date(t.at);
+      return '<div class="row"><div>' + t.head + '</div><div class="muted small">' + esc(d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })) + ' · ' + esc(t.what) + '</div>' +
+        '<div class="gdoc"><input type="text" autocomplete="off" aria-label="מספר חשבונית או תעודת משלוח ל' + esc(t.who) + '" placeholder="מספר חשבונית או תעודת משלוח" data-gdin="' + t.k + '"><button type="button" data-gdsave="' + t.k + '">שמור</button></div><div class="err" role="alert" data-gderr="' + t.k + '"></div></div>';
+    }).join('');
+  });
+}
+$('gWaitList').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-gdsave]'); if (!b || b.disabled) return;
+  var id = b.dataset.gdsave, inp = $('gWaitList').querySelector('[data-gdin="' + id + '"]'), err = $('gWaitList').querySelector('[data-gderr="' + id + '"]'), v = inp.value.trim();
+  if (v.length < 4) { err.textContent = 'לכתוב את מספר המסמך.'; inp.focus(); return; }
+  b.disabled = true; err.textContent = '';
+  sb.rpc('crm_goods_doc_set', { p_what: id.charAt(0) === 'm' ? 'move' : 'taking', p_id: Number(id.replace('m', '')), p_doc: v }).then(function (r) {
+    b.disabled = false;
+    if (r.error || !r.data || !r.data.ok) { err.textContent = (r.data && r.data.error) || 'לא נשמר. לנסות שוב.'; return; }
+    loadMine();
+  });
+});
 function loadMine() {
-  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,pay_pr_id,tz_index,tz_day').ilike('by', me.email).order('at', { ascending: false }).limit(8).then(function (r) {
+  gWaitLoad();
+  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,pay_pr_id,tz_index,tz_day,goods_taken,goods_doc').ilike('by', me.email).order('at', { ascending: false }).limit(8).then(function (r) {
     if (r.error) { $('mineList').textContent = 'הרשימה לא נטענה.'; return; }
     var rows = r.data || [];
     if (!rows.length) { $('mineList').textContent = 'עוד לא נרשם כלום.'; return; }
@@ -880,6 +966,7 @@ function loadMine() {
         var d = new Date(t.at), unpaid = t.method === 'card_link' && !paid[t.pay_pr_id] && !t.cancelled_at && !t.closed_at;
         var tag = t.cancelled_at ? '<span class="tag off">בוטל</span>' : t.closed_at ? '<span class="tag ok">יצאה קבלה ' + esc(t.doc_no) + '</span>' : unpaid ? '<span class="tag wait">● ממתין לתשלום</span>' : t.method === 'card_link' ? '<span class="tag ok">● שולם ✓ מחכה לקבלה מהמשרד</span>' : '<span class="tag">מחכה לקבלה מהמשרד</span>';
         return '<div class="row"><div><b>' + money(t.amount) + '</b> ' + esc(METHOD[t.method]) + (t.payments > 1 ? ' ' + t.payments + ' תשלומים' : '') + ' · ' + esc(t.payer_name) + (t.tz_index ? ' · אומת מול המסוף' : '') + '</div><div class="muted small">' + esc(d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })) + ' ' + esc(d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })) + '</div><div>' + tag +
+          (t.goods_taken && !t.cancelled_at ? ' ' + (t.goods_doc ? '<span class="tag ok">סחורה יצאה עם מסמך ' + esc(t.goods_doc) + '</span>' : '<span class="tag">סחורה יצאה, חסר מסמך</span>') : '') +
           (unpaid ? ' <button class="linkbtn" data-cancel="' + t.id + '">הלקוח לא שילם, לבטל</button>' : '') +
           // Aviv 9.12.2026: a card charge can be returned to the customer straight from here (the refund screen opens on it)
           (!unpaid && !t.cancelled_at && /^card_/.test(t.method) ? ' <button class="linkbtn" data-back="' + esc(t.tz_day && t.tz_index ? t.tz_day + ':' + t.tz_index : '') + '" data-amt="' + t.amount + '">להחזיר את החיוב ללקוח</button>' : '') + '</div></div>';
