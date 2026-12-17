@@ -37,6 +37,7 @@ textarea{min-height:64px}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .mute{color:var(--mute);font-size:15px}.ok{color:var(--green)}.err{color:var(--red)}.warn{color:var(--amber)}.small{font-size:14px}
 .ltr{direction:ltr;unicode-bidi:isolate}.num{font-variant-numeric:tabular-nums}
+#fVat:placeholder-shown,#cVat:placeholder-shown{direction:rtl}
 .hidden{display:none!important}
 .r3{position:relative;margin:0 0 12px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#fbfaf7,#e5e1da)}
 .r3room{height:clamp(260px,46vw,420px);touch-action:none;cursor:grab}.r3room canvas{display:block}
@@ -111,6 +112,8 @@ body.shy .cost{display:none!important}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
 .chips button{font:inherit;font-size:14px;color:inherit;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;white-space:nowrap}
 .chips button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+.idask{margin-top:10px;padding:12px;border:1px solid var(--brass);border-radius:12px;display:grid;gap:8px;animation:idIn .22s ease-out}.idask label{display:grid;gap:4px}
+@keyframes idIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.idask{animation:none}}
 .chips button .n{font-size:12px;opacity:.75;margin-inline-start:3px}
 .chips.sup{padding-top:2px}.chips.sup button{font-size:13px;min-height:32px}
 .snote{margin:6px 0 0;padding:6px 10px;border-inline-start:3px solid var(--brass);background:var(--brass-soft);border-radius:0 8px 8px 0;font-size:14px}
@@ -242,7 +245,8 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
             <label>שם מלא / שם העסק *<input id="fName" required maxlength="120"></label>
             <label>טלפון נייד *<input id="fPhone" type="tel" inputmode="tel" class="ltr" placeholder="05X-XXXXXXX" required></label>
             <label>אימייל<input id="fEmail" type="email" inputmode="email" class="ltr" maxlength="120"></label>
-            <label>עוסק מורשה / ח"פ / ת"ז<input id="fVat" inputmode="numeric" class="ltr" maxlength="12"></label>
+            <label>ת.ז. / ח.פ. / עוסק מורשה<input id="fVat" inputmode="numeric" class="ltr" maxlength="12" autocomplete="off"></label>
+            <label id="fBizL">סוג הלקוח<select id="fBiz"><option value="">לא ידוע</option><option value="false">פרטי</option><option value="true">עסק (מקבל מע"מ בחזרה)</option></select></label>
             <label class="wide">כתובת (רחוב ומספר)<input id="fAddr" maxlength="160"></label>
             <label>עיר<input id="fCity" maxlength="60"></label>
             <label>איש קשר (לעסק)<input id="fContact" maxlength="80"></label>
@@ -325,6 +329,12 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
         <option value="invoice">חשבונית מס</option><option value="invoice_receipt">חשבונית מס קבלה</option><option value="proforma">חשבון עסקה</option><option value="quote">הצעת מחיר</option>
       </select><button class="btn brass" id="docGo" type="button">להכין טיוטה</button></div>
       <p id="docMsg" role="status" aria-live="polite" style="margin:8px 0 0"></p>
+      <div id="docId" class="idask hidden">
+        <label>ת.ז. / ח.פ. של הלקוח<input id="docIdIn" inputmode="numeric" class="ltr" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+        <div class="chips big" id="docBiz" role="group" aria-label="סוג הלקוח"><button type="button" data-biz="false" aria-pressed="false">פרטי</button><button type="button" data-biz="true" aria-pressed="false">עסק (מקבל מע"מ בחזרה)</button></div>
+        <p class="err" id="docIdErr" role="alert" style="margin:6px 0 0"></p>
+        <button class="btn brass" id="docIdGo" type="button">לשמור ולהכין טיוטה</button>
+      </div>
     </div></details>
 
     <details class="sec" id="secQt"><summary>הצעת מחיר ללקוח</summary><div class="bd">
@@ -422,6 +432,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="idnum.js?v=1712"></script>
 <script>
 (function () {
 'use strict';
@@ -563,12 +574,12 @@ function loadCust() {
   if (!deal.customer_tail9) { cust = null; $('cuQ').value = ''; $('cuList').classList.add('hidden'); cuMode(deal.customer_name ? 'show' : 'find'); drawCu(); return; }
   var t9 = deal.customer_tail9, id = deal.id;
   Promise.all([
-    sb.from('crm_customers').select('tail9,name,city,email,address,vat_id,contact_name,priority_cust_no').eq('tail9', t9).is('deleted_at', null).maybeSingle(),
+    sb.from('crm_customers').select('*').eq('tail9', t9).is('deleted_at', null).maybeSingle(),
     sb.from('priority_customers').select('cust_no,name,phone,address,city').eq('tail9', t9).limit(1)
   ]).then(function (rs) {
     if (!deal || deal.id !== id) return;
     var c = rs[0].data || {}, p = (rs[1].data || [])[0] || {};
-    cust = { tail9: t9, exists: !!rs[0].data, name: c.name || deal.customer_name || p.name || '', phone: deal.customer_phone || p.phone || '0' + t9, email: c.email || '', vat_id: c.vat_id || '',
+    cust = { tail9: t9, exists: !!rs[0].data, name: c.name || deal.customer_name || p.name || '', phone: deal.customer_phone || p.phone || '0' + t9, email: c.email || '', vat_id: c.vat_id || '', is_business: c.is_business == null ? null : !!c.is_business,
       address: c.address || p.address || '', city: c.city || p.city || '', contact_name: c.contact_name || '', cust_no: deal.cust_no || c.priority_cust_no || p.cust_no || '' };
     cuMode('show'); drawCu();
   });
@@ -580,9 +591,9 @@ function drawCu() {
   var c = cust || { name: deal.customer_name, phone: deal.customer_phone || (deal.customer_tail9 ? '0' + deal.customer_tail9 : '') };
   var f = function (k, v, cls) { return v ? '<div><span class="k">' + k + '</span><span class="v' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</span></div>' : ''; };
   $('cuShow').innerHTML = '<div class="cu-name">' + esc(c.name || 'בלי שם') + (deal.customer_tail9 ? '' : ' <span class="st orange">שם בלבד, בלי כרטיס</span>') + '</div>' +
-    '<div class="cu-card" style="margin-top:6px">' + f('טלפון', c.phone ? fmtPhone(c.phone) : '', 'ltr') + f('אימייל', c.email, 'ltr') + f('עוסק / ח"פ', c.vat_id, 'ltr') +
+    '<div class="cu-card" style="margin-top:6px">' + f('טלפון', c.phone ? fmtPhone(c.phone) : '', 'ltr') + f('אימייל', c.email, 'ltr') + f('ת.ז. / ח.פ.', c.vat_id ? zisoId.mask(c.vat_id) : '', 'ltr') + f('סוג הלקוח', c.is_business == null ? '' : c.is_business ? 'עסק' : 'פרטי') +
     f('כתובת', [c.address, c.city].filter(Boolean).join(', ')) + f('איש קשר', c.contact_name) + f('לקוח בפריוריטי', c.cust_no, 'ltr') + '</div>' +
-    (cust && !cust.email && !cust.vat_id ? '<p class="mute small" style="margin:6px 0 0">חסרים אימייל או ח"פ? "עריכת פרטים".</p>' : '');
+    (cust && !cust.email && !cust.vat_id ? '<p class="mute small" style="margin:6px 0 0">חסרים אימייל או ת.ז. / ח.פ.? "עריכת פרטים". חשבונית מעל ₪5,900 צריכה ת.ז. / ח.פ.</p>' : '');
 }
 /* least typing (Aviv 30.11.2026): whoever wrote to us last is one tap away; typing a name is the last resort */
 var cuPpl = null;
@@ -636,19 +647,23 @@ function openForm(isNew, seed) {
   $('fName').value = isNew ? (looksPhone ? '' : seed || '') : c.name || deal.customer_name || '';
   $('fPhone').value = isNew ? (looksPhone ? seed : '') : fmtPhone(c.phone || '');
   $('fPhone').disabled = !isNew && !!deal.customer_tail9;
-  $('fEmail').value = c.email || ''; $('fVat').value = c.vat_id || ''; $('fAddr').value = c.address || ''; $('fCity').value = c.city || ''; $('fContact').value = c.contact_name || '';
+  $('fEmail').value = c.email || ''; $('fVat').value = ''; $('fVat').placeholder = c.vat_id ? 'שמור ' + zisoId.mask(c.vat_id) + '. להחלפה מקלידים חדש' : '';
+  $('fBiz').value = c.is_business == null ? '' : String(c.is_business); $('fAddr').value = c.address || ''; $('fCity').value = c.city || ''; $('fContact').value = c.contact_name || '';
   $('fSave').textContent = isNew ? 'פתיחת לקוח חדש' : 'שמירת הפרטים';
   cuMode('form'); (isNew && !$('fName').value ? $('fName') : isNew ? $('fPhone') : $('fEmail')).focus();
 }
 $('fCancel').addEventListener('click', function () { cuMode(deal.customer_tail9 || deal.customer_name ? 'show' : 'find'); });
 $('cuForm').addEventListener('submit', function (e) {
   e.preventDefault();
-  var v = { name: $('fName').value.trim(), email: $('fEmail').value.trim() || null, vat_id: digits($('fVat').value) || null, address: $('fAddr').value.trim() || null, city: $('fCity').value.trim() || null, contact_name: $('fContact').value.trim() || null };
+  var v = { name: $('fName').value.trim(), email: $('fEmail').value.trim() || null, address: $('fAddr').value.trim() || null, city: $('fCity').value.trim() || null, contact_name: $('fContact').value.trim() || null };
   var t9 = formNew ? tail9($('fPhone').value) : deal.customer_tail9 || tail9($('fPhone').value), err = '';
   if (v.name.length < 2) err = 'לכתוב שם.';
   else if (!t9 || !/^5\d{8}$|^[2-9]\d{7,8}$/.test(t9)) err = 'מספר טלפון לא תקין.';
   else if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) err = 'האימייל לא תקין.';
-  else if (v.vat_id && (v.vat_id.length < 8 || v.vat_id.length > 9)) err = 'עוסק / ח"פ / ת"ז: 8 או 9 ספרות.';
+  else if (digits($('fVat').value) && !zisoId.ok($('fVat').value)) err = zisoId.BAD;
+  /* an empty box keeps the saved number: the number is never drawn back on the screen */
+  if (!err && digits($('fVat').value)) v.vat_id = zisoId.clean($('fVat').value);
+  v.is_business = $('fBiz').value === '' ? null : $('fBiz').value === 'true';
   if (err) { $('fErr').textContent = err; return; }
   var b = $('fSave'); b.disabled = true;
   var row = Object.assign({ updated_by: me.email }, v);
@@ -1426,13 +1441,14 @@ function docHash(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h <
 function docSay(t, cls) { $('docMsg').textContent = t || ''; $('docMsg').className = cls || ''; }
 function docErr(e) {
   e = String(e || '');
+  if (/customer_id_required/.test(e)) return 'חשבונית מעל ₪5,900 צריכה ת.ז. או ח.פ. של הלקוח. מקלידים למטה פעם אחת, וזה נשמר בכרטיס.';
   if (/customer not found/i.test(e)) return 'הלקוח לא שמור בכרטיס לקוח. לוחצים "עריכת פרטים" ושומרים.';
   if (/not staff/.test(e)) return 'צריך להתחבר מחדש ל-CRM.';
   var m = /SUMIT [^:]+:\s*(.+)$/.exec(e);
   return 'הטיוטה לא נוצרה.' + (m && /[א-ת]/.test(m[1]) ? ' סאמיט: ' + m[1].slice(0, 200) : ' לנסות שוב בעוד רגע.');
 }
 function loadDocs() {
-  if (!deal) return; var id = deal.id;
+  if (!deal) return; var id = deal.id; $('docId').classList.add('hidden');
   docs = []; drawDocs(); docSay('');
   if (!deal.deal_no) return;
   sb.from('acc_sales_docs').select('id,our_ref,kind,is_draft,total,sumit_document_number,download_url,status,created_at').like('our_ref', 'deal:' + deal.deal_no + ':%').order('created_at', { ascending: false }).limit(20).then(function (r) {
@@ -1464,6 +1480,8 @@ $('docGo').addEventListener('click', function () {
     if (Math.abs(paid - total) > 0.01) err = 'חשבונית מס קבלה מכינים כשההזמנה שולמה במלואה. שולם ' + money(paid) + ' מתוך ' + money(total) + '. אפשר להכין חשבונית מס.';
   }
   if (err) { docSay(err, 'err'); return; }
+  /* Aviv 17.12.2026: a tax invoice above ₪5,000 before VAT carries the customer's ת.ז. / ח.פ., private customers too */
+  if (/^invoice/.test(kind) && zisoId.need(total) && !cust.vat_id) { docSay(docErr('customer_id_required'), 'err'); idAsk(); return; }
   /* the same content gives the same reference, so a second press returns the same draft; a changed order gives a new one */
   var body = { action: 'create', kind: kind, our_ref: 'deal:' + deal.deal_no + ':' + kind + ':draft:' + docHash(JSON.stringify([t9, items, pays])), customer_tail9: t9, items: items, description: 'הזמנה ' + deal.deal_no };
   if (pays.length) body.payments = pays;
@@ -1471,10 +1489,41 @@ $('docGo').addEventListener('click', function () {
   flush().then(function () { return sb.auth.getSession(); }).then(function (x) {
     return fetch(DOC_FN, { method: 'POST', headers: { authorization: 'Bearer ' + x.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }).then(function (r) { return r.json(); }).then(function (j) {
-    if (!j.ok) throw new Error(j.error || '');
-    if (deal && deal.id === id) { loadDocs(); docSay(j.existing ? 'כבר יש טיוטה זהה להזמנה הזו.' : 'הטיוטה מוכנה. היא לא מסמך חוקי ולא נשלחה ללקוח.', 'ok'); }
+    if (!j.ok) { if (j.code === 'customer_id_required' && deal && deal.id === id) idAsk(); throw new Error(j.code === 'customer_id_required' ? j.code : j.error || ''); }
+    if (deal && deal.id === id) {
+      loadDocs();
+      if (j.warning === 'customer_id_required') { docSay('הטיוטה מוכנה, אבל חסרה ת.ז. או ח.פ. של הלקוח. בלי זה לא תצא חשבונית אמיתית. מקלידים למטה.', 'err'); idAsk(); }
+      else docSay(j.existing ? 'כבר יש טיוטה זהה להזמנה הזו.' : 'הטיוטה מוכנה. היא לא מסמך חוקי ולא נשלחה ללקוח.', 'ok');
+    }
   }).catch(function (e) { docSay(docErr(e && e.message), 'err'); })
     .then(function () { docBusy = false; b.disabled = false; b.textContent = 'להכין טיוטה'; });
+});
+
+/* ת.ז. / ח.פ. asked right where it is needed: typed once, saved on the customer's card (crm_customers.vat_id), never shown back */
+function idAsk() {
+  $('docIdIn').value = ''; $('docIdErr').textContent = '';
+  Array.prototype.forEach.call($('docBiz').children, function (b) { b.setAttribute('aria-pressed', String(!!cust && cust.is_business != null && b.dataset.biz === String(cust.is_business))); });
+  $('docId').classList.remove('hidden'); setTimeout(function () { $('docIdIn').focus(); }, 50);
+}
+$('docBiz').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-biz]'); if (!b) return; var on = b.getAttribute('aria-pressed') !== 'true';
+  Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', String(on));
+});
+$('docIdIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('docIdGo').click(); } });
+$('docIdGo').addEventListener('click', function () {
+  var raw = $('docIdIn').value, t9 = deal && deal.customer_tail9, b = this, id = deal && deal.id;
+  if (!zisoId.ok(raw)) { $('docIdErr').textContent = zisoId.BAD; $('docIdIn').focus(); return; }
+  var biz = $('docBiz').querySelector('[aria-pressed=true]'), v = { vat_id: zisoId.clean(raw), updated_by: me.email };
+  if (biz) v.is_business = biz.dataset.biz === 'true';
+  b.disabled = true; $('docIdErr').textContent = '';
+  sb.from('crm_customers').update(v).eq('tail9', t9).then(function (r) {
+    b.disabled = false;
+    if (r.error) { $('docIdErr').textContent = 'לא נשמר. לנסות שוב.'; return; }
+    sb.rpc('crm_log', { p_action: 'customer_id_saved', p_tail9: t9 });
+    if (!deal || deal.id !== id) return;
+    cust.vat_id = v.vat_id; if ('is_business' in v) cust.is_business = v.is_business;
+    $('docIdIn').value = ''; $('docId').classList.add('hidden'); drawCu(); $('docGo').click();
+  }, function () { b.disabled = false; $('docIdErr').textContent = 'אין חיבור. לנסות שוב.'; });
 });
 
 /* ---------- the customer's page ---------- */

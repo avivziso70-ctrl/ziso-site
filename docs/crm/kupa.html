@@ -60,6 +60,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{
 .chip[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
 .chip{font:inherit;font-size:17px;font-weight:600;min-height:48px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--wall);color:var(--ink);cursor:pointer}
 .err{color:var(--red);font-weight:700;font-size:17px;margin-top:8px}
+.idbox{margin-top:12px;animation:idIn .22s ease-out}@keyframes idIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.idbox{animation:none}}
 .err:empty{display:none}
 .go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
 .go[disabled]{opacity:.6}
@@ -250,6 +251,11 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     <button type="button" class="chip hidden" id="pplDue" style="margin-top:8px"></button>
     <label for="phone" style="margin-top:12px">טלפון של הלקוח <span class="muted" id="phoneOpt">(אם יש)</span></label>
     <input id="phone" type="tel" inputmode="tel" autocomplete="off" dir="ltr" placeholder="05X-XXXXXXX" aria-describedby="ePayer">
+    <div id="idBox" class="idbox hidden">
+      <label for="idnum">ת.ז. / ח.פ. של הלקוח <span class="muted">(מעל ₪5,900 צריך לחשבונית)</span></label>
+      <input id="idnum" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="12" aria-describedby="ePayer">
+    </div>
+    <p class="muted hidden" id="idHave" style="margin-top:8px"></p>
     <div class="err" id="ePayer" role="alert"></div>
   </section>
 
@@ -400,6 +406,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="piggy.js?v=0912"></script>
 <script src="../pay/pay.js?v=1811b"></script>
+<script src="idnum.js?v=1712"></script>
 <script>
 (function () {
 'use strict';
@@ -462,7 +469,7 @@ function relabel() {
   $('lAmount').textContent = m === 'now' || m === 'link' ? 'כמה לחייב?' : m === 'done' ? 'כמה כסף התקבל?' : 'כמה כסף?';
   $('lPayer').textContent = m === 'done' ? 'מי שילם?' : m ? 'מי משלם?' : 'מי הלקוח?';
   if (!busy) $('save').textContent = m === 'now' ? 'לחייב' + s + ' במסוף' : m === 'link' ? (wide ? 'להמשיך לתשלום' : 'ליצור לינק לתשלום') + (s ? ' של' + s : '') : m === 'done' ? (s ? 'לרשום' + s + ' שהתקבלו' : 'לרשום תשלום שהתקבל') : 'שמירה';
-  phoneRule(); $('bMethod').classList.toggle('ok', !!method); $('bAmount').classList.toggle('ok', sum >= 1);
+  phoneRule(); idCheck(); $('bMethod').classList.toggle('ok', !!method); $('bAmount').classList.toggle('ok', sum >= 1);
   $('bPayer').classList.toggle('ok', $('payer').value.trim().length >= 2 && (!newPayer() || !!tail9($('phone').value))); $('bReason').classList.toggle('ok', $('reason').value.trim().length >= 3);
   $('bGoods').classList.toggle('ok', goods === 'no' || (goods === 'yes' && $('goods').value.trim().length >= 3));
 }
@@ -470,6 +477,30 @@ document.addEventListener('input', function (e) { if (e.target.closest && e.targ
 document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#form')) setTimeout(relabel, 0); });
 /* a customer typed rather than picked from the list is a new customer: the phone is a must, and saving opens the customer in
    the CRM (Aviv 9.12.2026; done by the database when the row is saved) */
+/* ת.ז. / ח.פ. (Aviv 17.12.2026): above ₪5,900 the invoice needs it, private customers too. Asked here only when the customer's
+   card has no number yet; typed once and saved on the card (crm_customers.vat_id), never into the till row, a log or a message. */
+var idKnown = {}, idT = null, idPend = null;
+function idCheck() {
+  var need = zisoId.need(typedSum()), t9 = tail9($('phone').value);
+  if (!need) { $('idBox').classList.add('hidden'); $('idHave').classList.add('hidden'); return; }
+  var k = t9 && idKnown[t9];
+  $('idHave').classList.toggle('hidden', !k); if (k) $('idHave').textContent = 'ת.ז. / ח.פ. שמורה בכרטיס הלקוח ✓ ' + zisoId.mask(k);
+  $('idBox').classList.toggle('hidden', !!k);
+  if (t9 && !(t9 in idKnown)) { clearTimeout(idT); idT = setTimeout(function () {
+    sb.from('crm_customers').select('vat_id').eq('tail9', t9).maybeSingle().then(function (r) { if (r.error) return; idKnown[t9] = r.data && r.data.vat_id || ''; idCheck(); });
+  }, 300); }
+}
+function idSave() {
+  var p = idPend; idPend = null; if (!p) return Promise.resolve();
+  return sb.from('crm_customers').update({ vat_id: p.vat_id, updated_by: me.email }).eq('tail9', p.tail9).select('tail9').then(function (r) {
+    if (r.error) throw r.error;
+    if (r.data && r.data.length) return;
+    return sb.from('crm_customers').insert({ tail9: p.tail9, name: p.name, vat_id: p.vat_id, created_by: me.email, updated_by: me.email }).then(function (x) {
+      if (x.error && x.error.code === '23505') return sb.from('crm_customers').update({ vat_id: p.vat_id, updated_by: me.email }).eq('tail9', p.tail9);
+      if (x.error) throw x.error;
+    });
+  }).then(function () { idKnown[p.tail9] = p.vat_id; sb.rpc('crm_log', { p_action: 'customer_id_saved', p_tail9: p.tail9 }); }, function () { say('הת.ז. לא נשמרה בכרטיס. להשלים בכרטיס הלקוח'); });
+}
 function newPayer() { return !pick && $('payer').value.trim().length >= 2; }
 function phoneRule() { $('phoneOpt').textContent = method === 'card' && cardHow === 'card_link' ? '(חובה, ללינק התשלום)' : newPayer() ? '(חובה, לקוח חדש)' : '(אם יש)'; }
 document.querySelectorAll('[data-method]').forEach(function (b) { b.addEventListener('click', function () {
@@ -613,10 +644,10 @@ $('payer').addEventListener('input', function () {
   clearTimeout(pplT); if (v.length < 2) { ppl = []; pplDraw(); return; } pplT = setTimeout(function () { pplLoad(v); }, 200);
 });
 $('amount').addEventListener('input', function () { this.value = this.value.replace(/[^\d.,]/g, ''); clearErr('Amount'); if (termOn()) termDraw(); });
-['payer', 'phone'].forEach(function (id) { $(id).addEventListener('input', function () { clearErr('Payer'); }); });
+['payer', 'phone', 'idnum'].forEach(function (id) { $(id).addEventListener('input', function () { clearErr('Payer'); }); });
 $('reason').addEventListener('input', function () { clearErr('Reason'); });
 $('goods').addEventListener('input', function () { clearErr('Goods'); });
-function clearErr(k) { $('e' + k).textContent = ''; $('b' + k).classList.remove('bad'); if (k === 'Payer') $('phone').classList.remove('bad'); }
+function clearErr(k) { $('e' + k).textContent = ''; $('b' + k).classList.remove('bad'); if (k === 'Payer') { $('phone').classList.remove('bad'); $('idnum').classList.remove('bad'); } }
 function tail9(p) { p = String(p || '').replace(/\D/g, ''); if (/^972/.test(p)) p = p.slice(3); return p.length >= 9 ? p.slice(-9) : null; }
 function read() {
   var v = {
@@ -635,6 +666,8 @@ function read() {
   else if (v.phone && !v.tail9) bad.push(['Payer', 'מספר הטלפון קצר מדי.', 'phone']);
   else if (v.method === 'card_link' && !v.tail9) bad.push(['Payer', 'כדי לשלוח לינק לתשלום צריך את מספר הטלפון של הלקוח.', 'phone']);
   else if (newPayer() && !v.tail9) bad.push(['Payer', 'לקוח חדש: לכתוב את מספר הטלפון שלו.', 'phone']);
+  else if (!$('idBox').classList.contains('hidden') && $('idnum').value.replace(/\D/g, '') && !zisoId.ok($('idnum').value)) bad.push(['Payer', zisoId.BAD, 'idnum']);
+  else if (!$('idBox').classList.contains('hidden') && $('idnum').value.replace(/\D/g, '') && !v.tail9) bad.push(['Payer', 'כדי לשמור ת.ז. / ח.פ. בכרטיס צריך גם את הטלפון של הלקוח.', 'phone']);
   if (v.reason.length < 3) bad.push(['Reason', 'לכתוב על מה התשלום. בלי זה אי אפשר להוציא קבלה.']);
   if (!goods) bad.push(['Goods', 'לבחור: לוקח סחורה עכשיו או לא.']);
   else if (v.goods_taken && v.goods.length < 3) bad.push(['Goods', 'לכתוב איזו סחורה הלקוח לוקח.']);
@@ -664,6 +697,8 @@ var pending = null;  // a created payment link whose row was not saved yet: a se
 $('save').addEventListener('click', function () {
   if (busy) return;
   var v = read(); if (!v) return;
+  var idv = !$('idBox').classList.contains('hidden') && zisoId.ok($('idnum').value) ? zisoId.clean($('idnum').value) : null;
+  idPend = idv && v.tail9 ? { tail9: v.tail9, name: v.payer_name, vat_id: idv } : null;
   if (v.now) { $('eSave').textContent = ''; tnCharge(v); return; }
   busy = true; $('save').disabled = true; $('save').textContent = 'שומר…'; $('eSave').textContent = '';
   var key = v.tail9 + '|' + v.amount + '|' + v.payments, link;
@@ -680,7 +715,7 @@ $('save').addEventListener('click', function () {
     // the same terminal charge cannot be written down twice (someone else just took it): back to the list
     if (r.error && r.error.code === '23505' && v.tz) { termPick(null); term.rows = null; termLoad(true); throw new Error('החיוב הזה כבר נרשם בקופה. לבחור חיוב אחר'); }
     if (r.error) throw new Error(r.error.message);
-    pending = null; lastTaking = r.data && r.data.id; if (!link) autoDoc(lastTaking); finish(v, link);
+    pending = null; lastTaking = r.data && r.data.id; var tk = lastTaking; idSave().then(function () { if (!link) autoDoc(tk); }); finish(v, link);
   }).catch(function (e) {
     $('eSave').textContent = 'לא נשמר. לבדוק שיש קליטה ולנסות שוב. (' + (e.message || e) + ')'; say('לא נשמר');
   }).then(function () { busy = false; $('save').disabled = false; $('save').textContent = 'שמירה'; relabel(); });
@@ -741,7 +776,7 @@ setInterval(function () { if (!document.hidden && me && !$('form').classList.con
 $('aWa').addEventListener('click', function () { if (window.zisoPiggy) zisoPiggy(); });
 $('again').addEventListener('click', function () {
   payHere(null); clearInterval(pollT); termPick(null); term.rows = null; method = null; goods = null; cardHow = defCard(); pays = 1; press('[data-pays]', 'data-pays', '1'); termSync();
-  ['amount', 'payer', 'phone', 'reason', 'goods'].forEach(function (id) { $(id).value = ''; });
+  ['amount', 'payer', 'phone', 'reason', 'goods', 'idnum'].forEach(function (id) { $(id).value = ''; }); idPend = null;
   press('[data-method]', 'data-method', ''); press('[data-goods]', 'data-goods', ''); cardSync();
   $('cardHow').classList.add('hidden'); $('goodsWrap').classList.add('hidden'); phoneRule();
   pick = null; ppl = []; pplDraw();
@@ -821,7 +856,7 @@ function tnSave(v) {
   sb.from('crm_takings').insert(rowOf(v, null)).select('id').single().then(function (r) {
     if (r.error && r.error.code === '23505' && v.tz) { v.tz = null; return tnSave(v); }   // someone picked that charge a second ago: the row is saved without the tie
     if (r.error) throw new Error(r.error.message);
-    tn.paid = null; busy = false; autoDoc(r.data && r.data.id); finish(v, null);
+    tn.paid = null; busy = false; var tk = r.data && r.data.id; idSave().then(function () { autoDoc(tk); }); finish(v, null);
   }).catch(function () { tnShow('unsaved', 'החיוב אושר במסוף, אבל הרישום בקופה לא נשמר', 'לא לחייב שוב. לבדוק שיש קליטה וללחוץ "לשמור שוב".'); });
 }
 $('tnRetry').addEventListener('click', function () { if (!tn.paid) return; tnShow('approved', 'רושם בקופה…'); tnSave(tn.v); });
