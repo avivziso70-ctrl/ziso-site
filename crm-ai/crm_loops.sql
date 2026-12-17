@@ -106,6 +106,7 @@ language sql stable security definer set search_path to 'public' as $$
     union all select q.* from public.crm_cheque_loops() q  -- crm_cheque_loop.sql (30.11.2026)
     union all select c.* from public.crm_cross_checks() c  -- crm_cross_check.sql (30.11.2026); create that file's two functions first
     union all select g.* from public.crm_goods_out_loops() g  -- crm_goods_out.sql (17.12.2026)
+    union all select w.* from public.crm_wh_count_loops() w  -- crm_warehouse.sql (17.12.2026)
   ) x(kind, label, ref, title, amount, owner, opened_at, due_at, stuck, tail9, link)
   where public.crm_me() is not null or session_user = 'postgres' or coalesce(auth.role(), '') = 'service_role'  -- cron runs as postgres; the chat function reads with the service key
   order by opened_at
