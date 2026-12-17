@@ -164,8 +164,11 @@ const ilStamp = () => {
 async function warehouse(req: Request, me: { email: string; name: string }, body: Row, viaToken: boolean): Promise<Response | null> {
   const a = body.action;
   if (a === "home") {
+    // which tiles the warehouse phone shows (crm_wh_conf, a gradual start); a signed-in owner or staff member sees all six
+    const tl = await admin.rpc("crm_wh_tiles_sys");
+    const tiles = viaToken ? (Array.isArray(tl.data) ? tl.data : ["out"]) : ["in", "out", "prep", "count", "bad", "promo"];
     const [t, c] = await Promise.all([admin.rpc("crm_wh_today_sys"), admin.rpc("crm_wh_count_list_sys")]);
-    return json(req, { ok: true, prep: ((t.data || []) as Row[]).filter((x) => !x.ready && !x.tomorrow).length, count: ((c.data || []) as Row[]).filter((x) => !x.done).length });
+    return json(req, { ok: true, tiles, prep: ((t.data || []) as Row[]).filter((x) => !x.ready && !x.tomorrow).length, count: ((c.data || []) as Row[]).filter((x) => !x.done).length });
   }
   if (a === "today") {
     const { data, error } = await admin.rpc("crm_wh_today_sys");

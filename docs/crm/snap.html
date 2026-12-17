@@ -26,6 +26,8 @@ h1{font-family:var(--display);font-weight:400;font-size:28px;margin:4px 0 0;text
 .hidden{display:none!important}
 .file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}
+.grid.one{grid-template-columns:1fr}.grid.one .big{font-size:32px}.grid.one .big svg{width:84px;height:84px}
+.grid.wait .big{visibility:hidden}
 .big{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:22vh;border-radius:22px;color:#fff;font-size:25px;line-height:1.15;font-weight:700;text-align:center;padding:10px;cursor:pointer;user-select:none;transition:transform .12s ease;border:0;font-family:inherit;animation:up .28s ease both}
 .grid > :nth-child(3),.grid > :nth-child(4){animation-delay:.04s}.grid > :nth-child(n+5){animation-delay:.08s}
 .big.prep{background:#2f5f8a}.big.count{background:#5a4a8a}.big.bad{background:var(--red)}.big.promo{background:var(--brass)}
@@ -81,31 +83,31 @@ h1{font-family:var(--display);font-weight:400;font-size:28px;margin:4px 0 0;text
   <h1 id="title">מחסן</h1>
 
   <section id="home" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
-    <div class="grid">
+    <div class="grid" id="tiles">
       <input class="file" type="file" id="camIn" accept="image/*" capture="environment">
-      <label class="big in" for="camIn">
+      <label class="big in" for="camIn" data-tile="in">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>
         נכנס למחסן
       </label>
       <input class="file" type="file" id="camOut" accept="image/*" capture="environment">
-      <label class="big out" for="camOut">
+      <label class="big out" for="camOut" data-tile="out">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21V9m0 0l-5 5m5-5l5 5M4 3h16"/></svg>
         יוצא מהמחסן
       </label>
-      <button type="button" class="big prep" id="goPrep"><span class="n" id="nPrep"></span>
+      <button type="button" class="big prep" id="goPrep" data-tile="prep"><span class="n" id="nPrep"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z"/></svg>
         להכין להיום
       </button>
-      <button type="button" class="big count" id="goCount"><span class="n" id="nCount"></span>
+      <button type="button" class="big count" id="goCount" data-tile="count"><span class="n" id="nCount"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
         ספירה
       </button>
-      <button type="button" class="big bad" id="goBad">
+      <button type="button" class="big bad" id="goBad" data-tile="bad">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v5m0 4h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
         פגום או חסר
       </button>
       <input class="file" type="file" id="camPromo" accept="image/*" capture="environment">
-      <label class="big promo" for="camPromo">
+      <label class="big promo" for="camPromo" data-tile="promo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/></svg>
         צילום לשיווק
       </label>
@@ -252,8 +254,17 @@ function confirm(x) {
 }
 function home() {
   $('title').textContent = 'מחסן'; ['camIn', 'camOut', 'camPromo', 'camDefect', 'camShort'].forEach(function (i) { $(i).value = ''; });
-  show('home');
-  call({ action: 'home' }).then(function (r) { if (r && r.ok) { $('nPrep').textContent = r.prep > 0 ? r.prep : ''; $('nCount').textContent = r.count > 0 ? r.count : ''; } }).catch(function () {});
+  tilesShow(tilesSaved()); show('home');
+  call({ action: 'home' }).then(function (r) { if (r && r.ok) { var tl = Array.isArray(r.tiles) ? r.tiles : ALL_TILES; try { localStorage.setItem('whTiles', JSON.stringify(tl)); } catch (e) {} tilesShow(tl); $('nPrep').textContent = r.prep > 0 ? r.prep : ''; $('nCount').textContent = r.count > 0 ? r.count : ''; } }).catch(function () { tilesShow(tilesSaved() || ['out']); });
+}
+/* A gradual start: the server says which tiles this phone shows. Until it answers, the last known set (nothing on a first visit). */
+var ALL_TILES = ['in', 'out', 'prep', 'count', 'bad', 'promo'];
+function tilesSaved() { try { var v = JSON.parse(localStorage.getItem('whTiles') || 'null'); return Array.isArray(v) ? v : null; } catch (e) { return null; } }
+function tilesShow(list) {
+  var g = $('tiles'), n = 0;
+  g.classList.toggle('wait', !list);
+  g.querySelectorAll('[data-tile]').forEach(function (el) { var on = !list || list.indexOf(el.getAttribute('data-tile')) >= 0; el.classList.toggle('hidden', !on); if (on) n++; });
+  g.classList.toggle('one', !!list && n === 1);
 }
 function doneThen(t) { if (navigator.vibrate) navigator.vibrate(80); $('doneT').textContent = t; show('done'); setTimeout(home, 1600); }
 
