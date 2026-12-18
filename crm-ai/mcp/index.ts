@@ -138,7 +138,7 @@ async function refuse(me: Me, why: string, detail: Record<string, unknown> = {})
 const LIMITS = { ask: 150, act: 60, media: 30 }; // per person per Israel day
 // Business actions only. Money and anything that leaves the business (WhatsApp, a supplier order, a payment link, a refund)
 // still needs a human press: those cards go to the person's own CRM chat, where they press "אשר" themselves.
-const IN_CLAUDE = new Set(["customer", "order", "task", "doc", "note", "dlv", "dlvstep"]);
+const IN_CLAUDE = new Set(["customer", "order", "task", "doc", "note", "dlv", "dlvstep", "potold"]);
 const IN_CRM = new Set(["pay", "taking", "po", "dlvmsg", "share", "wadoc", "cancel"]);
 
 async function askCrm(me: Me, a: any) {
@@ -240,6 +240,16 @@ async function runAct(me: Me, a: any): Promise<string> {
     if (r.error) throw new Error(dlvErr(r.error));
     const x = r.data || {};
     return "נסגר." + (x.task_id ? " המשרד קיבל משימה להוציא מסמך." : "") + (d.all === false ? " לסמן בהזמנה מה בדיוק נמסר." : "") + (Number(x.due) > 1 ? " נשארה יתרה לגבייה: ₪" + Math.round(Number(x.due)).toLocaleString("he-IL") + "." : "");
+  }
+  if (a.kind === "potold") {
+    // an order already closed with the supplier outside the system: recorded only, nothing is sent
+    const out: string[] = []; let bad = 0;
+    for (const g of (d.groups || [])) {
+      const r = await u.rpc("crm_po_told", { p: { supplier_id: g.supplier_id, lines: g.lines, deal_id: d.deal_id || null, customer: d.customer, placed_on: d.placed_on || null, promised_on: d.promised_on || null, note: d.note || null } });
+      if (r.error || !r.data?.ok) { bad++; out.push(clean(g.name, 40) + ": לא נרשם. " + clean(r.data?.error || "", 120)); } else out.push(clean(g.name, 40) + ": נרשמה הזמנה " + r.data.po_no);
+    }
+    if (bad) throw new Error(out.join(" · "));
+    return out.join(" · ") + ". כל הצוות רואה אותה עכשיו, והמערכת עוקבת עד שהסחורה מגיעה. שום דבר לא נשלח לספק.";
   }
   throw new Error("kind");
 }
