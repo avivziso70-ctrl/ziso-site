@@ -637,7 +637,7 @@ async function weeklyBrief() {
 }
 
 // ---------- actions the model may prepare (nothing here writes) ----------
-type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "go" | "wadoc" | "share" | "dlv" | "dlvmsg" | "dlvstep" | "customer" | "cancel"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
+type Act = { id: string; kind: "task" | "note" | "pay" | "doc" | "order" | "taking" | "po" | "potold" | "go" | "wadoc" | "share" | "dlv" | "dlvmsg" | "dlvstep" | "customer" | "cancel"; title: string; lines: string[]; warn?: string; do: Record<string, unknown> };
 type Ctx = { acts: Act[]; staff: { email: string; name: string }[]; who: string; opts?: string[] };
 const PRICE_LIST = 'בסיס כולל מע"מ', DOC_ISSUER = "אילת", MAX_ACTS = 3;
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -914,6 +914,83 @@ async function suggestOrder(R: Refs, a: any, C: Ctx) {
   show.push("אחרי האישור נפתח תיק הזמנה עם כל הפריטים. משם: מקדמה, הזמנה מהספקים, מעקב אספקה.");
   return addAct(C, { kind: "order", title: "הזמנה חדשה ל" + name, lines: show, ...(warns.length ? { warn: warns.slice(0, 5).join(" · ") } : {}),
     do: { tail9: p.tail9 || null, cust_name: p.name || null, cust_no: p.cust || null, lines, learn, note: note || null, total_cost: Math.round(tc * 100) / 100, total_sell: Math.round(ts * 100) / 100, by_name: asker(C)?.name || null, delivery: dlv } });
+}
+// "הזמנתי" (Aviv 17.12.2026: "רק חשוב שהם יגידו למערכת באיזושהי צורה. שהם הזמינו. מה הזמינו. בכמה כסף. שהכל יהיה מסודר מקטים
+// מסודרים תהיה עקשן על זה"). An order that was already closed with the supplier outside the system is recorded, never sent.
+// The moment someone says they ordered, a line is kept (crm_po_drafts) with what is missing; it stays in that person's open
+// items until the card with real price-list items, quantities and prices is confirmed. No free-text items.
+async function recordPo(R: Refs, a: any, C: Ctx) {
+  const who = C.who, supName = clean(a.supplier, 60), said = clean(a.said, 300);
+  if (a.not_ordered === true) {
+    const { data: d } = await admin.from("crm_po_drafts").select("id,supplier_name").eq("email", who).eq("state", "open").order("created_at", { ascending: false }).limit(5);
+    const hit = (d || []).find((x: any) => !supName || String(x.supplier_name || "").includes(supName) || supName.includes(String(x.supplier_name || "\u0000")));
+    if (!hit) return "אין רישום פתוח כזה על שמך.";
+    await admin.rpc("crm_po_draft_drop_sys", { p_email: who, p_id: hit.id, p_why: clean(a.why, 120) || "לא הוזמן" });
+    return "הרישום הפתוח נסגר. לומר לאיש הצוות שזה ירד מהרשימה.";
+  }
+  const hold = async (missing: string[], ask: string) => {
+    await admin.rpc("crm_po_draft_note_sys", { p_email: who, p_supplier: supName || null, p_said: said || null, p_missing: missing });
+    return `נשמר שהוזמן${supName ? " מ" + supName : ""}, אבל ההזמנה עוד לא רשומה. חסר: ${missing.join(", ")}. ${ask} שאלה אחת בכל פעם, עם offer_choices כשיש תשובות אפשריות. לא להמציא מק״ט, כמות או מחיר. זה נשאר ברשימת הדברים הפתוחים של איש הצוות עד שיושלם.`;
+  };
+  let deal: any = null; const want: { price_id: number; qty: number; price?: number; lid?: string }[] = [];
+  if (a.deal_no) {
+    const { data } = await admin.from("crm_deals").select("id,deal_no,customer_name,customer_tail9,lines,status").eq("deal_no", clean(a.deal_no, 12).toUpperCase()).maybeSingle();
+    if (!data) return `הזמנה ${a.deal_no} לא נמצאה.`; if (data.status === "cancelled") return `הזמנה ${data.deal_no} בוטלה.`;
+    deal = data;
+  }
+  const given = Array.isArray(a.lines) ? a.lines.slice(0, 40) : [];
+  if (given.length) {
+    for (const l of given) {
+      const id = Number(l?.item_id), qty = Number(l?.qty), price = l?.price == null ? undefined : Number(l.price);
+      if (!(id > 0)) return hold(["מק״ט מהמחירון לכל פריט"], "לחפש כל פריט ב-catalog_search ולהציע לאיש הצוות את ההתאמות לבחירה. פריט שלא במחירון: לומר שהמשרד צריך להוסיף אותו למחירון הספק (מק״ט ספק ומחיר קנייה) ורק אז ההזמנה תירשם.");
+      if (!(qty > 0 && qty <= 100000)) return hold(["כמות לכל פריט"], "לשאול כמה הוזמן.");
+      if (price !== undefined && !(price >= 0 && price <= 1000000)) return "מחיר לא תקין. המחיר הוא עלות ליחידה לפני מע״מ.";
+      want.push({ price_id: id, qty, ...(price !== undefined ? { price: Math.round(price * 100) / 100 } : {}) });
+    }
+  } else if (deal) {
+    for (const l of (deal.lines || []) as any[]) if (!l.stock && !l.po_no && !l.so && !l.free && !l.est && l.supplier_id && l.price_id && Number(l.qty) > 0) want.push({ price_id: Number(l.price_id), qty: Number(l.qty), lid: l.lid });
+    if (!want.length) return `בהזמנה ${deal.deal_no} אין שורות שמחכות להזמנה מספק.`;
+  } else return hold(["מה הוזמן (פריטים מהמחירון)", "כמויות"], "לשאול מה הוזמן, לחפש ב-catalog_search ולהציע התאמות לבחירה.");
+  const p = a.ref ? R.look(a.ref) : undefined; if (a.ref && !p) return "ה-ref לא מוכר. קודם find_customer.";
+  const stock = !deal && !p && a.stock === true;
+  if (!deal && !p && !stock) return hold(["בשביל מי ההזמנה: לקוח או מלאי"], "לשאול: בשביל לקוח (מי?) או למלאי שלנו.");
+  const { data: rows, error } = await admin.from("sp_prices").select("id,supplier_id,supplier_code,description,size,price,vat_included,status").in("id", want.map((w) => w.price_id)); if (error) throw error;
+  const byId = new Map<number, any>(); for (const r of rows || []) byId.set(Number(r.id), r);
+  const { data: sups } = await admin.from("sp_suppliers").select("id,name").in("id", [...new Set((rows || []).map((r: any) => r.supplier_id))]);
+  const sup = new Map<string, any>(); for (const x of sups || []) sup.set(x.id, x);
+  const groups = new Map<string, { lines: any[]; total: number; show: string[] }>(), warns: string[] = [];
+  for (const w of want) {
+    const r = byId.get(w.price_id); if (!r) return `הפריט #${w.price_id} לא נמצא במחירון. לחפש שוב ב-catalog_search.`;
+    if (!clean(r.supplier_code, 40)) return hold([`מק״ט ספק לפריט "${cut(r.description, 30)}"`], "לפריט הזה אין מק״ט במחירון. המשרד צריך להשלים אותו במחירון הספק.");
+    if (deal && supName && !String(sup.get(r.supplier_id)?.name || "").includes(supName) && !given.length) continue;
+    const list = netOf(r), price = w.price ?? list;
+    const g = groups.get(r.supplier_id) || { lines: [], total: 0, show: [] }; groups.set(r.supplier_id, g);
+    g.lines.push({ price_id: w.price_id, qty: w.qty, price, ...(w.lid ? { lid: w.lid } : {}) }); g.total += price * w.qty;
+    g.show.push(`${w.qty} × ${cut(r.description, 50)}${r.size ? " " + cut(r.size, 16) : ""} (מק״ט ${cut(r.supplier_code, 24)}) · ${nis2(price)} ליח׳`);
+    if (w.price !== undefined && list > 0 && Math.abs(price - list) / list > 0.02) warns.push(`"${cut(r.description, 24)}": במחירון ${nis2(list)}, נסגר ב-${nis2(price)}`);
+  }
+  if (!groups.size) return `בהזמנה ${deal?.deal_no || ""} אין שורות מהספק ${supName} שמחכות להזמנה.`;
+  if (groups.size > 6) return "יותר מדי ספקים בבקשה אחת. לפצל.";
+  const iso = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null;
+  const placed = iso(a.placed_on), promised = iso(a.promised_on);
+  const custName = deal?.customer_name || p?.name || null;
+  if (!stock && !clean(custName, 80)) return "להזמנה אין שם לקוח. לבחור לקוח קודם.";
+  const send: any[] = [], show: string[] = [];
+  for (const [sid, g] of groups) { const nm = cut(sup.get(sid)?.name || "ספק", 30); send.push({ supplier_id: sid, name: sup.get(sid)?.name || "ספק", lines: g.lines }); show.push(`${nm}: ${g.show.join("; ")} · סה״כ ${nis2(Math.round(g.total))} לפני מע״מ`); }
+  show.push(stock ? "למלאי שלנו" : `עבור ${cut(custName, 40)}${deal ? " · הזמנה " + deal.deal_no : ""}`);
+  show.push(`נסגר מול הספק: ${placed ? placed.split("-").reverse().join(".") : "היום"}${promised ? " · אספקה מובטחת: " + promised.split("-").reverse().join(".") : ""}`);
+  if (!promised) warns.push("לא נאמר מתי הסחורה אמורה להגיע");
+  show.push("לחיצה על אשר רק רושמת את ההזמנה אצלנו, כדי שכולם ידעו עליה ונעקוב עד שהסחורה מגיעה. שום דבר לא נשלח לספק.");
+  await admin.rpc("crm_po_draft_note_sys", { p_email: who, p_supplier: send.length === 1 ? send[0].name : (supName || null), p_said: said || null, p_missing: ["אישור הכרטיס"] });
+  return addAct(C, { kind: "potold", title: send.length === 1 ? "לרשום הזמנה שנסגרה מול " + cut(send[0].name, 30) : `לרשום ${send.length} הזמנות שנסגרו מול ספקים`, lines: show, ...(warns.length ? { warn: warns.slice(0, 4).join(" · ") } : {}),
+    do: { deal_id: deal?.id || null, deal_no: deal?.deal_no || null, groups: send, customer: stock ? { stock: true } : { name: clean(custName, 80), tail9: deal?.customer_tail9 || p?.tail9 || "" }, placed_on: placed, promised_on: promised, note: clean(a.note, 300) || null } });
+}
+async function todayFeed(a: any) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(a?.day || "")) ? String(a.day) : null;
+  const { data, error } = await admin.rpc("crm_today_feed_sys", { p_day: day }); if (error) throw error;
+  const ev = ((data as any)?.events || []) as any[];
+  if (!ev.length) return `ב-${(data as any)?.day || "יום הזה"} לא נרשמו הזמנות לקוח, הזמנות מספקים או מסירות.`;
+  return `מה קרה ב-${(data as any).day}:\n` + ev.slice(0, 60).map((e) => `${e.at} · ${e.what}: ${e.line}`).join("\n");
 }
 const METHOD: Record<string, string> = { cash: "מזומן", cheque: "צ׳ק", transfer: "העברה או ביט", card_terminal: "אשראי במסוף בחנות" };
 async function suggestPayment(R: Refs, a: any, C: Ctx) {
@@ -1362,6 +1439,8 @@ const TOOLS = [
   { name: "suggest_order", description: "להכין הזמנה חדשה ללקוח (תיק הזמנה), לאישור של איש הצוות. כל שורה: item_id מ-catalog_search, או new_item למוצר שלא קיים במחירון (ספק, מק״ט, עלות לפני מע״מ, ומחיר מכירה שאיש הצוות אמר). לא לנחש מחיר או מק״ט. אחרי האישור נפתח תיק הזמנה רגיל במסך ההזמנות.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), lines: { type: "array", description: "שורות, עד 20", items: { type: "object", properties: { item_id: { type: "integer", description: "המספר (#) מ-catalog_search" }, qty: { type: "number", description: "כמות" }, sell: { type: "number", description: "מחיר מכירה ליחידה כולל מע״מ, רק אם איש הצוות אמר. בלי זה: עלות + 40%" }, stock: { type: "boolean", description: "true אם נאמר שזה מהמלאי שלנו" }, desc: str("תיאור, רק למוצר חדש"), new_item: { type: "object", description: "רק למוצר שלא נמצא ב-catalog_search", properties: { supplier: str("שם הספק"), code: str("המק״ט אצל הספק"), desc: str("תיאור המוצר"), size: str("מידה, אם יש"), cost: { type: "number", description: "העלות שלנו ליחידה לפני מע״מ, כפי שאיש הצוות אמר" } }, required: ["supplier", "code", "desc", "cost"] } }, required: ["qty"] } }, note: str("הערה פנימית, אם נאמרה"), delivery: { type: "object", description: "איך הסחורה מגיעה ללקוח, רק אם איש הצוות כבר אמר", properties: { how: { type: "string", enum: ["pickup", "carrier", "supplier"], description: "pickup הלקוח אוסף, carrier מוביל, supplier ישר מהספק ללקוח" }, carrier: str("שם המוביל"), carrier_phone: str("הנייד של המוביל, רק אם הוא חדש אצלנו"), day: str("YYYY-MM-DD, רק אם נאמר"), hours: str("בין אילו שעות, אם נאמר"), address: str("כתובת הלקוח, אם נאמרה"), fee: { type: "number", description: "מחיר ההובלה, אם נאמר" }, pay: { type: "string", enum: ["direct", "us"], description: "direct הלקוח משלם למוביל, us דרכנו" } }, required: ["how"] } }, required: ["ref", "lines"] } },
   { name: "suggest_payment", description: "לרשום תשלום שהתקבל מלקוח (מזומן, צ׳ק, העברה/ביט, או אשראי שכבר חויב במסוף בחנות), לאישור של איש הצוות. אחרי האישור אילת מקבלת משימה להוציא קבלה. לחיוב אשראי מרחוק = suggest_pay_link.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), deal_no: str("מספר הזמנה D0000, אם נאמר"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ, כפי שנאמר" }, method: { type: "string", enum: ["cash", "cheque", "transfer", "card_terminal"], description: "cash מזומן, cheque צ׳ק, transfer העברה או ביט, card_terminal אשראי במסוף" }, payments: { type: "integer", description: "תשלומים באשראי במסוף, 1 עד 12" }, reason: str("עבור מה, אם אין מספר הזמנה"), goods_taken: { type: "boolean", description: "האם הלקוח לקח סחורה היום. חובה לדעת: אם איש הצוות לא אמר, לא למלא ולשאול אותו" }, taken: { type: "array", description: "מה נלקח מתוך שורות ההזמנה, לפי המספר ברשימה שהכלי מחזיר", items: { type: "object", properties: { n: { type: "integer", description: "מספר השורה בהזמנה" }, qty: { type: "number" } }, required: ["n", "qty"] } }, items: { type: "array", description: "סחורה שנלקחה ואינה בשורות ההזמנה: מק״ט מכרטיס פריט (מ-item_search) וכמות. עדיף תמיד על goods במילים", items: { type: "object", properties: { code: { type: "string" }, qty: { type: "number" } }, required: ["code", "qty"] } }, goods: str("רק כשאין לפריט כרטיס: סחורה שנלקחה, במילים") }, required: ["amount", "method"] } },
   { name: "suggest_supplier_order", description: "להכין הזמנת רכש לספק, לאישור של איש הצוות. שתי דרכים: deal_no = כל מה שעוד לא הוזמן בהזמנת לקוח (מתחלק לבד לפי ספק); או lines עם מוצרים מ-catalog_search וכמויות, בשביל לקוח (ref) או למלאי (stock). ההזמנה נשלחת לספק רק אחרי לחיצה על אשר, בערוץ של הספק (וואטסאפ או מייל).", input_schema: { type: "object", properties: { deal_no: str("מספר הזמנת לקוח D0000"), lines: { type: "array", items: { type: "object", properties: { item_id: { type: "integer", description: "המספר (#) מ-catalog_search" }, qty: { type: "number" } }, required: ["item_id", "qty"] } }, ref: str("ref של הלקוח שבשבילו מזמינים, אם אין מספר הזמנה"), stock: { type: "boolean", description: "true רק אם איש הצוות אמר שזה למלאי" }, note: str("הערה לספק, אם נאמרה") } } },
+  { name: "record_supplier_order", description: "לרשום הזמנה מספק שאיש הצוות כבר סגר בעצמו מחוץ למערכת (בטלפון, בוואטסאפ, אצל הספק): \"הזמנתי\", \"סגרתי עם\", \"דיברתי עם הספק והוא שולח\". לקרוא לכלי מיד כשזה נאמר, גם כשחסרים פרטים: אז נשמר רישום פתוח והכלי אומר מה לשאול. כשיש הכול (פריטים מ-catalog_search, כמויות, מחירים אם נאמרו, לקוח או מלאי) נוצר כרטיס אחד לאישור. לא שולח כלום לספק. not_ordered=true סוגר רישום פתוח כשאיש הצוות אומר שבסוף לא הוזמן.", input_schema: { type: "object", properties: { supplier: str("שם הספק כפי שנאמר"), said: str("מה שאיש הצוות אמר, במשפט קצר"), deal_no: str("מספר הזמנת לקוח D0000, אם ההזמנה מהספק היא בשבילה"), lines: { type: "array", items: { type: "object", properties: { item_id: { type: "integer", description: "המספר (#) מ-catalog_search. בלי מספר כזה אין שורה" }, qty: { type: "number" }, price: { type: "number", description: "המחיר שנסגר ליחידה לפני מע״מ, רק אם נאמר" } } } }, ref: str("ref של הלקוח, אם אין מספר הזמנה"), stock: { type: "boolean", description: "true רק אם נאמר שזה למלאי" }, placed_on: str("מתי נסגר מול הספק, YYYY-MM-DD. ריק = היום"), promised_on: str("מתי הספק הבטיח שהסחורה מגיעה, YYYY-MM-DD, אם נאמר"), note: str("הערה, אם נאמרה"), not_ordered: { type: "boolean" }, why: str("למה נסגר, כש-not_ordered") } } },
+  { name: "today_feed", description: "מה קרה היום בעסק (או ביום אחר): הזמנות לקוח חדשות, הזמנות מספקים של כל אנשי הצוות, מסירות והתקנות שבוצעו, ומי אמר שהזמין ועוד לא רשם. בלי כסף. לשאלות כמו \"מה קרה היום\", \"מי הזמין מה\", \"מה חדש\".", input_schema: { type: "object", properties: { day: str("YYYY-MM-DD. ריק = היום") } } },
   { name: "offer_choices", description: "להציג לאיש הצוות כפתורי תשובה לשאלה שאתה עומד לשאול, כדי שיענה בלחיצה ולא יקליד. לקרוא לזה לפני כל שאלה שיש לה תשובות אפשריות ידועות: כן/לא, איזה לקוח מכמה שנמצאו (שם ועיר), איזה מוצר מכמה דומים, איזה מוביל, אמצעי תשלום, לאיזה יום, והצעד הבא ('כן, לרשום מקדמה', 'לא עכשיו'). 2 עד 6 תשובות קצרות, הסבירה ביותר ראשונה. לחיצה שולחת את הטקסט של הכפתור כהודעה הבאה, אז כל תשובה צריכה להיות מובנת לבד.", input_schema: { type: "object", properties: { options: { type: "array", items: { type: "string" }, description: "2 עד 6 תשובות, כל אחת עד 40 תווים" } }, required: ["options"] } },
   { name: "cheque_photo", description: "כשרוצים לרשום צ׳ק (שהתקבל מלקוח, או צ׳ק שלנו לספק): מציג לאיש הצוות כפתור למסך צילום הצ׳ק. פרטי צ׳ק לא מקלידים בצ׳אט.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח, אם נאמר"), deal_no: str("מספר הזמנה D0000, אם נאמר") } } },
   { name: "send_document", description: "לשלוח ללקוח בוואטסאפ העתק של קבלה או חשבונית מס מפריוריטי, לאישור של איש הצוות. ref = הלקוח (חובה). doc = מספר המסמך אם נאמר; בלי מספר: kind (receipt או invoice) שולח את האחרון מהסוג הזה. נשלח רק למספר שבכרטיס של אותו לקוח. כשמבקשים להדפיס ולא לשלוח: print_document.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), doc: str("מספר מסמך, למשל RC269001075"), kind: { type: "string", enum: ["receipt", "invoice"] } }, required: ["ref"] } },
@@ -1448,6 +1527,8 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "suggest_order") out = await suggestOrder(R, a || {}, C);
     else if (name === "suggest_payment") out = await suggestPayment(R, a || {}, C);
     else if (name === "suggest_supplier_order") out = await suggestPo(R, a || {}, C);
+    else if (name === "record_supplier_order") out = await recordPo(R, a || {}, C);
+    else if (name === "today_feed") out = await todayFeed(a || {});
     else if (name === "cheque_photo") out = await chequeScreen(R, a || {}, C);
     else if (name === "offer_choices") { const o = optsClean(Array.isArray(a?.options) ? a.options : []); if (o.length < 2) return "צריך 2 עד 6 תשובות קצרות."; C.opts = o.slice(0, 6); return "התשובות יוצגו לאיש הצוות ככפתורים מתחת לתשובה שלך. עכשיו לשאול את השאלה בשורה אחת, בלי לחזור על רשימת התשובות."; }
     else out = "כלי לא מוכר.";
@@ -1480,6 +1561,8 @@ const SYSTEM_STATIC = `את/ה "קלוד", העוזר הפנימי של צוות
 - פעולות: אפשר להכין (לא לבצע) כמה סוגי פעולות, וכל אחד מוצג לאיש הצוות ככרטיס עם כפתור "אשר". שום דבר לא נוצר לפני שלוחצים אשר. משימה או תזכורת = suggest_task. הערה בתיק לקוח = suggest_note. קישור לתשלום באשראי = suggest_pay_link. "תוציא חשבונית" או "תכין הצעת מחיר" ללקוח על פריט = קודם find_customer, אחר כך price_list לכל פריט, ואז suggest_customer_doc. הזמנה חדשה ("הזמנה ל...", "כהן לוקח 2 ברזים...") = find_customer, catalog_search לכל פריט, ואז suggest_order. תשלום שהתקבל ("משה קיבל 2,000 במזומן מ...", "הגיעה העברה מ...") = suggest_payment.
 - הזמנות: מק״ט ועלות רק מהמחירון. אם יש כמה מוצרים דומים ולא ברור איזה (צבע, מידה, ספק), לשאול את איש הצוות שאלה אחת קצרה עם 2-4 אפשרויות. מוצר שלא נמצא: לשאול ספק, מק״ט אצל הספק, כמה עולה לנו לפני מע״מ ובכמה מוכרים, ואז new_item; לעולם לא לנחש מחיר או מק״ט. מחיר מכירה בלי שנאמר = עלות + 40%. רווח מתחת ל-25% = להזהיר. לשאול רק מה שחסר, ולא לשאול על מה שכבר נאמר.
 - הזמנה לספק ("תזמין מהספקים את D0012", "תזמין מדיאור 3 ברזים למלאי") = suggest_supplier_order. להזמנת לקוח קיימת מספיק מספר ההזמנה. בלי הזמנת לקוח: catalog_search לכל מוצר, ולשאול אם זה ללקוח (מי) או למלאי אם לא נאמר. לא לשלוח לספק שום דבר אחר מכאן.
+- כבר הוזמן מחוץ למערכת ("הזמנתי מדודי 3 מקלחונים", "סגרתי עם רפובליק", צילום מסך או הודעה שהועברה של סגירה עם ספק) = record_supplier_order, מיד, גם אם חסרים פרטים. זה לא suggest_supplier_order: כאן לא שולחים כלום, רק רושמים. להיות עקשן ואדיב: כל הזמנה חייבת ספק, פריטים עם מק״ט מהמחירון, כמות ומחיר. חסר משהו = שאלה אחת עם כפתורים, ושוב record_supplier_order עם מה שנוסף. לא להמציא מק״ט ולא לרשום טקסט חופשי במקום פריט (Aviv 17.12.2026).
+- כל הזמנה של כל איש צוות גלויה לכולם: supplier_orders להזמנות מספקים, today_feed למה שקרה היום.
 - מסמך ללקוח ("תשלח לו את הקבלה", "תשלח את החשבונית בוואטסאפ") = send_document; "תשלח לו את ההזמנה" = send_order. וואטסאפ עדיף על כל ערוץ אחר. "תדפיס" = print_document (המדפסת במשרד הראשי). שום דבר לא נשלח ללקוח בלי לחיצה של איש הצוות על "אשר". הצעת מחיר נשלחת בלי מק״טים.
 - "מה פתוח", "מה תקוע", "מה לא מסתדר", "מה מחכה לי" = open_checks.
 - הובלה והתקנה: בסוף כל הזמנה חדשה חייבים לדעת מי מוביל. אם איש הצוות כבר אמר, להעביר ב-delivery של suggest_order. אם לא אמר, להכין את ההזמנה ולסיים בשאלה אחת: "מי מוביל? הלקוח אוסף, מוביל, או ישר מהספק? ויש התקנה?". כשהוא עונה (אחרי שאישר את ההזמנה) = suggest_delivery, והתקנה = suggest_delivery נוסף עם kind install. מוביל או מתקין שהכלי לא מכיר: לבקש את הנייד שלו. לא לנחש תאריך, כתובת או מחיר הובלה; מה שלא נאמר נשאר ריק. "מה ההובלות השבוע", "מה יוצא מחר" = deliveries (על הזמנות בפריוריטי: open_orders). "תשלח למוביל את הפרטים", "תודיע ללקוח על ההובלה" = delivery_message. "נמסר", "הלקוח אסף", "ההתקנה בוצעה" = delivery_done.
