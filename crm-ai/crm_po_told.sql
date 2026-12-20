@@ -74,6 +74,7 @@ grant execute on function public.crm_po_draft_drop_sys(text, bigint, text) to se
 --   placed_on?, promised_on?, note?, draft_id? }. Prices are our cost before VAT per unit; a line with no price takes the price list.
 create or replace function public.crm_po_told_core(p_email text, p jsonb) returns jsonb
 language plpgsql security definer set search_path to 'public' as $$
+#variable_conflict use_variable
 declare
   v_name text; sup record; l jsonb; r record; lines jsonb := '[]'::jsonb; total numeric := 0; n int := 0;
   qty numeric; price numeric; v_id bigint; v_no text; deal_id bigint; deal_no text; deal_tail text; deal_cust text; deal_status text; stock boolean := coalesce((p -> 'customer' ->> 'stock')::boolean, false);
@@ -105,6 +106,10 @@ begin
       into r from sp_prices s where s.id = (l ->> 'price_id')::bigint;
     if r.id is null or r.supplier_id <> sup.id then return jsonb_build_object('ok', false, 'error', 'פריט שלא שייך למחירון של הספק הזה'); end if;
     if coalesce(btrim(r.supplier_code), '') = '' then return jsonb_build_object('ok', false, 'error', 'לפריט "' || left(r.description, 40) || '" אין מק"ט במחירון. קודם להשלים מק"ט'); end if;
+    if deal_id is not null and l ->> 'lid' is not null and exists (select 1 from crm_deals d, jsonb_array_elements(d.lines) g
+         where d.id = deal_id and g ->> 'lid' = l ->> 'lid' and g ->> 'po_no' is not null) then
+      return jsonb_build_object('ok', false, 'error', 'השורה הזו כבר הוזמנה מהספק');
+    end if;
     if qty is null or qty <= 0 or qty > 100000 then return jsonb_build_object('ok', false, 'error', 'כמות לא תקינה'); end if;
     price := coalesce(price, r.net);
     if price is null or price < 0 or price > 1000000 then return jsonb_build_object('ok', false, 'error', 'חסר מחיר ל"' || left(r.description, 40) || '"'); end if;
