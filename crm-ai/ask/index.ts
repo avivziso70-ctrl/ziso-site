@@ -560,11 +560,49 @@ async function printDocument(a: any, who: string) {
   if (row.job_id && night) return `נשלח להדפסה במדפסת המשרד: ${what}. יוצא תוך כמה דקות.`;
   return `נכנס לתור ההדפסה: ${what}. יודפס במדפסת המשרד הערב אחרי 20:00, כי הרובוט עובד בפריוריטי רק בערב. צריך את זה עכשיו? מדפיסים ידנית מפריוריטי.`;
 }
+// Print one of OUR orders (crm_deals) on the office Canon right away (Aviv 21.12.2026: "תדפיס לי מסמך" from a staff Claude prints
+// at the business). No Priority involved: the page is built here and goes to the office robot as a 'custom' print_html job, the
+// same path as the morning sheet, picked up within seconds at any hour. A customer document: no SKUs, prices with VAT.
+const hx = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function orderPrintHtml(d: any, kind: "order" | "quote") {
+  const ls = ((d.lines || []) as any[]).filter((l) => Number(l.qty) > 0);
+  const rows = ls.map((l, i) => { const q = Number(l.qty) || 0, s = Number(l.sell) || 0; return `<tr><td class="n">${i + 1}</td><td>${hx(cut(l.desc, 90))}${l.size ? ` <span class="m">${hx(cut(l.size, 20))}</span>` : ""}</td><td class="c">${q} ${hx(cut(l.unit || "", 8))}</td><td class="c">${s ? nis2(s) : ""}</td><td class="c">${s ? nis2(Math.round(q * s * 100) / 100) : ""}</td></tr>`; }).join("");
+  const total = d.total_sell != null ? Number(d.total_sell) : ls.reduce((t, l) => t + (Number(l.qty) || 0) * (Number(l.sell) || 0), 0);
+  const title = kind === "quote" ? "הצעת מחיר" : "הזמנה";
+  const today = day(new Date().toLocaleDateString("en-CA", { timeZone: IL }));
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${title} ${hx(d.deal_no)}</title><style>@page{size:A4;margin:14mm 12mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,"Liberation Sans",sans-serif;color:#000;font-size:11pt}.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:.6mm solid #000;padding-bottom:2mm}h1{margin:0;font-size:18pt}.co{font-size:10pt;text-align:left}.who{margin:5mm 0 4mm;font-size:12pt}table{width:100%;border-collapse:collapse}th,td{padding:1.6mm 1.5mm;border-bottom:.15mm solid #888;text-align:right;vertical-align:top}th{border-bottom:.35mm solid #000;font-size:10pt}.n{width:8mm}.c{white-space:nowrap;width:26mm}.m{font-size:9.5pt}.sum{margin-top:4mm;text-align:left;font-size:13pt;font-weight:700}.foot{margin-top:8mm;font-size:9pt}</style></head><body><div class="top"><h1>${title} ${hx(d.deal_no)}</h1><div class="co">זיסו קרמיקה בע"מ · טירת כרמל<br>050-4770040 · ${today}</div></div><div class="who">לכבוד: <b>${hx(cut(d.customer_name || "", 60))}</b></div><table><thead><tr><th class="n"></th><th>תיאור</th><th class="c">כמות</th><th class="c">מחיר ליחידה</th><th class="c">סה"כ</th></tr></thead><tbody>${rows}</tbody></table><div class="sum">סה"כ כולל מע"מ: ${nis2(Math.round(total * 100) / 100)}</div><div class="foot">המחירים כוללים מע"מ. מסמך זה אינו חשבונית מס ואינו קבלה.</div></body></html>`;
+}
+async function printOrder(R: Refs, a: any, who: string) {
+  if (!who || who.startsWith("agent:")) return "הדפסה רק לבקשה של איש צוות מחובר.";
+  const copies = Math.min(Math.max(Math.round(Number(a.copies) || 1), 1), 3);
+  const kind: "order" | "quote" = a.as === "quote" ? "quote" : "order";
+  const cols = "id,deal_no,customer_name,customer_tail9,lines,status,total_sell";
+  let d: any = null;
+  if (a.deal_no) { const { data } = await admin.from("crm_deals").select(cols).eq("deal_no", clean(a.deal_no, 12).toUpperCase()).maybeSingle(); if (!data) return `הזמנה ${a.deal_no} לא נמצאה.`; d = data; }
+  else {
+    const p = a.ref ? R.look(a.ref) : null;
+    if (!p?.tail9) return "איזו הזמנה להדפיס? לציין מספר הזמנה (D0000) או לקוח (find_customer ואז ref).";
+    const { data } = await admin.from("crm_deals").select(cols).eq("customer_tail9", p.tail9).neq("status", "cancelled").order("updated_at", { ascending: false }).limit(1);
+    if (!data?.[0]) return "ללקוח הזה אין הזמנה במערכת שלנו. קבלה או חשבונית מדפיסים עם print_document.";
+    d = data[0]; // the latest one, named in the answer
+  }
+  if (!((d.lines || []) as any[]).some((l) => Number(l.qty) > 0)) return `בהזמנה ${d.deal_no} אין שורות, אין מה להדפיס.`;
+  const { data: dup } = await admin.from("priority_jobs").select("id").like("idempotency_key", `crm_print_order:${d.id}:%`).in("status", ["queued", "running"]).limit(1);
+  if ((dup || []).length) return `${d.deal_no} כבר בתור להדפסה, לא שלחתי שוב.`;
+  const title = `${kind === "quote" ? "הצעת מחיר" : "הזמנה"} ${d.deal_no}`;
+  const { data: row, error } = await admin.from("priority_jobs").insert({ type: "custom", params: { task: "print_html", title, html: orderPrintHtml(d, kind), print_to: "canon", copies }, requested_by: "crm-print:" + who, priority: 2, idempotency_key: `crm_print_order:${d.id}:${Date.now()}`, max_attempts: 2 }).select("id").single();
+  if (error) throw error;
+  await admin.from("crm_audit").insert({ who, action: "print_request", detail: { job: row.id, deal_no: d.deal_no, kind, copies } });
+  return `נשלח למדפסת במשרד: ${title} · ${cut(d.customer_name || "", 40)}${copies > 1 ? " · " + copies + " עותקים" : ""}. יוצא תוך דקה. אם המדפסת כבויה זה ייכשל, ואפשר לבדוק עם print_status.`;
+}
 async function printStatus() {
   const { data, error } = await admin.from("crm_print_requests").select("doc,kind,cust_name,amount,status,note,requested_at,printed_at").order("requested_at", { ascending: false }).limit(10);
   if (error) throw error;
   if (!(data || []).length) return "עוד לא נשלחו מסמכים להדפסה.";
-  return ["בקשות הדפסה אחרונות:", ...(data || []).map((p: any) => `- ${fmt(p.requested_at)} · ${p.kind === "receipt" ? "קבלה" : "חשבונית"} ${p.doc} · ${cut(p.cust_name || "", 30)} · ${PST[p.status] || p.status}${p.printed_at ? " " + fmt(p.printed_at) : ""}${p.note ? " · " + cut(p.note, 100) : ""}`)].join("\n");
+  const JST: Record<string, string> = { queued: "בתור", running: "מדפיס עכשיו", done: "הודפס", failed: "נכשל", blocked: "נכשל", cancelled: "בוטל" };
+  const { data: oj } = await admin.from("priority_jobs").select("title:params->>title,status,created_at,last_note").like("idempotency_key", "crm_print_order:%").order("created_at", { ascending: false }).limit(5);
+  const ol = (oj || []).map((j: any) => `- ${fmt(j.created_at)} · ${cut(j.title || "", 40)} · ${JST[j.status] || j.status}${j.status !== "done" && j.last_note ? " · " + cut(j.last_note, 100) : ""}`);
+  return ["בקשות הדפסה אחרונות:", ...(data || []).map((p: any) => `- ${fmt(p.requested_at)} · ${p.kind === "receipt" ? "קבלה" : "חשבונית"} ${p.doc} · ${cut(p.cust_name || "", 30)} · ${PST[p.status] || p.status}${p.printed_at ? " " + fmt(p.printed_at) : ""}${p.note ? " · " + cut(p.note, 100) : ""}`), ...ol].join("\n");
 }
 
 // Everything that is still open or does not agree (Aviv 17.11 + 30.11.2026): the open loops and the cross-checks, from crm_open_loops().
@@ -1438,6 +1476,7 @@ const TOOLS = [
   { name: "visitors", description: "כמה אנשים נכנסו לאולם התצוגה לפי יום ושעה (מונה חדש בכניסה). ברירת מחדל: 7 הימים האחרונים.", input_schema: { type: "object", properties: { from: str("YYYY-MM-DD"), to: str("YYYY-MM-DD") } } },
   { name: "print_document", description: "הדפסה במדפסת המשרד של קבלה או חשבונית מפריוריטי. להשתמש מיד כשמבקשים להדפיס, בלי שאלות הבהרה: 'קבלה אחרונה' = kind receipt בלי מספר ובלי לקוח (הקבלה האחרונה שהופקה). 'הקבלה של X' = customer X (המסמך האחרון שלו). אם יש מספר מסמך, doc. הכלי מוצא את המסמך בעצמו.", input_schema: { type: "object", properties: { doc: str("מספר המסמך בפריוריטי, אם נאמר"), customer: str("שם הלקוח או חלק ממנו, אם נאמר"), kind: { type: "string", enum: ["receipt", "invoice"], description: "קבלה או חשבונית, אם נאמר" }, copies: { type: "integer", description: "כמה עותקים, 1 עד 3 (ברירת מחדל 1)" } } } },
   { name: "open_checks", description: "מה פתוח ומה לא תקין עכשיו בעסק: מעגלים שלא נסגרו (תשלום בלי קבלה, הזמנת רכש שספק לא אישר, סחורה שלא הגיעה, חשבונית ספק שחסרה) ובדיקות צולבות שלא מסתדרות (חשבונית ספק בלי הזמנת רכש, מק״ט או מחיר שלא תואם להזמנה או למחירון, חיוב על יותר ממה שהגיע, לקוח שלקח סחורה מעבר למה ששילם). להשתמש בשאלות כמו 'מה פתוח', 'מה תקוע', 'מה לא מסתדר', 'מה מחכה לי'. owner = שם איש צוות כדי לראות רק את שלו.", input_schema: { type: "object", properties: { owner: { type: "string" } } } },
+  { name: "print_order", description: "הדפסה מיידית במדפסת המשרד של הזמנה מהמערכת שלנו (D0000), או שלה כהצעת מחיר (as quote). בלי מק״טים, מחירים כולל מע״מ. להשתמש מיד כשמבקשים להדפיס הזמנה או הצעת מחיר, בלי אישור ובלי שאלות: deal_no אם נאמר, אחרת ref של הלקוח (ההזמנה האחרונה שלו). קבלה או חשבונית = print_document.", input_schema: { type: "object", properties: { deal_no: str("מספר ההזמנה, למשל D0075"), ref: str("ref של הלקוח מ-find_customer, כשאין מספר הזמנה"), as: { type: "string", enum: ["order", "quote"], description: "הזמנה (ברירת מחדל) או הצעת מחיר" }, copies: { type: "integer", description: "כמה עותקים, 1 עד 3 (ברירת מחדל 1)" } } } },
   { name: "print_status", description: "מה מצב בקשות ההדפסה האחרונות (בתור, הודפס, נכשל).", input_schema: { type: "object", properties: {} } },
   { name: "weekly_brief", description: "הסיכום השבועי האחרון של העסק (מכירות, לידים, מה דורש טיפול).", input_schema: { type: "object", properties: {} } },
   { name: "price_list", description: "מחירון ללקוח מפריוריטי: מחיר מכירה ליחידה כולל מע״מ לפי שם פריט או מק״ט. משמש לפני הכנת חשבונית או הצעת מחיר, ולשאלות 'כמה עולה ללקוח'.", input_schema: { type: "object", properties: { text: str("שם פריט, חלק ממנו, או מק״ט") }, required: ["text"] } },
@@ -1512,6 +1551,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
       out = await openChecks(a || {});
       if (!/^אין כרגע/.test(out) && C.acts.length < MAX_ACTS && !C.acts.some((x: any) => x.do && x.do.href === "status.html")) C.acts.push({ id: "a" + (C.acts.length + 1), kind: "go", title: "מה פתוח היום", lines: ["כל מה שפתוח במסך אחד, עם כפתור לכל דבר."], do: { href: "status.html", label: "למסך מה פתוח היום" } });
     }
+    else if (name === "print_order") out = await printOrder(R, a || {}, who);
     else if (name === "print_status") out = await printStatus();
     else if (name === "price_list") out = await priceList(a || {});
     else if (name === "send_document") out = await suggestSendDoc(R, a || {}, C);
@@ -1563,6 +1603,7 @@ const SYSTEM_STATIC = `את/ה "קלוד", העוזר הפנימי של צוות
 - מחירון ספקים (כמה עולה לנו פריט אצל ספק, מי הספק הזול, מה יש במחירון של ספק) = supplier_prices. אלה מחירי קנייה שלנו ולא מחיר ללקוח: לציין זאת בתשובה, ולא לחשב מחיר מכירה אם לא ביקשו.
 - המסך נמצא באולם התצוגה: בשאלות על כסף לענות בעד שלוש שורות, במספרים שנשאלו בלבד. אם יש התראה דחופה שנוגעת ישירות לשאלה, להוסיף עליה שורה אחת. פירוט נוסף רק אם מבקשים.
 - כל אנשי הצוות הם הנהלה ורואים הכל, כולל בנק, הלוואות ומשכורות. משכורות מופיעות כתנועות בבנק מסוג משכורות (money_summary או bank_movements); אם אין שם פירוט לפי עובד, לומר זאת.
+- הדפסה של הזמנה או הצעת מחיר מהמערכת שלנו: print_order, יוצא מיד במדפסת המשרד, בלי אישור. לענות בשורה אחת מה נשלח.
 - הדפסה: כשמבקשים להדפיס קבלה או חשבונית, לקרוא מיד ל-print_document (הוא מוצא את המסמך לבד) ולענות בשורה אחת מה נשלח. לא לשאול שאלות ולא להסביר מגבלות אם הכלי הצליח. להדפיס רק כשביקשו במפורש.
 - פעולות: אפשר להכין (לא לבצע) כמה סוגי פעולות, וכל אחד מוצג לאיש הצוות ככרטיס עם כפתור "אשר". שום דבר לא נוצר לפני שלוחצים אשר. משימה או תזכורת = suggest_task. הערה בתיק לקוח = suggest_note. קישור לתשלום באשראי = suggest_pay_link. "תוציא חשבונית" או "תכין הצעת מחיר" ללקוח על פריט = קודם find_customer, אחר כך price_list לכל פריט, ואז suggest_customer_doc. הזמנה חדשה ("הזמנה ל...", "כהן לוקח 2 ברזים...") = find_customer, catalog_search לכל פריט, ואז suggest_order. תשלום שהתקבל ("משה קיבל 2,000 במזומן מ...", "הגיעה העברה מ...") = suggest_payment.
 - הזמנות: מק״ט ועלות רק מהמחירון. אם יש כמה מוצרים דומים ולא ברור איזה (צבע, מידה, ספק), לשאול את איש הצוות שאלה אחת קצרה עם 2-4 אפשרויות. מוצר שלא נמצא: לשאול ספק, מק״ט אצל הספק, כמה עולה לנו לפני מע״מ ובכמה מוכרים, ואז new_item; לעולם לא לנחש מחיר או מק״ט. מחיר מכירה בלי שנאמר = עלות + 40%. רווח מתחת ל-25% = להזהיר. לשאול רק מה שחסר, ולא לשאול על מה שכבר נאמר.
