@@ -414,25 +414,35 @@ async function printCopy(me: Me, path: string, title: string, ref: string): Prom
 async function issueDoc(me: Me, takingId: number, d: any, payer: string, method: string, why: string): Promise<string> {
   const plan = d.doc; if (!plan || !DOC_NAME[plan.kind === "split" ? "receipt" : plan.kind]) return "";
   const pay = [{ amount: Number(d.amount), method: ["cash", "cheque", "transfer"].includes(method) ? method : "card", installments: d.payments || 1 }];
-  const customer = { name: payer, tail9: d.tail9 || null }, lines = Array.isArray(plan.lines) ? plan.lines : [];
+  // a customer with a card is sent by its key (the phone), so the SUMIT side reads the card (name, ID or company number)
+  const customer: Record<string, unknown> = d.tail9 ? { customer_id: String(d.tail9), name: payer } : { name: payer }, lines = Array.isArray(plan.lines) ? plan.lines : [];
   const asks: { kind: string; body: Record<string, unknown> }[] = plan.kind === "receipt" ? [{ kind: "receipt", body: { kind: "receipt", our_ref: "staff:" + takingId, customer, payments: pay, description: why } }]
     : plan.kind === "invoice_receipt" ? [{ kind: "invoice_receipt", body: { kind: "invoice_receipt", our_ref: "staff:" + takingId, customer, items: lines, payments: pay, description: why } }]
     : [{ kind: "receipt", body: { kind: "receipt", our_ref: "staff:" + takingId, customer, payments: pay, description: why } }, { kind: "invoice", body: { kind: "invoice", our_ref: "staff:" + takingId + ":inv", customer, items: lines, description: why } }];
   const out: string[] = [];
   for (const q of asks) {
-    const nm = DOC_NAME[q.kind], j = await sumitDoc(me, q.body);
+    const nm = DOC_NAME[q.kind];
+    let j = await sumitDoc(me, q.body);
+    if (j && !j.ok && j.code === "customer_not_found") j = await sumitDoc(me, { ...q.body, customer: { name: payer } });
     if (!j || !j.ok) {
-      out.push(j?.code === "customer_id_required" ? `${nm} מעל 5,000 ₪ לפני מע״מ צריכה ת.ז. או ח.פ. של הלקוח: לשאול אותו, והמשרד משלים את המסמך` : `${nm} לא הופקה עכשיו בסאמיט, והיא נשארת פתוחה אצל המשרד`);
-      await audit(me, "mcp_doc_fail", { taking: takingId, kind: q.kind, code: clean(j?.code || "", 40) || null }, d.tail9 || null);
+      const code = clean(j?.code || "", 40);
+      out.push(code === "customer_id_required" ? `${nm} מעל 5,000 ₪ לפני מע״מ צריכה ת.ז. או ח.פ. של הלקוח: לשאול אותו, והמשרד משלים את המסמך`
+        : code === "in_progress" ? `${nm} עדיין בהכנה בסאמיט; לא להפיק שוב, היא תופיע אצל המשרד`
+        : code === "unknown_state" ? `לא ברור אם ה${nm} נוצרה בסאמיט. לא להפיק שוב: המשרד בודק ומשלים`
+        : `${nm} לא הופקה עכשיו בסאמיט, והיא נשארת פתוחה אצל המשרד`);
+      await audit(me, "mcp_doc_fail", { taking: takingId, kind: q.kind, code: code || null }, d.tail9 || null);
       continue;
     }
-    let t = j.draft === false ? `${nm} ${j.sumit_document_number ? "מספר " + Number(j.sumit_document_number) + " " : ""}הופקה בסאמיט` : `${nm} הוכנה בסאמיט כטיוטה`;
+    const doc = j.doc || {}, final = j.mode === "final" || (j.mode == null && doc.draft === false), no = Number(doc.sumit_document_number) || 0;
+    let t = final ? `${nm} ${no ? "מספר " + no + " " : ""}הופקה בסאמיט` : `${nm} הוכנה בסאמיט כטיוטה`;
+    // a final document closes the till record, as a receipt that shows up in Priority does
+    if (final && no && q.kind !== "invoice") await admin.from("crm_takings").update({ doc_no: "SUMIT " + no, closed_at: new Date().toISOString(), closed_by: "auto: sumit" }).eq("id", takingId).is("closed_at", null);
     if (j.warning === "customer_id_required") t += " (חסר ת.ז. או ח.פ. של הלקוח לחשבונית מעל 5,000 ₪: לשאול אותו)";
     const checks = (Array.isArray(j.checks) ? j.checks : []).map((x: any) => clean(x?.text, 120)).filter((x: string) => /[\u0590-\u05FF]/.test(x)).slice(0, 3);
     if (checks.length) t += ". לבדוק: " + checks.join("; ");
     if (d.print_copy) t += ". " + (j.pdf_path ? await printCopy(me, String(j.pdf_path), `${nm} · ${clean(payer, 40)}`, String(q.body.our_ref)) : "אין עדיין קובץ להדפסה");
     out.push(t);
-    await audit(me, "mcp_doc", { taking: takingId, kind: q.kind, draft: j.draft !== false, doc: j.id ?? null, checks: checks.length }, d.tail9 || null);
+    await audit(me, "mcp_doc", { taking: takingId, kind: q.kind, draft: !final, doc: doc.id ?? null, checks: checks.length }, d.tail9 || null);
   }
   return out.length ? " " + out.join(". ") + "." : "";
 }
