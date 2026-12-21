@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eceff0">
+<title>סיסמה חדשה ל-CRM · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>
+/* "סיסמה חדשה ל-CRM" (Aviv 21.12.2026): a staff member who does not know their password sets a new one themselves.
+   Opened with #t=<token>: two fields and one button; the password goes straight to the server function crm-setpw and
+   nobody else sees it. Opened signed in as the owner with no token: one button per staff member that makes their
+   one-time link (24 hours, a new link cancels the old one) to pass on. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--line:#cdd3d6;--ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid var(--brass)}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.muted{color:var(--mute)}.small{font-size:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--red);font-weight:700;font-size:18px;background:var(--red-soft);border:2px solid var(--red);border-radius:12px;padding:12px 14px}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer;transition:transform .12s ease,opacity .16s ease}
+.go:active{transform:scale(.985)}
+.go[disabled]{opacity:.45;cursor:default}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+.go.small{font-size:20px;min-height:60px}
+.link{direction:ltr;text-align:left;font-size:15px;word-break:break-all;background:var(--wall);border:1px solid var(--line);border-radius:10px;padding:10px;user-select:all}
+.who{font-weight:700}
+.rise{animation:rise .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}.go{transition:none}}
+</style>
+</head>
+<body>
+<header><img src="../img/logo.jpg" alt=""><h1>סיסמה חדשה ל-CRM</h1></header>
+
+<main id="wait" class="hidden"></main>
+
+<main id="set" class="hidden">
+  <form id="setForm" class="box rise" autocomplete="on">
+    <h2 id="setTitle">בוחרים סיסמה חדשה</h2>
+    <p class="muted small">שם המשתמש שלך: <span class="who" id="setEmail" dir="ltr"></span></p>
+    <input type="email" id="uName" name="username" autocomplete="username" class="hidden" readonly>
+    <div><label for="p1">סיסמה חדשה (8 תווים לפחות)</label><input id="p1" type="password" name="new-password" autocomplete="new-password" required minlength="8" maxlength="72" dir="ltr"></div>
+    <div><label for="p2">שוב, לוודא</label><input id="p2" type="password" autocomplete="new-password" required minlength="8" maxlength="72" dir="ltr"></div>
+    <div class="err" id="setErr" role="alert"></div>
+    <button class="go" id="setBtn" type="submit">לשמור</button>
+  </form>
+</main>
+
+<main id="own" class="hidden">
+  <section class="box rise">
+    <h2>קישור לקביעת סיסמה</h2>
+    <p class="muted small">בוחרים איש צוות, מקבלים קישור חד-פעמי ל-24 שעות ומעבירים לו. הוא קובע את הסיסמה בעצמו, ואף אחד אחר לא רואה אותה.</p>
+    <div id="ownList" style="display:grid;gap:10px"></div>
+    <div class="err" id="ownErr" role="alert"></div>
+  </section>
+  <section class="box rise hidden" id="ownOut">
+    <p>הקישור של <span class="who" id="ownFor"></span>:</p>
+    <div class="link" id="ownLink"></div>
+    <button class="go small" id="ownShare" type="button">לשלוח לו</button>
+  </section>
+</main>
+
+<main id="msg" class="hidden">
+  <section class="box rise"><p id="msgText"></p><a class="go hidden" id="msgGo" href="index.html" style="display:grid;place-items:center;text-decoration:none">כניסה ל-CRM</a></section>
+</main>
+
+<script src="lib/supabase-2.120.0.js"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var FN = SB_URL + '/functions/v1/crm-setpw';
+var $ = function (id) { return document.getElementById(id); };
+var VIEWS = ['wait', 'set', 'own', 'msg'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function say(t, go) { $('msgText').textContent = t; $('msgGo').classList.toggle('hidden', !go); show('msg'); }
+var m = /(?:^|[#&])t=([0-9a-f]{48})(?:&|$)/.exec(location.hash || '');
+var TOKEN = m ? m[1] : '';
+function call(body) {
+  return fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json', apikey: SB_KEY }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+}
+
+if (TOKEN) {
+  /* the token leaves the address bar at once, so it does not stay in the history or get shared by mistake */
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  show('wait');
+  call({ token: TOKEN, check: true }).then(function (j) {
+    if (!j || !j.ok) { say((j && j.error) || 'הקישור כבר לא בתוקף. לבקש מאביב קישור חדש.'); return; }
+    $('setTitle').textContent = (j.name ? j.name + ', ' : '') + 'בוחרים סיסמה חדשה';
+    $('setEmail').textContent = j.email; $('uName').value = j.email;
+    show('set'); $('p1').focus();
+  }, function () { say('אין חיבור כרגע. לבדוק אינטרנט ולפתוח שוב את הקישור.'); });
+  $('setForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var b = $('setBtn'); if (b.disabled) return;
+    $('setErr').textContent = '';
+    if ($('p1').value.length < 8) { $('setErr').textContent = 'הסיסמה צריכה להיות באורך 8 תווים לפחות.'; return; }
+    if ($('p1').value !== $('p2').value) { $('setErr').textContent = 'הסיסמאות לא זהות.'; return; }
+    b.disabled = true; b.textContent = 'שומר…';
+    call({ token: TOKEN, password: $('p1').value }).then(function (j) {
+      if (!j || !j.ok) { b.disabled = false; b.textContent = 'לשמור'; $('setErr').textContent = (j && j.error) || 'לא נשמר. לנסות שוב.'; return; }
+      $('p1').value = ''; $('p2').value = '';
+      say('הסיסמה נשמרה ✓ מעכשיו נכנסים עם ' + j.email + ' והסיסמה החדשה.', true);
+    }, function () { b.disabled = false; b.textContent = 'לשמור'; $('setErr').textContent = 'אין חיבור. לנסות שוב.'; });
+  });
+  return;
+}
+
+/* no token: the owner's side */
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+show('wait');
+sb.auth.getSession().then(function (r) {
+  var s = r && r.data && r.data.session;
+  if (!s) { say('הדף הזה נפתח מקישור אישי שאביב שולח. אם קיבלת קישור, לפתוח אותו שוב כמו שהוא.'); return; }
+  return sb.rpc('crm_pw_link_staff').then(function (q) {
+    var rows = (q && q.data) || [];
+    if (q.error || !rows.length) { say('רק אביב יוצר כאן קישורים. מי ששכח סיסמה מבקש ממנו קישור.'); return; }
+    rows.forEach(function (p) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'go line'; b.textContent = 'קישור ל' + p.name;
+      b.addEventListener('click', function () { make(p, b); }); $('ownList').appendChild(b);
+    });
+    show('own');
+  });
+}).catch(function () { say('אין חיבור כרגע. לבדוק אינטרנט ולרענן את הדף.'); });
+var last = null;
+function make(p, b) {
+  if (b.disabled) return; b.disabled = true; $('ownErr').textContent = '';
+  sb.rpc('crm_pw_link_make', { p_email: p.email }).then(function (r) {
+    b.disabled = false;
+    if (r.error || !r.data) { $('ownErr').textContent = 'לא הצליח. לנסות שוב.'; return; }
+    last = { name: p.name, url: location.origin + location.pathname + '#t=' + r.data };
+    $('ownFor').textContent = p.name; $('ownLink').textContent = last.url; $('ownOut').classList.remove('hidden');
+    $('ownShare').textContent = navigator.share ? 'לשלוח ל' + p.name : 'להעתיק את הקישור';
+    $('ownOut').scrollIntoView({ block: 'nearest' });
+  }, function () { b.disabled = false; $('ownErr').textContent = 'אין חיבור. לנסות שוב.'; });
+}
+$('ownShare').addEventListener('click', function () {
+  if (!last) return; var b = this;
+  var text = last.name + ', זה הקישור לקביעת סיסמה חדשה ל-CRM. טוב ל-24 שעות ולפעם אחת:';
+  if (navigator.share) { navigator.share({ text: text, url: last.url }).catch(function () {}); return; }
+  navigator.clipboard.writeText(last.url).then(function () { b.textContent = 'הועתק ✓'; }, function () { $('ownErr').textContent = 'לא הועתק. לסמן את הקישור ולהעתיק ידנית.'; });
+});
+})();
+</script>
+</body>
+</html>
