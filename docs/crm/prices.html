@@ -769,7 +769,7 @@ function drawTpl(j) {
   box.innerHTML = html; box.classList.toggle('hidden', !html);
 }
 function checkTpl() {
-  if (tplChecked || !session || (session.user || {}).email !== 'avivziso70@gmail.com') return;
+  if (tplChecked || !session || ['avivziso70@gmail.com', 'avivziso@zisoceramics.com'].indexOf(String((session.user || {}).email || '').toLowerCase()) < 0) return;
   if (!Object.keys(suppliers).some(function (k) { return isWa(suppliers[k]); })) return;
   tplChecked = true; tplCall(false).then(drawTpl, function () { tplChecked = false; });
 }

@@ -21,6 +21,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
 const TERMINAL = "avivziso", OWNER = "avivziso70@gmail.com", BIZ_EMAIL = "info@zisoceramics.com";
+// The owner signs in with the work address; the old private one is accepted until the move is complete.
+const OWNERS = [OWNER, "avivziso@zisoceramics.com"];
+const isOwner = (e: unknown) => OWNERS.includes(String(e || "").trim().toLowerCase());
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
@@ -92,7 +95,7 @@ Deno.serve(async (req: Request) => {
   if (!configured) return json(req, { ok: false, error: "מפתחות טרנזילה עוד לא הוגדרו" }, 503);
 
   if (action === "check") {
-    if (email !== OWNER) return json(req, { ok: false, error: "רק אביב" }, 403);
+    if (!isOwner(email)) return json(req, { ok: false, error: "רק אביב" }, 403);
     const d = ilDate(), q = { terminal_name: TERMINAL, transaction_start_date: d, transaction_end_date: d, page: 1 };
     const out: Record<string, unknown> = {};
     for (const s of ["A", "B"] as const) {
@@ -110,7 +113,7 @@ Deno.serve(async (req: Request) => {
     const tail9 = String(body.tail9 || "").replace(/\D/g, "");
     if (tail9.length !== 9) return json(req, { ok: false, error: "tail9 חסר" }, 400);
     const test = body.test === true;
-    if (test && email !== OWNER) return json(req, { ok: false, error: "בדיקה רק לאביב" }, 403);
+    if (test && !isOwner(email)) return json(req, { ok: false, error: "בדיקה רק לאביב" }, 403);
     const amount = test ? 5 : Math.round(Number(body.amount) * 100) / 100;
     if (!(amount >= 1 && amount <= 200000)) return json(req, { ok: false, error: "סכום לא תקין" }, 400);
     const asked = test ? 1 : Math.min(12, Math.max(1, Math.round(Number(body.payments) || 1)));

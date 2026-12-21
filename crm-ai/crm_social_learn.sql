@@ -57,5 +57,8 @@ as $function$
     and exists (select 1 from staff s where s.email = lower(k.email))
 $function$;
 
+-- what marketing needs most right now (the marketing thread's sentence of 21.12.2026); kept when one is already set
+update public.crm_chase_conf set social_ask = 'לשלוח היום סרטון אנכי קצר (10-15 שניות) או 2-3 תמונות מעבודה שהסתיימה או מהאולם, ואם יש גם תמונת ''לפני'' או הדמיה שהכנת ללקוח, אז גם אותן, בלי פנים של לקוחות ובלי מחירים על המסך' where id = 1 and social_ask is null;
+
 -- once a day, after the working day (19:10 in winter, 20:10 in summer), Sunday to Friday
 select cron.schedule($j$crm-learn$j$, $c$10 17 * * 0-5$c$, $q$select net.http_post(url := $u$https://ppnjosyraosrdephsksu.supabase.co/functions/v1/crm-learn$u$, headers := jsonb_build_object($h$content-type$h$, $h$application/json$h$, $h$x-hook-token$h$, (select hook_token from public.crm_push_keys where id = 1)), body := $b${}$b$::jsonb, timeout_milliseconds := 150000)$q$);
