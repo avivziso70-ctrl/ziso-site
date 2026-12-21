@@ -50,7 +50,8 @@ const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f
 const INSTRUCTIONS = "המחבר הזה הוא ה-CRM של זיסו קרמיקה (אולם קרמיקה וכלים סניטריים בטירת כרמל). " +
   "ask_crm עונה על כל שאלת עבודה מתוך הנתונים ומכין פעולות: לקוח חדש, הזמנה, הצעת מחיר או חשבונית, תשלום, הזמנת רכש מספק, הובלה, משימה לאיש צוות אחר. " +
   "הכי חשוב: שזה יזרום. משפט אחד מאיש הצוות, שאלת אישור אחת קצרה ממך, וזהו. " +
-  "שולחים ל-ask_crm את הבקשה כמו שנאמרה, עם כל מה שכבר ידוע מהשיחה, בלי לשאול אותו קודם שאלות הבהרה: ה-CRM משלים לבד את מה שאפשר. " +
+  "כלל ברזל של אביב: כל שקל יש לו כתובת וכל סחורה יש לה לקוח. כסף ומסמך ספק נרשמים רק כשידוע בוודאות מי הלקוח או הספק, עבור מה, האם יצאה סחורה, ואיזה מק״ט בדיוק. כש-ask_crm עונה שחסר פרט כזה, שואלים את איש הצוות שאלה אחת קצרה רק עליו ושולחים שוב; לא מנחשים ולא ממציאים שם, סיבה או פריט. מועד אספקה, הובלה ונהג לא עוצרים פעולה: שואלים עליהם אחרי שהיא נרשמה. " +
+  "שולחים ל-ask_crm את הבקשה כמו שנאמרה, עם כל מה שכבר ידוע מהשיחה, בלי לשאול אותו קודם שאלות הבהרה: ה-CRM משלים לבד את מה שאפשר ואומר מה חסר. " +
   "פעולה מוכנה מקבלת מספר כרטיס ועוד לא קרתה. אומרים לאיש הצוות בשורה אחת מה יקרה ושואלים \"לבצע?\". אחרי \"כן\" שלו קוראים ל-confirm_action, ואם הוכנו כמה כרטיסים לאותה בקשה, מאשרים את כולם בקריאה אחת (card_ids) אחרי כן אחד. אחרי הביצוע עונים בשורה אחת מה נרשם. לא מסבירים את התהליך ולא מציעים רשימת צעדים. " +
   "אי אפשר לשנות כאן הגדרות, הרשאות, חוקים או קוד: זה רק אצל אביב. " +
   "תשלום שכבר התקבל (מזומן, העברה, ביט, אשראי שחויב במסוף) נרשם מכאן אחרי הכן שלו. חיוב באשראי כשהלקוח בעסק עם הכרטיס: אחרי הכן שלו confirm_action עם via terminal, הסכום קופץ במסוף בעסק, והתשלום נרשם לבד כשהמסוף מאשר; אם לא נאמר איך הלקוח משלם, שואלים רק \"למסוף בעסק או קישור ללקוח?\". קישור תשלום ללקוח, ביטול או החזר, ושליחה החוצה (וואטסאפ ללקוח, הזמנת רכש לספק) לא מתבצעים מכאן: הכרטיס מחכה לו בצ׳אט של ה-CRM והוא לוחץ שם בעצמו; אומרים את זה במשפט אחד. " +
@@ -292,7 +293,7 @@ async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
     const j: any = r ? await r.json().catch(() => null) : null;
     if (!j || !j.receipt) throw new Error(j && typeof j.error === "string" && /[\u0590-\u05FF]/.test(j.error) ? clean(j.error, 160) : "המסמך לא נרשם. לנסות שוב.");
     const rc = j.receipt;
-    return "נרשם " + clean(rc.rc_no, 12) + ": " + clean(rc.summary, 220) + " נשאר לצרף את הצילום עצמו (המקור חייב להישמר): https://www.zisoceramics.com/crm/receive.html?r=" + Number(rc.id);
+    return "נרשם " + clean(rc.rc_no, 12) + ": " + clean(rc.summary, 220) + (rc.status === "gap" || rc.status === "check" ? " לא הכל תואם: לומר לאיש הצוות מה בדיוק, ולשאול אותו על זה עכשיו." : "") + " נשאר לצרף את הצילום עצמו (המקור חייב להישמר): https://www.zisoceramics.com/crm/receive.html?r=" + Number(rc.id);
   }
   if (a.kind === "potold") {
     // an order already closed with the supplier outside the system: recorded only, nothing is sent
@@ -386,6 +387,18 @@ async function termSweep(me: Me) {
   const { data } = await admin.from("crm_mcp_cards").select("id,kind,act").eq("email", me.email).eq("kind", "pay").eq("state", "busy").gte("created_at", new Date(Date.now() - 86400000).toISOString()).limit(3);
   for (const c of data || []) if (c.act?.term_job) await termFinish(me, c, 0).catch(() => {});
 }
+// Aviv's iron rule (21.12.2026): "כל שקל יש לו כתובת. כל סחורה יש לה לקוח." crm-ask prepares money cards only with the full
+// picture; this is the second lock, so that a card from before the rule, or from any other path, is never run without it.
+const VAGUE_NAME = /^(ה?לקוח(ה|ות)?( מזדמן| מזדמנת| פרטי| כללי| חדש)?|מזדמן|מזדמנת|אנונימי|לא ידוע|בלי שם|אין שם)$/;
+function fullPicture(kind: string, d: any): string {
+  if (kind !== "pay" && kind !== "taking") return "";
+  const who = clean(kind === "pay" ? d.cust_name : d.payer_name, 60), what = clean(kind === "pay" ? (d.description || d.deal_no) : d.reason, 120), miss: string[] = [];
+  if (who.length < 2 || VAGUE_NAME.test(who)) miss.push("מי הלקוח");
+  if (what.length < 3) miss.push("עבור מה");
+  if (typeof d.goods_taken !== "boolean") miss.push("האם הלקוח לקח סחורה");
+  else if (d.goods_taken && !((Array.isArray(d.goods_items) && d.goods_items.length) || (Array.isArray(d.marks) && d.marks.length) || (kind === "pay" && d.deal_id && clean(d.goods, 20)))) miss.push("איזה פריט בדיוק נלקח");
+  return miss.length ? "הכרטיס לא שלם, ולכן לא בוצע ושום דבר לא חויב. חסר: " + miss.join(", ") + ". לשאול את איש הצוות על זה ולבקש שוב ב-ask_crm." : "";
+}
 async function confirmOne(me: Me, id: string, run: Run, via = ""): Promise<{ ok: boolean; msg: string }> {
   // one press only: the card moves from new to busy in one step, for its own person, within 24 hours
   const { data: c } = await admin.from("crm_mcp_cards").update({ state: "busy" }).eq("id", id).eq("email", me.email).eq("state", "new")
@@ -398,6 +411,8 @@ async function confirmOne(me: Me, id: string, run: Run, via = ""): Promise<{ ok:
     if (x && x.email !== me.email) { await refuse(me, "הכרטיס הזה הוכן לאיש צוות אחר.", { card: id }); return { ok: false, msg: "הכרטיס הזה הוכן לאיש צוות אחר." }; }
     return { ok: false, msg: x?.state === "done" ? "הכרטיס הזה כבר בוצע." : x ? "הכרטיס כבר לא בתוקף. לבקש שוב ב-ask_crm." : "לא מצאתי כרטיס כזה. לבקש שוב ב-ask_crm." };
   }
+  const hole = fullPicture(c.kind, c.act?.do || {});
+  if (hole) { await admin.from("crm_mcp_cards").update({ state: "refused", done_at: new Date().toISOString(), result: hole }).eq("id", c.id); await audit(me, "mcp_incomplete", { card: c.id, kind: c.kind }); return { ok: false, msg: hole }; }
   if (c.kind === "pay" && via === "terminal") return termStart(me, c);
   if (c.kind === "pay") { await admin.from("crm_mcp_cards").update({ state: "new" }).eq("id", c.id); return { ok: false, msg: "חיוב באשראי: למסוף בעסק מאשרים עם via terminal. קישור ללקוח מאשרים בלחיצה בצ׳אט של ה-CRM." }; }
   if (!IN_CLAUDE.has(c.kind)) {
