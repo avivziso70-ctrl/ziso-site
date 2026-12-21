@@ -1535,7 +1535,7 @@ function renderCard() {
   getPayLink().then(function (l) { if (!l && $('payBtn')) $('payBtn').classList.add('hidden'); });
   loadPays(card.tail9);
   $('payBtn').addEventListener('click', function () {
-    var phone = card.contact && card.contact.phone, owner = me.email.toLowerCase() === 'avivziso70@gmail.com';
+    var phone = card.contact && card.contact.phone, owner = ['avivziso70@gmail.com', 'avivziso@zisoceramics.com'].indexOf(me.email.toLowerCase()) >= 0;
     if (!owner && (!phone || tail9(phone) !== card.tail9)) { toast('אין שיחת וואטסאפ עם הלקוח הזה'); return; }
     var a = prompt('סכום לתשלום בש"ח, כולל מע"מ' + (payLink && payLink.link ? ' (לא חובה)' : '') + ':', debt > 0 ? String(Math.round(debt)) : ''); if (a === null) return;
     if (owner && a.trim() === 'בדיקה') { payTest(card.tail9); return; }

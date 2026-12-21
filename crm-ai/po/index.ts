@@ -58,6 +58,9 @@ const TEAM_CC = ["eilatziso50@gmail.com", "shirziso1605@gmail.com"]; // Aviv 15.
 // plus the supplier's own cc list (sp_suppliers.order_cc), e.g. Dior's sales agent Ilan Beni (Aviv 15.11)
 const MODEL = Deno.env.get("PO_MODEL") || "claude-haiku-5-5";
 const OWNER = "avivziso70@gmail.com";
+// The owner signs in with the work address; the old private one is accepted until the move is complete.
+const OWNERS = [OWNER, "avivziso@zisoceramics.com"];
+const isOwner = (e: unknown) => OWNERS.includes(String(e || "").trim().toLowerCase());
 const GRAPH = "https://graph.facebook.com/v23.0";
 const WA_TEMPLATE = "ziso_supplier_order";
 const WA_TEMPLATE_BODY = 'שלום {{1}}, זו הזמנת רכש {{2}} מזיסו קרמיקה:\n{{3}}\nסה"כ {{4}} לפני מע"מ.\nנא לאשר את ההזמנה בתשובה להודעה הזו, ולציין אם חסר פריט או שהמחיר השתנה.';
@@ -436,7 +439,7 @@ async function staffAction(req: Request, body: any) {
   if (body.action === "price_ask") { const out = await priceAsk(body, email, staff.name); return json(req, out, out.ok ? 200 : 400); }
 
   if (body.action === "wa_template") {
-    if (email !== OWNER) return json(req, { ok: false, error: "רק אביב" }, 403);
+    if (!isOwner(email)) return json(req, { ok: false, error: "רק אביב" }, 403);
     const cfg = await waCfg();
     if (!cfg?.token || !cfg?.waba_id) return json(req, { ok: false, error: "וואטסאפ לא מחובר" }, 503);
     const h = { authorization: `Bearer ${cfg.token}` };
