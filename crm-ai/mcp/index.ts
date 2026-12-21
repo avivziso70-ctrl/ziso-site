@@ -166,8 +166,12 @@ async function nudge(me: Me): Promise<string> {
     if (!L.length) return "";
     L.sort((x, y) => (y.stuck ? 1 : 0) - (x.stuck ? 1 : 0) || (Number(y.amount) || 0) - (Number(x.amount) || 0) || String(x.opened_at || "").localeCompare(String(y.opened_at || "")));
     const x = L[0];
-    await audit(me, "mcp_nudge", { kind: clean(x.kind, 30), ref: clean(x.ref, 40), open: L.length });
-    return "\n\n[פולו-אפ: מחכים לו " + L.length + " דברים פתוחים. הראשון: " + clean(x.label, 40) + ": " + clean(x.title, 160) + (Number(x.amount) > 0 ? " (₪" + Number(x.amount).toLocaleString("he-IL") + ")" : "") +
+    // content for the social networks is asked about every time, also when older things stand before it
+    // (Aviv 21.12.2026: "שיר אחראית על הקידום ברשתות. שהדואט שלה יקפיד להציק לה בנושא")
+    const soc = L.find((y) => y.kind === "social" && y !== x);
+    await audit(me, "mcp_nudge", { kind: clean(x.kind, 30), item: clean(x.item, 60), open: L.length, social: !!soc || x.kind === "social" });
+    return "\n\n[פולו-אפ: מחכים לו " + L.length + " דברים פתוחים. הראשון: " + clean(x.label, 40) + ": " + clean(x.title, 200) + (Number(x.amount) > 0 ? " (₪" + Number(x.amount).toLocaleString("he-IL") + ")" : "") +
+      (soc ? ". וגם " + clean(soc.label, 40) + ": " + clean(soc.title, 200) + " (להעלות דרך share_media)" : "") +
       ". אחרי שסיימתם את מה שביקש, לשאול אותו על זה שאלה אחת קצרה, ואת התשובה לרשום דרך ask_crm. לא לשאול כשלקוח עומד מולו.]";
   } catch (_) { return ""; }
 }
