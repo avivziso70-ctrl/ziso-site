@@ -159,9 +159,11 @@ function qn(n) { return Number(n).toLocaleString('he-IL', { maximumFractionDigit
 function fmtTime(t) { var d = new Date(t); return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
 var session = null, pages = [], busy = false, lastId = null, openPos = null, timer = null;
 var poId = Number(new URLSearchParams(location.search).get('po')) || null;
+/* ?r=<receipt>: the original of a document that was recorded from a staff member's Claude with no file yet */
+var attachId = Number(new URLSearchParams(location.search).get('r')) || null;
 
 var ST = { reading: ['grey', 'קורא את המסמך'], ok: ['green', 'תקין'], gap: ['orange', 'יש פער'], check: ['yellow', 'לבדוק'], failed: ['red', 'הקריאה נכשלה'] };
-var FLAGS = { sum_mismatch: 'סכום השורות לא מתאים לסה"כ שכתוב במסמך.', no_allocation: 'חשבונית מעל ₪5,000 בלי מספר הקצאה. לבדוק מול הספק לפני שמעבירים להנהלת החשבונות.',
+var FLAGS = { no_original: 'נרשם מתוך Claude בלי הצילום עצמו. לצלם את המסמך המקורי ולצרף.', sum_mismatch: 'סכום השורות לא מתאים לסה"כ שכתוב במסמך.', no_allocation: 'חשבונית מעל ₪5,000 בלי מספר הקצאה. לבדוק מול הספק לפני שמעבירים להנהלת החשבונות.',
   supplier_unknown: 'לא זיהיתי את הספק מתוך הרשימה שלנו.', hard_to_read: 'חלק מהשורות קשות לקריאה. כדאי לעבור עליהן מול הדף.' };
 function badge(r) {
   var s = ST[r.status] || ['grey', r.status];
@@ -475,12 +477,13 @@ $('go').addEventListener('click', function () {
   });
   Promise.all(ups).then(function (files) {
     $('msg').innerHTML = '<span class="spin" aria-hidden="true"></span> קורא את המסמך ובודק מול ההזמנה. זה לוקח עד דקה, לא לסגור.';
-    var body = { action: 'read', files: files }; if (poId) body.po_id = poId;
+    var body = attachId ? { action: 'attach', id: attachId, files: files } : { action: 'read', files: files }; if (poId && !attachId) body.po_id = poId;
     return call(body);
   }).then(function (j) {
     busy = false; $('go').disabled = false;
     if (!j.receipt) { say((j.error || 'לא הצליח') + '. הצילום נשמר, אפשר לנסות שוב.', 'err'); drawDraft(); loadList(); return; }
     pages.forEach(function (p) { if (p.thumb) URL.revokeObjectURL(p.thumb); }); pages = []; drawDraft();
+    if (attachId) { attachId = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
     say(''); showResult(j.receipt);
   }, function (e) {
     busy = false; $('go').disabled = false; drawDraft();
@@ -820,6 +823,7 @@ function startInv() {
     sups = rs[0].data || []; sups.forEach(function (s) { supName[s.id] = s.name; });
     (rs[1].data || []).forEach(function (s) { staffName[String(s.email).toLowerCase()] = s.name; });
     canApprove = rs[2].data === true;
+    if (attachId) say('מצלמים את המקור של מסמך שכבר נרשם. אחרי הצילום הוא נבדק שוב מול המקור.');
     if (location.hash === '#invoices') show('inv'); else loadInv();
   });
 }

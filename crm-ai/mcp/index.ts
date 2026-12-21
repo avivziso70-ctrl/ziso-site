@@ -144,7 +144,7 @@ async function refuse(me: Me, why: string, detail: Record<string, unknown> = {})
 const LIMITS = { ask: 150, act: 60, media: 30 }; // per person per Israel day
 // Business actions only. Money and anything that leaves the business (WhatsApp, a supplier order, a payment link, a refund)
 // still needs a human press: those cards go to the person's own CRM chat, where they press "אשר" themselves.
-const IN_CLAUDE = new Set(["customer", "order", "task", "doc", "note", "dlv", "dlvstep", "potold", "taking"]);
+const IN_CLAUDE = new Set(["customer", "order", "task", "doc", "note", "dlv", "dlvstep", "potold", "taking", "supdoc"]);
 const IN_CRM = new Set(["pay", "po", "dlvmsg", "share", "wadoc", "cancel"]);
 // what Claude reads to the person: short. Lines that only explain the process stay out; the warning is one line.
 const brief = (x: any) => {
@@ -285,6 +285,14 @@ async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
     await crmLog(u, "bot_taking", d.tail9 || null, { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null, via: "mcp" });
     const sum = "₪" + Number(d.amount).toLocaleString("he-IL") + " מ" + clean(d.payer_name, 40);
     return "נרשם: " + sum + (d.deal_no ? " על הזמנה " + d.deal_no : "") + ". " + (d.goods_taken ? "המשרד מוציא קבלה וחשבונית על מה שנלקח" : "המשרד מוציא את הקבלה") + ", והרישום נסגר לבד כשהמסמך יוצא.";
+  }
+  if (a.kind === "supdoc") {
+    // a supplier's document as the person's Claude read it: recorded and compared by crm-receive, with the person's sign-in
+    const r = await fetch(URL_ + "/functions/v1/crm-receive", { method: "POST", headers: { authorization: "Bearer " + me.jwt, "content-type": "application/json" }, body: JSON.stringify({ action: "told", told: d.told }) }).catch(() => null);
+    const j: any = r ? await r.json().catch(() => null) : null;
+    if (!j || !j.receipt) throw new Error(j && typeof j.error === "string" && /[\u0590-\u05FF]/.test(j.error) ? clean(j.error, 160) : "המסמך לא נרשם. לנסות שוב.");
+    const rc = j.receipt;
+    return "נרשם " + clean(rc.rc_no, 12) + ": " + clean(rc.summary, 220) + " נשאר לצרף את הצילום עצמו (המקור חייב להישמר): https://www.zisoceramics.com/crm/receive.html?r=" + Number(rc.id);
   }
   if (a.kind === "potold") {
     // an order already closed with the supplier outside the system: recorded only, nothing is sent
