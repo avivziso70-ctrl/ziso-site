@@ -171,7 +171,7 @@ grant execute on function public.crm_taking_mark_out(bigint, jsonb) to authentic
 -- What this database can do, for the screens: each one asks once when it starts and stays on its old path when the
 -- answer is missing (the page was published before the database was updated).
 create or replace function public.crm_caps() returns jsonb
-language sql stable set search_path to 'public' as $$ select jsonb_build_object('mark_out', 1, 'line_release', 2) $$;
+language sql stable set search_path to 'public' as $$ select jsonb_build_object('mark_out', 1, 'line_release', 2, 'safe_save', 1) $$;
 revoke all on function public.crm_caps() from public, anon;
 grant execute on function public.crm_caps() to authenticated, service_role;
 
