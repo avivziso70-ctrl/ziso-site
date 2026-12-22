@@ -158,7 +158,7 @@ function load() {
 var GROUPS = { money: 'כסף ומסמכים ללקוח', buy: 'ספקים וסחורה', dlv: 'הובלות והתקנות', check: 'לא מסתדר, צריך לבדוק' };
 /* the screen where each kind of open thing is closed (same map as the "today" screen) */
 var GO = { returns: ['returns.html', 'לפתוח החזרות'], kupa: ['kupa.html', 'לפתוח את הקופה'], prices: ['prices.html#orders', 'לפתוח הזמנות רכש'], receive: ['receive.html', 'לפתוח קליטת סחורה'], invoices: ['receive.html#invoices', 'לפתוח חשבוניות ספק'],
-  deal: ['order.html', 'לפתוח הזמנות'], delivery: ['delivery.html', 'לפתוח הובלות'], cheques: ['cheques.html', 'לפתוח צ׳קים'] };
+  deal: ['order.html', 'לפתוח הזמנות'], delivery: ['delivery.html', 'לפתוח הובלות'], cheques: ['cheques.html', 'לפתוח צ׳קים'], paper: ['paper.html', 'לצלם או לצרף'] };
 function ageText(i) { return i.days === 0 ? 'נפתח היום' : i.days === 1 ? 'פתוח מאתמול' : 'פתוח ' + i.days + ' ימים'; }
 function card(i) {
   var g = GO[i.link] || (i.tail9 ? ['index.html#card/' + encodeURIComponent(i.tail9), 'לפתוח את כרטיס הלקוח'] : null);
