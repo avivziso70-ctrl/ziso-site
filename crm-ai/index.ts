@@ -16,7 +16,7 @@ import webpush from "npm:web-push@3.6.7";
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
 // MODEL writes text people read (quote follow-up drafts, the weekly summary). TRIAGE_MODEL only sorts and scores.
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const TRIAGE_MODEL = Deno.env.get("TRIAGE_MODEL") || "claude-haiku-5-5";
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
@@ -149,11 +149,11 @@ async function draftQuote(client: Anthropic, q: any, who: string) {
   const m = q.tail9 ? await material(q.tail9) : { text: "", enough: false, msgCount: 0 };
   const head = `הצעת מחיר ${q.pq} מתאריך ${q.date} (לפני ${q.days} ימים), סטטוס בפריוריטי: ${q.status}. שם הלקוח: ${q.name || "לא ידוע"}.`;
   const res = await client.messages.create({
-    model: MODEL, max_tokens: 1024, system: QUOTE_SYSTEM,
+    model: MODEL, max_tokens: 4000, system: QUOTE_SYSTEM,
     output_config: { effort: "low", format: { type: "json_schema", schema: QUOTE_SCHEMA } },
     messages: [{ role: "user", content: head + "\n\n" + (m.text || "אין שיחה מתועדת עם הלקוח.") + "\n\nכתוב/י את הטיוטה." }],
   } as any);
-  if (res.stop_reason === "refusal") return { pq: q.pq, ok: false, error: "refusal" };
+  if (res.stop_reason !== "end_turn") return { pq: q.pq, ok: false, error: String(res.stop_reason) };
   let v: any;
   try { v = JSON.parse(res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("")); } catch { return { pq: q.pq, ok: false, error: "bad json" }; }
   const draft = scrub(String(v.draft || "")).replace(/₪\s?[\d,.]+|[\d,.]+\s?(₪|ש"ח|שקל)/g, "").trim();
@@ -206,10 +206,10 @@ async function weekly(client: Anthropic, who: string) {
   const intents = ai.map((a) => a.intent).filter(Boolean).slice(0, 40).map((s) => "- " + scrub(String(s).slice(0, 120)));
   const risks = ai.map((a) => a.risk).filter(Boolean).slice(0, 20).map((s) => "- " + scrub(String(s).slice(0, 160)));
   const res = await client.messages.create({
-    model: MODEL, max_tokens: 2048, system: WEEKLY_SYSTEM, output_config: { effort: "medium" },
+    model: MODEL, max_tokens: 6000, system: WEEKLY_SYSTEM, output_config: { effort: "medium" },
     messages: [{ role: "user", content: "מספרים:\n" + JSON.stringify(stats, null, 1) + "\n\nמה לקוחות חיפשו השבוע (מהניתוח האוטומטי):\n" + (intents.join("\n") || "אין") + "\n\nסיכונים שזוהו:\n" + (risks.join("\n") || "אין") + "\n\nכתוב/י את הסיכום השבועי." }],
   } as any);
-  if (res.stop_reason === "refusal") return { ok: false, error: "refusal" };
+  if (res.stop_reason !== "end_turn") return { ok: false, error: String(res.stop_reason) };
   const body = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
   if (!body) return { ok: false, error: "empty" };
   await admin.from("crm_insights").insert({ period_start: d0, period_end: today, body, stats, model: MODEL });

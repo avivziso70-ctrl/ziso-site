@@ -17,7 +17,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { Buffer } from "node:buffer";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("RECEIVE_MODEL") || "claude-opus-5-5";
+const MODEL = Deno.env.get("RECEIVE_MODEL") || "claude-opus-5-6";
 const BUCKET = "goods-receipts";
 const VAT = 1.18;
 const ALLOC_MIN = 5000; // invoices from this amount (before VAT) need a Tax Authority allocation number; a missing one is flagged for a human
@@ -210,17 +210,25 @@ async function fileBlock(f: Row) {
     : { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: b64 } };
 }
 
+// The model can stop without a usable answer (Opus 5.6: "schema_enforcement_failed"; any model: "refusal", "max_tokens"). A cut-off
+// answer is never parsed as if it were whole. A failed schema is asked once more, since the same request can succeed.
+async function askJson(ai: Anthropic, params: Row): Promise<any> {
+  for (let i = 0; ; i++) {
+    const m: any = await ai.messages.create(params as any);
+    if (m.stop_reason === "end_turn") return JSON.parse((m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join(""));
+    if (m.stop_reason !== "schema_enforcement_failed" || i > 0) throw new Error(`הקריאה לא הושלמה, לנסות שוב (${m.stop_reason})`);
+  }
+}
+
 export async function readDoc(blocks: unknown[], suppliers: Row[], orders: Row[]): Promise<Doc> {
   const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   const supTxt = suppliers.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
   const ordTxt = orders.length ? orders.map((o) => `${o.po_no} | supplier ${o.sup_idx} | sent ${String(o.sent_at || o.created_at).slice(0, 10)}\n` +
     (o.lines as Row[]).map((l, i) => `   ${i + 1}) ${l.sku ?? ""} ${l.desc ?? ""}${l.size ? " " + l.size : ""} x${l.qty}${l.unit ? " " + l.unit : ""}`).join("\n")).join("\n") : "(none)";
-  const m = await ai.messages.create({
+  const doc = await askJson(ai, {
     model: MODEL, max_tokens: 16000, system: SYS, output_config: { format: { type: "json_schema", schema: DOC_SCHEMA } },
     messages: [{ role: "user", content: [...blocks, { type: "text", text: `SUPPLIERS:\n${supTxt}\n\nOPEN ORDERS:\n${ordTxt}\n\nRead the document${blocks.length > 1 ? " (its pages are attached in order)" : ""} and answer with the JSON.` }] as any }],
-  });
-  const t = (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
-  const doc = JSON.parse(t) as Doc;
+  }) as Doc;
   doc.lines = Array.isArray(doc.lines) ? doc.lines.slice(0, 200) : [];
   return doc;
 }
@@ -251,12 +259,10 @@ type SheetLine = { n: string; sku: string | null; descr: string; unit: string | 
 export async function readGoods(blocks: unknown[], sheet: SheetLine[]) {
   const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   const txt = sheet.map((l) => `${l.n} | ${l.sku ?? "-"} | ${l.descr} | document quantity: ${l.doc_qty ?? "not readable"}${l.unit ? " " + l.unit : ""}`).join("\n");
-  const m = await ai.messages.create({
-    model: MODEL, max_tokens: 4000, system: GOODS_SYS, output_config: { format: { type: "json_schema", schema: GOODS_SCHEMA } },
+  const out = await askJson(ai, {
+    model: MODEL, max_tokens: 8000, system: GOODS_SYS, output_config: { format: { type: "json_schema", schema: GOODS_SCHEMA } },
     messages: [{ role: "user", content: [...blocks, { type: "text", text: `LINES:\n${txt}\n\nLook at the photo${blocks.length > 1 ? "s" : ""} of the goods and answer with the JSON.` }] as any }],
-  } as any);
-  const t = (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
-  const out = JSON.parse(t) as { usable: boolean; lines: Row[]; unlisted: Row[]; note: string | null };
+  }) as { usable: boolean; lines: Row[]; unlisted: Row[]; note: string | null };
   const known = new Set(sheet.map((l) => l.n));
   // only lines of the sheet, each once; a line the model skipped is "unclear", never "seen"
   const seen = new Map<string, Row>();

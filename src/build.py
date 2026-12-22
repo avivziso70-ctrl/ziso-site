@@ -269,7 +269,7 @@ def head(title, desc, canon, schemas):
 # Legal pages required or expected in Israel: accessibility statement (תקנות שוויון זכויות לאנשים עם מוגבלות, התאמות נגישות לשירות, תקן 5568 / WCAG 2.0 AA),
 # privacy policy incl. cookies (חוק הגנת הפרטיות ותיקון 13), terms of use. Written in content; edit here.
 A11Y_DATE = "7 באוקטובר 2026"
-PRIVACY_DATE = "3 בנובמבר 2026"
+PRIVACY_DATE = "22 בדצמבר 2026"
 LEGAL_PAGES = [
   ("accessibility.html", "הצהרת נגישות", "הצהרת הנגישות של אתר זיסו קרמיקה: רמת הנגישות, ההתאמות שבוצעו, פרטי רכז הנגישות ודרכי פנייה.", "הצהרת נגישות",
    "אנחנו רואים בנגישות חלק מהשירות, באולם ובאתר. העמוד מפרט מה נעשה באתר, איך משתמשים בכלי הנגישות ולמי פונים אם משהו לא עובד.", '''
@@ -311,7 +311,8 @@ LEGAL_PAGES = [
 <li><b>דיוור שיווקי.</b> לא נשלח אליכם הודעות פרסומת בלי הסכמה מפורשת, בהתאם לסעיף 30א לחוק התקשורת (בזק ושידורים). בכל הודעה כזו תהיה דרך פשוטה להסרה.</li>
 </ul>
 <h2>מי מקבל את המידע</h2>
-<p>המידע נשמר אצלנו ואצל ספקי השירות שמפעילים את המערכות שלנו: Google (Workspace, Drive), Meta (WhatsApp), Anthropic (הצ'אט באתר), Supabase (אחסון פניות וצ'אט), ספקית תוכנת ניהול העסק, וחברת הסליקה כשמבצעים תשלום. חלק מספקים אלה שומרים מידע מחוץ לישראל, במדינות עם רמת הגנה מוכרת. אנחנו לא מוכרים ולא מעבירים מידע לצדדים שלישיים לצורכי שיווק. נמסור מידע אם נידרש לכך לפי דין או כדי לממש זכויות משפטיות.</p>
+<p>המידע נשמר אצלנו ואצל ספקי השירות שמפעילים את המערכות שלנו: Google (Workspace, Drive), Meta (WhatsApp), Anthropic (הצ'אט באתר, הודעות וואטסאפ וקריאת מסמכים), Supabase (אחסון פניות וצ'אט), ספקית תוכנת ניהול העסק, וחברת הסליקה כשמבצעים תשלום. חלק מספקים אלה שומרים מידע מחוץ לישראל, במדינות עם רמת הגנה מוכרת. אנחנו לא מוכרים ולא מעבירים מידע לצדדים שלישיים לצורכי שיווק. נמסור מידע אם נידרש לכך לפי דין או כדי לממש זכויות משפטיות.</p>
+<p><b>קריאת מסמכים בעזרת בינה מלאכותית.</b> צילומים של צ'קים שמסרתם, אסמכתאות תשלום ששלחתם ומסמכי ספקים (חשבוניות ותעודות משלוח) עשויים לעבור לעיבוד אצל Anthropic (ארה"ב), כדי לקרוא מהם פרטים כמו שם, סכום, תאריך ומספר חשבון ולרשום אותם נכון. לפי תנאיה, Anthropic אינה משתמשת בתוכן לאימון מודלים. חלק מהתוכן נשמר אצלה 30 יום לפחות לצורכי בטיחות ואז נמחק, אלא אם נדרשת שמירה ארוכה יותר בשל בדיקת בטיחות או חובה חוקית.</p>
 <h2>כמה זמן שומרים</h2>
 <p>פניות שלא הבשילו לעסקה נשמרות עד שנתיים. מסמכי עסקה (הזמנות, חשבוניות, קבלות) נשמרים לפי חובות הדיווח והנהלת החשבונות (שבע שנים לפחות).</p>
 <h2>הזכויות שלכם</h2>
@@ -328,7 +329,7 @@ LEGAL_PAGES = [
 <p>נעדכן את המדיניות כשיהיה צורך, ותאריך העדכון יופיע כאן. עודכן לאחרונה ב-%s.</p>
 <section class="en" lang="en" dir="ltr">
 <h2>Privacy Policy (English summary, WhatsApp)</h2>
-<p>This section describes how ZISO CERAMICS LTD (company no. %s), Otzma 5, Tirat Carmel, Israel ("Ziso Ceramics", "we") handles information when customers contact us on WhatsApp and when we use our WhatsApp Business integration (Meta app "Ziso Ceramics"). Last updated: November 3, 2026.</p>
+<p>This section describes how ZISO CERAMICS LTD (company no. %s), Otzma 5, Tirat Carmel, Israel ("Ziso Ceramics", "we") handles information when customers contact us on WhatsApp and when we use our WhatsApp Business integration (Meta app "Ziso Ceramics"). Last updated: December 22, 2026.</p>
 <h3>What we collect</h3>
 <p>Messages you send to our WhatsApp business number and our replies, your phone number and WhatsApp profile name, and order details you share with us (for example product choices, quantities and delivery address).</p>
 <h3>Why we use it</h3>
@@ -336,6 +337,7 @@ LEGAL_PAGES = [
 <h3>Where it is stored</h3>
 <p>Messages are received through the WhatsApp Business Platform (Meta) and stored in Ziso Ceramics' own business accounts (Google Workspace / Google Drive and our business software), accessible only to Ziso Ceramics staff. Some WhatsApp messages may be answered by "Ziso's assistant", an automated AI assistant (not a human) that identifies itself as such; you can ask for a staff member at any time. In that case message content is processed by our language-model provider, Anthropic (USA), which under its terms does not use it to train models. The same applies to photos you send on WhatsApp: the assistant looks at them in order to respond, and they are passed to that provider for processing. Please avoid sending photos that show people or personal details. WhatsApp conversations with the business are kept in our database (Supabase) as business records, just as they are kept in the business's WhatsApp app, and you can ask us to delete them at any time via our data deletion page. AI tools may also summarize conversations for staff. Please do not send sensitive information over WhatsApp.</p>
 <h3>Sharing</h3>
+<p>Photos of cheques you give us, payment confirmations you send us and supplier documents may also be processed by Anthropic (USA) to read details such as name, amount, date and account number. Under its terms Anthropic does not use this content to train models. Some of it is kept there for at least 30 days for safety purposes and then deleted, unless a safety review or the law requires longer.</p>
 <p>We share information only with service providers that run our systems for us (Meta/WhatsApp, Google, Anthropic, Supabase, our hosting provider, our ERP), or when required by law.</p>
 <h3>Retention</h3>
 <p>We keep conversation records for as long as needed to serve you and to meet legal and accounting obligations, and then delete them.</p>

@@ -9,7 +9,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { Buffer } from "node:buffer";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("CHEQUE_MODEL") || Deno.env.get("RECEIVE_MODEL") || "claude-opus-5-5";
+const MODEL = Deno.env.get("CHEQUE_MODEL") || Deno.env.get("RECEIVE_MODEL") || "claude-opus-5-6";
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
@@ -78,10 +78,14 @@ Deno.serve(async (req) => {
     if (buf.length < 1000) return json(req, { ok: false, error: "קובץ לא תקין" }, 400);
     if (buf.length > 4.5e6) return json(req, { ok: false, error: "הצילום גדול מדי" }, 400);
     const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
-    const m = await ai.messages.create({
-      model: MODEL, max_tokens: 4000, system: SYS, output_config: { format: { type: "json_schema", schema: SCHEMA } },
+    const ask = () => ai.messages.create({
+      model: MODEL, max_tokens: 8000, system: SYS, output_config: { format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: buf.toString("base64") } }, { type: "text", text: `Today is ${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" })}. Read the cheque and answer with the JSON.` }] as any }],
-    } as any);
+    } as any) as Promise<any>;
+    // Opus 5.6 can stop without an answer that fits the schema: asked once more. Anything but a finished answer is never parsed.
+    let m = await ask();
+    if (m.stop_reason === "schema_enforcement_failed") m = await ask();
+    if (m.stop_reason !== "end_turn") throw new Error(`לא הושלמה, לנסות שוב (${m.stop_reason})`);
     const t = (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
     const ch = JSON.parse(t);
     const unclear = new Set<string>(Array.isArray(ch.unclear) ? ch.unclear : []);

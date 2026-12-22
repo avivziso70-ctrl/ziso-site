@@ -17,7 +17,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.90.0";
 
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const MAX_NEW = 8, MAX_CHARS = 60000, WHO = "whatsapp";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const scrub = (s: string) => String(s || "").replace(/(\+?972|0)[\s-]?\d{1,2}[\s-]?\d{3}[\s-]?\d{4}/g, "[טלפון]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[אימייל]").replace(/\b\d{8,9}\b/g, "[מספר]");
@@ -109,11 +109,11 @@ async function learn(dry: boolean) {
   }
   const client = new Anthropic();
   const res = await client.messages.create({
-    model: MODEL, max_tokens: 6000, system: SYSTEM,
+    model: MODEL, max_tokens: 10000, system: SYSTEM,
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: "עובדות שכבר שמורות (לא לחזור עליהן):\n" + (known.slice(0, 150).map((f) => "- " + f).join("\n") || "(אין עדיין)") + "\n\nההתכתבויות מאז " + dayIL(since) + ":\n\n" + text + "\nהחזר/י את העובדות החדשות, או רשימה ריקה." }],
   } as any);
-  if (res.stop_reason === "refusal") return { ok: false, error: "refusal" };
+  if (res.stop_reason !== "end_turn") return { ok: false, error: String(res.stop_reason) };
   let v: any; try { v = JSON.parse(res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("")); } catch { return { ok: false, error: "bad json" }; }
   const seen = new Set(known.map(key)), stamp = " (מוואטסאפ " + dayIL(new Date().toISOString()) + ")";
   const facts: string[] = [], dropped: string[] = [];
