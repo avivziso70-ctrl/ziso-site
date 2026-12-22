@@ -452,7 +452,7 @@ var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
 // No cross-tab auth lock: on a phone the installed CRM app can hold that lock while frozen in the background,
 // and then every call here waits forever (sign-in accepted by the server, page never moves on).
-var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } , global: { headers: { 'X-Client-Info': 'ziso-crm/kupa' } } });
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };

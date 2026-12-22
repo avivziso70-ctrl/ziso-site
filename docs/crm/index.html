@@ -794,7 +794,7 @@ function outreachText(o) {
     'ומכירים מישהו שמשפץ? תעבירו לו את זה: פגישת עיצוב חינם עם המעצבות שלנו, https://www.zisoceramics.com/pegisha.html\n' +
     '(לא רוצים הודעות כאלה? כתבו "הסר")\nאילת / שיר';
 }
-var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } , global: { headers: { 'X-Client-Info': 'ziso-crm/index' } } });
 var me = null, staff = [], convs = [], filter = 'waiting', cur = null, curTail = null, card = null, timer = null, mediaUrls = {};
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };

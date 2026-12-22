@@ -228,7 +228,8 @@ async function askCrm(me: Me, a: any) {
 }
 
 /* ---------- confirm_action: the CRM page's askDo (src/crm/index.html), on the server, with the person's own sign-in ---------- */
-const userDb = (me: Me) => createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: "Bearer " + me.jwt } }, auth: { autoRefreshToken: false, persistSession: false } });
+// The change journal (crm_journal.sql) reads these: the person is the one signed in; the headers only add "through their Claude" and the approved card.
+const userDb = (me: Me, card?: string) => createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: "Bearer " + me.jwt, "X-Client-Info": "ziso-crm/connector", "x-crm-agent": "crm-mcp", ...(card ? { "x-crm-card": String(card) } : {}) } }, auth: { autoRefreshToken: false, persistSession: false } });
 const crmLog = (u: any, action: string, tail9: string | null, detail: Record<string, unknown>) => u.rpc("crm_log", { p_action: action, p_tail9: tail9, p_detail: detail }).then(() => {}, () => {});
 const dlvErr = (e: any) => { const m = String(e?.message || e || ""), i = m.indexOf(": "); return /^DLV/.test(m) && i > 0 ? m.slice(i + 2) : "לא נשמר. לנסות שוב"; };
 async function ensureCust(u: any, me: Me, d: any) {
@@ -236,9 +237,9 @@ async function ensureCust(u: any, me: Me, d: any) {
   const r = await u.from("crm_customers").insert({ tail9: d.tail9, name: d.cust_name || d.payer_name || null, city: d.city || null, priority_cust_no: d.cust_no || null, created_by: me.email, updated_by: me.email });
   if (r.error && r.error.code !== "23505") throw r.error;
 }
-type Run = { deal?: { id: number; deal_no: string } };
+type Run = { deal?: { id: number; deal_no: string }; card?: string };
 async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
-  const u = userDb(me), d = a.do || {};
+  const u = userDb(me, run.card), d = a.do || {};
   if (a.kind === "taking" && !d.deal_id && run.deal) { d.deal_id = run.deal.id; d.deal_no = run.deal.deal_no; }
   if (a.kind === "task" || a.kind === "doc") {
     await ensureCust(u, me, d);
@@ -348,7 +349,7 @@ async function termTz(me: Me, u: any, amount: number, at: number): Promise<{ tz_
   return null;
 }
 async function termFinish(me: Me, c: any, waitMs: number): Promise<{ ok: boolean; msg: string }> {
-  const u = userDb(me), d = c.act?.do || {}, jobId = Number(c.act?.term_job), end = Date.now() + waitMs;
+  const u = userDb(me, c.id), d = c.act?.do || {}, jobId = Number(c.act?.term_job), end = Date.now() + waitMs;
   const close = async (state: string, msg: string, ok: boolean) => { await admin.from("crm_mcp_cards").update({ state, result: msg.slice(0, 500), done_at: new Date().toISOString() }).eq("id", c.id).eq("state", "busy"); return { ok, msg }; };
   for (;;) {
     const r = await u.rpc("crm_terminal_job", { p_id: jobId });
@@ -392,7 +393,7 @@ async function termFinish(me: Me, c: any, waitMs: number): Promise<{ ok: boolean
   }
 }
 async function termStart(me: Me, c: any): Promise<{ ok: boolean; msg: string }> {
-  const u = userDb(me), d = c.act?.do || {}, amount = Math.round(Number(d.amount) * 100) / 100;
+  const u = userDb(me, c.id), d = c.act?.do || {}, amount = Math.round(Number(d.amount) * 100) / 100;
   const back = async (msg: string) => { await admin.from("crm_mcp_cards").update({ state: "new" }).eq("id", c.id).eq("state", "busy"); return { ok: false, msg }; };
   if (!(amount > 0)) return back("חסר סכום לחיוב.");
   const st = await u.rpc("crm_terminal_state");
@@ -519,6 +520,7 @@ async function confirmOne(me: Me, id: string, run: Run, via = ""): Promise<{ ok:
     return { ok: false, msg: "את זה מאשרים רק בלחיצה בצ׳אט של ה-CRM." };
   }
   let msg = "", ok = true;
+  run.card = c.id;
   try { msg = await runAct(me, c.act, run); } catch (e) { ok = false; const m = String((e as any)?.message || e || ""); msg = /[\u0590-\u05FF]/.test(m) && !/[A-Za-z]{4,}/.test(m) ? m : "לא נשמר. לבדוק את הפרטים ולנסות שוב."; }
   await admin.from("crm_mcp_cards").update({ state: ok ? "done" : "fail", result: msg.slice(0, 500), done_at: new Date().toISOString() }).eq("id", c.id);
   await audit(me, "mcp_confirm", { card: c.id, kind: c.kind, ok }, (c.act?.do?.tail9 as string) || null);
