@@ -792,18 +792,18 @@ const VAGUE_WHAT = /^((תשלום|חיוב|מקדמה|קבלה)( באשראי| �
 const vagueWhat = (s: string) => bare(s).length < 3 || VAGUE_WHAT.test(bare(s));
 const ASK_WHO = "חסר מי הלקוח. כל שקל צריך כתובת: לשאול את איש הצוות שאלה אחת קצרה, מי הלקוח (שם מלא; אם הוא כבר במערכת, find_customer). לא לרשום על \"לקוח מזדמן\".";
 const ASK_WHAT = "חסר עבור מה התשלום. לשאול את איש הצוות שאלה אחת קצרה: על מה זה (מספר הזמנה, או במילים מה נקנה או על מה המקדמה). \"על חשבון\" בלי לומר של מה לא מספיק.";
-function goodsOf(a: any, deal: any): { err?: string; taken: boolean; goods: string | null; marks: { lid: string; qty: number }[]; value: number | null } {
+function goodsOf(a: any, deal: any): { err?: string; taken: boolean; goods: string | null; marks: { lid: string; qty: number; name?: string }[]; value: number | null } {
   if (typeof a.goods_taken !== "boolean") {
     const open = dealOpenLines(deal);
     return { taken: false, goods: null, marks: [], value: null, err: "לפני שמכינים: לשאול את איש הצוות אם הלקוח לקח סחורה היום, ומה בדיוק (כן/לא; אם כן, אילו פריטים וכמה)." + (open.length ? ` בהזמנה ${deal.deal_no} עוד לא נמסרו: ${open.slice(0, 15).map((x) => `${x.n}) ${cut(x.l.desc, 40)}${x.l.size ? " " + cut(x.l.size, 14) : ""} × ${left(x.l)}`).join("; ")}. את מה שנלקח מהרשימה להעביר ב-taken לפי המספר.` : "") };
   }
   if (!a.goods_taken) return { taken: false, goods: null, marks: [], value: null };
-  const parts: string[] = [], marks: { lid: string; qty: number }[] = []; let value = 0, known = true;
+  const parts: string[] = [], marks: { lid: string; qty: number; name?: string }[] = []; let value = 0, known = true;
   for (const t of (Array.isArray(a.taken) ? a.taken.slice(0, 30) : [])) {
     const l = ((deal?.lines || []) as any[])[Number(t?.n) - 1], qty = Number(t?.qty);
     if (!l) return { taken: true, goods: null, marks: [], value: null, err: `שורה ${t?.n} לא קיימת בהזמנה.` };
     if (!(qty > 0) || qty > left(l)) return { taken: true, goods: null, marks: [], value: null, err: `"${cut(l.desc, 30)}": נשארו למסירה ${left(l)}, אי אפשר לרשום ${t?.qty}. לבדוק עם איש הצוות.` };
-    parts.push(`${qty} × ${cut(l.desc, 50)}${l.size ? " " + cut(l.size, 14) : ""}`); if (l.lid) marks.push({ lid: l.lid, qty }); value += qty * (Number(l.sell) || 0);
+    parts.push(`${qty} × ${cut(l.desc, 50)}${l.size ? " " + cut(l.size, 14) : ""}`); if (l.lid) marks.push({ lid: l.lid, qty, name: cut(`${l.desc || ""}${l.size ? " " + l.size : ""}`, 80) }); value += qty * (Number(l.sell) || 0);
   }
   const itemsText = clean(a.items_text, 700); if (itemsText) { parts.push(itemsText); known = false; }
   const free = clean(a.goods, 300);
@@ -827,20 +827,29 @@ async function goodsItems(a: any): Promise<{ err?: string; items: { item_id: num
   return { items, text: items.map((x) => `${x.qty} × ${x.name}`).join(", ") };
 }
 const withItems = (a: any, gi: { text: string }) => ({ ...a, items_text: gi.text || "" });
+// What was taken, as it is saved on the till record: a line of the order by its line id (lid), so that what left can be
+// compared with what was invoiced on that very line; an item outside the order by its item card.
+const takenItems = (g: { taken: boolean; marks: { lid: string; qty: number; name?: string }[] }, gi: { items: any[] }) => {
+  const all = g.taken ? [...g.marks.map((m) => ({ lid: m.lid, name: m.name || "", qty: m.qty })), ...gi.items] : [];
+  return all.length ? all : null;
+};
 // The document that follows the money, from a staff member's own Claude (Aviv 21.12.2026: "כל הדפים החשבונאיים... שלא צריך
 // לבקש אישור. אם אמרו לך תוציא קבלה בסאמיט"; and if something later does not add up it is surfaced, "תמיד אפשר לבטל"). No goods
 // = a receipt. Goods = their lines, each with a price: one invoice-receipt when they equal the money, otherwise a receipt for
 // the money and a tax invoice for exactly what was taken. A price is never guessed: outside an order it is what the person
 // said, and only a single item bought with no order takes the amount paid (the card says so).
-type DocPlan = { kind: "receipt" } | { kind: "invoice_receipt" | "split"; lines: { name: string; qty: number; unit_price: number; item_id?: number }[]; goods_total: number };
+// A document line that comes from a line of an order carries its key, line_key = "<deal_no>:<lid>". The books keep it with
+// the document (it is never sent to SUMIT or printed), and that is how "invoiced on this line" is known.
+type DocLine = { name: string; qty: number; unit_price: number; item_id?: number; line_key?: string };
+type DocPlan = { kind: "receipt" } | { kind: "invoice_receipt" | "split"; lines: DocLine[]; goods_total: number };
 function docPlan(a: any, deal: any, items: { item_id: number; name: string; qty: number; price?: number }[], taken: boolean, amount: number): { err?: string; doc?: DocPlan; show?: string } {
   if (!taken) return { doc: { kind: "receipt" }, show: "קבלה" };
-  const lines: { name: string; qty: number; unit_price: number; item_id?: number }[] = [];
+  const lines: DocLine[] = [];
   for (const t of (Array.isArray(a.taken) ? a.taken.slice(0, 30) : [])) {
     const l = ((deal?.lines || []) as any[])[Number(t?.n) - 1]; if (!l) continue;
     const up = Math.round((Number(l.sell) || 0) * 100) / 100;
     if (!(up > 0)) return { err: `לשורה "${cut(l.desc, 40)}" בהזמנה אין מחיר, ובלי מחיר אין חשבונית. לשאול את איש הצוות כמה היא עולה ולעדכן את ההזמנה קודם.` };
-    lines.push({ name: cut(`${l.desc || ""}${l.size ? " " + l.size : ""}`, 120), qty: Number(t.qty), unit_price: up });
+    lines.push({ name: cut(`${l.desc || ""}${l.size ? " " + l.size : ""}`, 120), qty: Number(t.qty), unit_price: up, ...(deal?.deal_no && l.lid ? { line_key: `${deal.deal_no}:${l.lid}` } : {}) });
   }
   const alone = items.length === 1 && !lines.length && !deal;
   for (const it of items) {
@@ -924,8 +933,8 @@ async function suggestPay(R: Refs, a: any, C: Ctx) {
   lines.push(g.taken ? (easy ? "לקח סחורה: " + g.goods : docLine(g, amount)) : "הלקוח לא לקח סחורה היום.");
   if (easy) lines.push(docShow(plan, a.print_copy === true));
   else if (deal && !g.taken) lines.push("כשהתשלום מאושר הוא נרשם בהזמנה לבד, והמשרד מקבל משימה להוציא קבלה.");
-  return addAct(C, { kind: "pay", title: "חיוב באשראי: " + cut(who, 40), lines, ...(warn ? { warn } : {}), do: { tail9, cust_name: who, ...(termOnly ? { terminal_only: true } : {}), amount, description, payments, deal_id: deal?.id || null, deal_no: deal?.deal_no || null, goods_taken: g.taken, goods: g.goods, goods_items: g.taken && gi.items.length ? gi.items : null,
-    ...(easy ? { marks: g.marks, doc: plan.doc, print_copy: a.print_copy === true } : {}) } });
+  return addAct(C, { kind: "pay", title: "חיוב באשראי: " + cut(who, 40), lines, ...(warn ? { warn } : {}), do: { tail9, cust_name: who, ...(termOnly ? { terminal_only: true } : {}), amount, description, payments, deal_id: deal?.id || null, deal_no: deal?.deal_no || null, goods_taken: g.taken, goods: g.goods, goods_items: takenItems(g, gi), marks: g.marks,
+    ...(easy ? { doc: plan.doc, print_copy: a.print_copy === true } : {}) } });
 }
 async function suggestDoc(R: Refs, a: any, C: Ctx) {
   const kind = a.kind === "quote" ? "quote" : "invoice", kindName = kind === "quote" ? "הצעת מחיר" : "חשבונית מס";
@@ -1148,7 +1157,7 @@ async function suggestPayment(R: Refs, a: any, C: Ctx) {
   if (g.value != null && g.value > amount + paid + 1 && deal) warns.push(`הסחורה שנלקחה שווה ${nis2(g.value)}, יותר ממה ששולם עד עכשיו`);
   show.push(easy ? docShow(plan, a.print_copy === true) : "אחרי האישור: המשרד מקבל את המשימה, והרישום נסגר לבד כשהמסמך מופיע בפריוריטי.");
   return addAct(C, { kind: "taking", title: "קבלת תשלום מ" + cut(payer, 40), lines: show, ...(warns.length ? { warn: warns.join(" · ") } : {}),
-    do: { deal_id: deal?.id || null, deal_no: deal?.deal_no || null, amount, method, payer_name: payer, tail9, reason, goods_taken: goodsTaken, goods: goodsTaken ? goods : null, goods_items: goodsTaken && gi.items.length ? gi.items : null, payments, marks: g.marks, ...(easy ? { doc: plan.doc, print_copy: a.print_copy === true } : {}) } });
+    do: { deal_id: deal?.id || null, deal_no: deal?.deal_no || null, amount, method, payer_name: payer, tail9, reason, goods_taken: goodsTaken, goods: goodsTaken ? goods : null, goods_items: takenItems(g, gi), payments, marks: g.marks, ...(easy ? { doc: plan.doc, print_copy: a.print_copy === true } : {}) } });
 }
 
 // Purchase order from the chat (Aviv 30.11.2026: "הזמנות רכש, זה כל מה שלמדנו עד עכשיו פשוט בתוך ממשק הצ'אט"). The card is the
