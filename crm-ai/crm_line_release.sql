@@ -132,10 +132,16 @@ grant execute on function public.crm_deal_release(bigint) to authenticated, serv
 -- (goods_items entries that carry a lid); p_marks is read only for a row saved without them (a card made before the line
 -- key was kept on the row). Runs with the caller's own rights: whoever may edit an order today, nobody else.
 alter table public.crm_takings add column if not exists marked_at timestamptz;   -- when its goods were written on the order's lines
+-- What the row said left and could NOT be written on a line (the line is not on the order any more, a quantity that is
+-- not a number): kept here as it was said, and open for a person until closed with a word on what was done.
+alter table public.crm_takings add column if not exists mark_miss jsonb;
+alter table public.crm_takings add column if not exists mark_miss_done_at timestamptz;
+alter table public.crm_takings add column if not exists mark_miss_done_by text;
+alter table public.crm_takings add column if not exists mark_miss_note text;
 
 create or replace function public.crm_taking_mark_out(p_taking bigint, p_marks jsonb default null) returns jsonb
 language plpgsql set search_path to 'public' as $function$
-declare t crm_takings; v_lines jsonb; src jsonb; new_lines jsonb; hit int; ts timestamptz := now();
+declare t crm_takings; v_lines jsonb; src jsonb; new_lines jsonb; hit int; miss jsonb; over jsonb; ts timestamptz := now();
 begin
   if public.crm_me() is null and coalesce(auth.role(), '') <> 'service_role' then raise exception 'not allowed' using errcode = '42501'; end if;
   select * into t from crm_takings where id = p_taking for update;
@@ -147,6 +153,14 @@ begin
   if src is null then return jsonb_build_object('ok', false, 'why', 'no_lines'); end if;
   select d.lines into v_lines from crm_deals d where d.id = t.deal_id for update;
   if v_lines is null or jsonb_typeof(v_lines) <> 'array' then return jsonb_build_object('ok', false, 'why', 'no_deal'); end if;
+  -- every entry that names a line must land on a line. One that cannot (no such line on the order now, a quantity that is
+  -- not a positive number) is never dropped quietly: it is kept on the row, as it was said, with the reason.
+  select jsonb_agg(g || jsonb_build_object('why', case when (g ->> 'qty') ~ '^[0-9]+(\.[0-9]+)?$' and (g ->> 'qty')::numeric > 0 then 'no_line' else 'bad_qty' end))
+    into miss
+    from jsonb_array_elements(src) g
+   where g ->> 'lid' is not null
+     and (not ((g ->> 'qty') ~ '^[0-9]+(\.[0-9]+)?$' and (g ->> 'qty')::numeric > 0)
+          or not exists (select 1 from jsonb_array_elements(v_lines) l where l ->> 'lid' = g ->> 'lid'));
   with m as (
     select g ->> 'lid' lid, sum((g ->> 'qty')::numeric) q from jsonb_array_elements(src) g
     where g ->> 'lid' is not null and (g ->> 'qty') ~ '^[0-9]+(\.[0-9]+)?$' and (g ->> 'qty')::numeric > 0 group by 1),
@@ -158,20 +172,81 @@ begin
   select jsonb_agg(case when l.q is null then l.j
                         else l.j || jsonb_build_object('delivered_qty', l.was + l.q)
                              || case when l.was + l.q >= l.qty then jsonb_build_object('delivered_at', ts) else '{}'::jsonb end end order by l.ord),
-         count(l.q)
-    into new_lines, hit from l;
-  if coalesce(hit, 0) = 0 then return jsonb_build_object('ok', false, 'why', 'no_match'); end if;
+         count(l.q),
+         -- more left than the line holds: written as it was said (what left, left), and told to the caller; the open
+         -- item for it comes from the line itself (crm_mark_loops), until the order or the quantity is put right
+         jsonb_agg(jsonb_build_object('lid', l.j ->> 'lid', 'desc', l.j ->> 'desc', 'qty', l.qty, 'out', l.was + l.q)) filter (where l.q is not null and l.was + l.q > l.qty)
+    into new_lines, hit, over from l;
+  if coalesce(hit, 0) = 0 then
+    update crm_takings set mark_miss = miss where id = t.id and miss is not null;   -- nothing could be written: the row says why, and stays open
+    return jsonb_build_object('ok', false, 'why', 'no_match', 'missed', coalesce(jsonb_array_length(miss), 0));
+  end if;
   update crm_deals set lines = new_lines, updated_at = ts where id = t.deal_id;
-  update crm_takings set marked_at = ts where id = t.id;
-  return jsonb_build_object('ok', true, 'lines', hit);
+  update crm_takings set marked_at = ts, mark_miss = miss where id = t.id;
+  return jsonb_build_object('ok', true, 'lines', hit, 'missed', coalesce(jsonb_array_length(miss), 0), 'over', coalesce(over, '[]'::jsonb));
 end $function$;
 revoke all on function public.crm_taking_mark_out(bigint, jsonb) from public, anon;
 grant execute on function public.crm_taking_mark_out(bigint, jsonb) to authenticated, service_role;
 
+-- A person looked at what could not be written on a line and says what was done about it. The entries stay on the row.
+create or replace function public.crm_taking_miss_close(p_taking bigint, p_note text) returns jsonb
+language plpgsql security definer set search_path to 'public' as $function$
+declare me text := public.crm_me(); t crm_takings; note text := left(btrim(coalesce(p_note, '')), 300);
+begin
+  if me is null then raise exception 'not allowed' using errcode = '42501'; end if;
+  select * into t from crm_takings where id = p_taking for update;
+  if t.id is null or t.mark_miss is null then return jsonb_build_object('ok', false, 'error', 'אין מה לסגור ברישום הזה'); end if;
+  if t.mark_miss_done_at is not null then return jsonb_build_object('ok', true, 'already', true); end if;
+  if length(note) < 3 then return jsonb_build_object('ok', false, 'error', 'לכתוב בכמה מילים מה נעשה'); end if;
+  update crm_takings set mark_miss_done_at = now(), mark_miss_done_by = me, mark_miss_note = note where id = t.id;
+  insert into crm_audit (who, action, tail9, detail) values (me, 'mark_miss_close', t.tail9, jsonb_build_object('taking_id', t.id, 'deal_id', t.deal_id, 'miss', t.mark_miss, 'note', note));
+  return jsonb_build_object('ok', true);
+end $function$;
+revoke all on function public.crm_taking_miss_close(bigint, text) from public, anon;
+grant execute on function public.crm_taking_miss_close(bigint, text) to authenticated;
+
+-- Three open items that never close by themselves:
+--   1. goods a till row said left that could not be written on an order line, until a person closes it with a word;
+--   2. a till row with goods of an order whose lines were never written (the write failed after the payment was saved, and
+--      nobody tries it again alone; a person can, from the order page), for rows from 22.12.2026 10:00, when the lines
+--      began to be written here;
+--   3. a line with more out than it holds, until the order or the quantity is put right.
+create or replace function public.crm_mark_loops() returns table (
+  kind text, label text, ref text, title text, amount numeric, owner text, opened_at timestamptz, due_at timestamptz, stuck boolean, tail9 text, link text)
+language sql stable security definer set search_path to 'public' as $$
+  select 'goods_out_match'::text, 'קופה ← שורת הזמנה', 'goodsout:t' || t.id || ':miss',
+         'הזמנה ' || d.deal_no || ' (' || coalesce(d.customer_name, t.payer_name) || '): נרשם בקופה שיצא '
+           || (select string_agg(left(coalesce(g ->> 'desc', g ->> 'name', 'פריט'), 40) || ' × ' || coalesce(g ->> 'qty', '?'), ', ') from jsonb_array_elements(case when jsonb_typeof(t.mark_miss) = 'array' then t.mark_miss else '[]'::jsonb end) g)
+           || ', וזה לא נכתב על שורה בהזמנה. לבדוק מה יצא ולעדכן את ההזמנה',
+         null::numeric, 'משרד', t.at, t.at + interval '4 hours', t.at + interval '4 hours' < now(), t.tail9, 'order.html?d=' || t.deal_id
+  from public.crm_takings t join public.crm_deals d on d.id = t.deal_id
+  where t.mark_miss is not null and jsonb_typeof(t.mark_miss) = 'array' and jsonb_array_length(t.mark_miss) > 0
+    and t.mark_miss_done_at is null and t.cancelled_at is null
+  union all
+  select 'goods_out_match', 'קופה ← שורת הזמנה', 'goodsout:t' || t.id || ':unmarked',
+         'הזמנה ' || d.deal_no || ' (' || coalesce(d.customer_name, t.payer_name) || '): נרשם בקופה שיצאה סחורה (' || left(coalesce(t.goods, ''), 60) || '), ולא נכתב על שורות ההזמנה. לעדכן "נמסר" בהזמנה',
+         null::numeric, 'משרד', t.at, t.at + interval '4 hours', t.at + interval '4 hours' < now(), t.tail9, 'order.html?d=' || t.deal_id
+  from public.crm_takings t join public.crm_deals d on d.id = t.deal_id
+  where t.marked_at is null and t.mark_miss is null and t.cancelled_at is null and coalesce(t.goods_taken, false)
+    and t.at >= timestamptz '2026-12-22 10:00+02' and t.at < now() - interval '10 minutes'
+    and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(t.goods_items) = 'array' then t.goods_items else '[]'::jsonb end) g where g ->> 'lid' is not null)
+  union all
+  select 'goods_out_match', 'הזמנה ← מה שיצא', 'goodsout:d' || d.id || ':' || (l.j ->> 'lid') || ':over',
+         'הזמנה ' || d.deal_no || ' (' || coalesce(d.customer_name, '') || '): ב' || left(coalesce(l.j ->> 'desc', 'שורה'), 50) || ' רשום שיצאו '
+           || rtrim(to_char((l.j ->> 'delivered_qty')::numeric, 'FM999990.##'), '.') || ' מתוך ' || rtrim(to_char((l.j ->> 'qty')::numeric, 'FM999990.##'), '.')
+           || '. לתקן את הכמות בהזמנה או את מה שנרשם שיצא',
+         null::numeric, 'משרד', d.updated_at, d.updated_at + interval '4 hours', d.updated_at + interval '4 hours' < now(), d.customer_tail9, 'order.html?d=' || d.id
+  from public.crm_deals d, jsonb_array_elements(case when jsonb_typeof(d.lines) = 'array' then d.lines else '[]'::jsonb end) l(j)
+  where d.cancelled_at is null and l.j ->> 'lid' is not null
+    and (l.j ->> 'delivered_qty') ~ '^[0-9]+(\.[0-9]+)?$' and (l.j ->> 'qty') ~ '^[0-9]+(\.[0-9]+)?$'
+    and (l.j ->> 'delivered_qty')::numeric > (l.j ->> 'qty')::numeric + 0.001
+$$;
+revoke all on function public.crm_mark_loops() from public, anon, authenticated;
+
 -- What this database can do, for the screens: each one asks once when it starts and stays on its old path when the
 -- answer is missing (the page was published before the database was updated).
 create or replace function public.crm_caps() returns jsonb
-language sql stable set search_path to 'public' as $$ select jsonb_build_object('mark_out', 1, 'line_release', 2, 'safe_save', 1) $$;
+language sql stable set search_path to 'public' as $$ select jsonb_build_object('mark_out', 2, 'line_release', 2, 'safe_save', 1) $$;
 revoke all on function public.crm_caps() from public, anon;
 grant execute on function public.crm_caps() to authenticated, service_role;
 
@@ -198,6 +273,10 @@ begin
   if position('crm_line_release_loops' in def) = 0 then
     if position(anchor in def) = 0 then raise exception 'crm_open_loops has no goods-out loops yet: apply crm_goods_out.sql first'; end if;
     execute replace(def, anchor, anchor || E'\n    union all select lr.* from public.crm_line_release_loops() lr');
+  end if;
+  def := pg_get_functiondef('public.crm_open_loops()'::regprocedure);
+  if position('crm_mark_loops' in def) = 0 then
+    execute replace(def, anchor, anchor || E'\n    union all select ml.* from public.crm_mark_loops() ml');
   end if;
   -- a warehouse "out" photo that was tied to an order keeps the line it was tied to (the n of the hit is D<deal>.<line number>)
   if to_regprocedure('public.crm_snap_confirm_sys(bigint,bigint,numeric,text,text,text)') is not null then
