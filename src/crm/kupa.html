@@ -352,6 +352,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
       <a class="go line" id="aWa" target="_blank" rel="noopener">לשלוח את הלינק ללקוח בוואטסאפ</a>
       <p class="muted small">פרטי הכרטיס מוקלדים רק בטופס המאובטח של טרנזילה. לא לצלם כרטיס ולא לרשום את המספר בשום מקום.</p>
     </div>
+    <a class="go hidden" id="aPaper" href="paper.html"></a>
     <button class="go line" id="again" type="button">תשלום חדש</button>
   </section>
 </main>
@@ -452,7 +453,7 @@ var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
 // No cross-tab auth lock: on a phone the installed CRM app can hold that lock while frozen in the background,
 // and then every call here waits forever (sign-in accepted by the server, page never moves on).
-var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } , global: { headers: { 'X-Client-Info': 'ziso-crm/kupa' } } });
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
@@ -827,6 +828,7 @@ $('save').addEventListener('click', function () {
 function finish(v, link) {
   show('after');
   $('aMiss').classList.add('hidden'); $('aMiss').textContent = '';
+  $('aPaper').classList.add('hidden'); if (!link && (v.method === 'cheque' || v.method === 'transfer') && lastTaking) paperAsk(lastTaking, v);
   $('aPay').classList.toggle('hidden', !link); $('aPay').style.display = link ? 'grid' : '';
   if (link) {
     var got = Number(link.payments) || 1;
@@ -847,6 +849,17 @@ function finish(v, link) {
   }
   $('aTitle').focus(); say($('aTitle').textContent);
   if (window.zisoPiggy) zisoPiggy();
+}
+/* A cheque is photographed and a bank transfer gets its reference (Aviv 22.12.2026), right after it was saved. The list
+   answers only what is really missing, so a transfer already seen in the bank asks for nothing. */
+function paperAsk(id, v) {
+  var src = 'taking:' + id;
+  sb.rpc('crm_pay_paper_list', { p_src: src }).then(function (r) {
+    var o = (!r.error && r.data || [])[0]; if (!o || lastTaking !== id) return;
+    var chq = o.paper === 'cheque', b = $('aPaper');
+    b.textContent = chq ? 'לצלם את הצ׳ק' : 'לצרף אסמכתא להעברה'; b.href = (chq ? 'cheque.html?s=' : 'paper.html?s=') + encodeURIComponent(src); b.classList.remove('hidden');
+    $('aText').textContent = 'המשרד קיבל משימה דחופה להוציא קבלה ל' + v.payer_name + '. ' + (chq ? 'נשאר לצלם את הצ׳ק.' : 'נשארה האסמכתא.');
+  });
 }
 var payH = null;  // the open card form (ZisoPay), if any
 function payHere(link) {
