@@ -200,7 +200,7 @@ ul.pick{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);bo
 (function () {
 'use strict';
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
-var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } , global: { headers: { 'X-Client-Info': 'ziso-crm/prices' } } });
 var FN = SB_URL + '/functions/v1/supplier-upload';
 var LINK = location.origin + '/supplier/?t=';
 var $ = function (id) { return document.getElementById(id); };

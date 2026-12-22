@@ -170,6 +170,13 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 .btn.solidred{background:var(--red);border-color:var(--red);color:#fff}
 .paylist .off{color:var(--mute)}.paylist .off b{text-decoration:line-through;font-weight:600}
 .tkc{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:6px 0 12px;background:var(--raise)}
+/* The order's history (crm_deal_history, crm-ai/crm_journal.sql). Read only. */
+.hist{list-style:none;margin:0;padding:0}.hrow{padding:10px 0;border-bottom:1px solid var(--line2)}.hrow:last-child{border-bottom:0}
+.hwhat{margin:0;font-weight:600;overflow-wrap:anywhere}.hmeta{margin:3px 0 0;font-size:14px;color:var(--mute)}.hsrc{font-style:normal}
+.hk{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--raise);border:1px solid var(--line2);color:var(--ink)}
+.hk.ai{background:var(--st-y-bg);color:var(--st-y);border-color:transparent}.hk.sync,.hk.system{background:transparent;color:var(--mute)}
+.hmeta .num{white-space:nowrap}
+.hfilter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:15px}.hnote{margin:10px 0 0;font-size:14px;color:var(--mute);border-top:1px dashed var(--line2);padding-top:10px}
 #v-list details.old{margin-top:18px}#v-list details.old summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
 /* next step: one line that always says what to do now on this order, with one button */
 .nx{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--brass-soft);border:1px solid var(--line)}
@@ -354,6 +361,10 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="ansT" maxlength="1000" placeholder="תשובה ללקוח, תופיע אצלו בדף" aria-label="תשובה ללקוח"><button class="btn small brass" id="ansGo" type="button">שליחה</button></div>
       </div>
     </div></details>
+
+    <details class="sec hidden" id="secHist"><summary>היסטוריה <span class="mute small" id="histSum"></span></summary><div class="bd">
+      <div id="histBox" aria-live="polite"><p class="mute">טוען…</p></div>
+    </div></details>
     <p class="row endrow" id="cxRow"><button class="btn small red" id="cxGo" type="button">ביטול ההזמנה</button></p>
   </section>
 </main>
@@ -433,11 +444,12 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="idnum.js?v=1712"></script>
+<script src="histtext.js?v=2212"></script>
 <script>
 (function () {
 'use strict';
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
-var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true }, global: { headers: { 'X-Client-Info': 'ziso-crm/order' } } });
 var PO_FN = SB_URL + '/functions/v1/crm-po', PAY_FN = SB_URL + '/functions/v1/crm-pay', VAT = 1.18, CASH_MAX = 6000;
 var session = null, qmode = false, preCust = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
 var $ = function (id) { return document.getElementById(id); };
@@ -537,6 +549,7 @@ Object.defineProperty(window, 'crmCtx', { configurable: true, get: function () {
 window.crmRefresh = function () { if (deal && !$('v-deal').classList.contains('hidden')) { if (!dirty) openDeal(deal.id); } else if (deal == null) showList(); };
 function setDeal(d) {
   base = snap(d); stamp = d.updated_at || null; clearTimeout(redrawT); dqSaid = {};
+  if (!deal || deal.id !== d.id) { histLid = null; $('secHist').open = false; $('histSum').textContent = ''; } else if ($('secHist').open) setTimeout(histLoad, 0);
   deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
   $('v-list').classList.add('hidden'); $('needDb').classList.add('hidden'); $('v-deal').classList.remove('hidden'); $('bar').classList.remove('hidden'); document.body.classList.add('deal');
@@ -1089,6 +1102,7 @@ function lineHtml(l, i) {
       (dqSaid[l.lid] != null ? '<p class="warn small" role="status" data-dq-said="1" style="margin:6px 0 0">במסך אחר נרשם שנמסר ' + esc(dqSaid[l.lid]) + ', וזה מה שנשמר. מה שהוקלד כאן לא נשמר. אם יצא עוד, לעדכן שוב.</p>' : '') +
       '<label style="display:block;margin-top:8px;font-size:14px;color:var(--mute)">הערה לשורה (פנימית, הלקוח לא רואה)<input data-f="note" maxlength="300" value="' + esc(l.note || '') + '" placeholder="גוון, מידה מיוחדת, מה סוכם" style="width:100%;margin-top:3px"></label>' +
       (l.src ? '<p class="mute small cost" style="margin:6px 0 0">מקור המחיר: ' + esc(l.src) + '</p>' : '') + paHtml(l) +
+      (histOn ? '<p style="margin:4px 0 0"><button type="button" class="linkb" data-hist="1">היסטוריית השורה</button></p>' : '') +
       '<div class="row" style="margin-top:6px">' + (locked ? '' : '<label class="chk grow"><input type="checkbox" data-f="stock"' + (l.stock ? ' checked' : '') + '> יש במלאי, לא להזמין</label>') +
       '<button type="button" class="btn small" data-case-new="1">שינוי / פגום / החזרה</button>' + (locked ? '' : '<button type="button" class="btn small red" data-del="1">הסרה</button>') + '</div>' + caseHtml(l) + '</div>';
   return h + '</div>';
@@ -1304,6 +1318,7 @@ $('lines').addEventListener('click', function (e) {
   var l = deal.lines[Number(row.dataset.i)], nb = e.target.closest('[data-case-new]'), nc = e.target.closest('button[data-nc]'), mb = e.target.closest('[data-more]');
   var pb = e.target.closest('[data-pa-new],[data-pa-cancel],[data-pa-send],[data-pa-set],[data-pa-close]');
   if (pb) { paClick(pb, l, row); return; }
+  if (e.target.closest('[data-hist]')) { histShow(l.lid, l.desc); return; }
   if (mb) { openMore = openMore === l.lid ? null : l.lid; if (!openMore && caseOpen === l.lid) caseOpen = null; draw(); var m = $('lines').querySelector('[data-lid="' + l.lid + '"] [data-more]'); if (m) m.focus(); return; }
   if (nb) { caseOpen = l.lid; openMore = l.lid; draw(); var s1 = $('lines').querySelector('[data-lid="' + l.lid + '"] [data-nc=kind]'); if (s1) s1.focus(); return; }
   if (nc) {
@@ -1412,6 +1427,25 @@ function loadPays() {
   });
 }
 var tkOpen = null, missCols = false, missSeen = null;
+/* The order's history. The database writes it (crm_journal); this only asks and words it (histtext.js). It is
+   shown only where the database has the journal (crm_caps().journal), and it never fills in a past that was not kept. */
+var histOn = false, histLid = null, histDesc = '', histFor = null;
+function histShow(lid, desc) { histLid = lid || null; histDesc = desc || ''; var s = $('secHist'); s.open = true; histLoad(); s.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('secHist').querySelector('summary').focus({ preventScroll: true }); }
+function histLoad() {
+  if (!deal || !histOn) return; var id = deal.id, lid = histLid; histFor = id + ':' + (lid || '');
+  $('histBox').innerHTML = '<p class="mute">טוען…</p>';
+  sb.rpc('crm_deal_history', { p_deal: id, p_lid: lid }).then(function (r) {
+    if (!deal || histFor !== id + ':' + (lid || '')) return;
+    if (r.error || !r.data || !r.data.ok) { $('histBox').innerHTML = '<p class="err small">ההיסטוריה לא נטענה. <button type="button" class="linkb" data-hist-again="1">לנסות שוב</button></p>'; return; }
+    var d = r.data, rows = d.rows || [], H = window.ZisoHist, since = d.since ? H.time(d.since) : '';
+    $('histBox').innerHTML = (lid ? '<p class="hfilter"><span>רק השורה: <b>' + esc(histDesc) + '</b></span><button type="button" class="linkb" data-hist-all="1">להציג את כל ההזמנה</button></p>' : '') +
+      (rows.length ? '<ul class="hist">' + rows.map(function (x) { return H.row(x); }).join('') + '</ul>' : '<p class="mute">' + (lid ? 'לא נרשם שינוי בשורה הזו' : 'לא נרשם שינוי בהזמנה הזו') + (since ? ' מאז ' + since : '') + '.</p>') +
+      (d.older ? '<p class="hnote">ההזמנה נפתחה לפני שהתחיל יומן השינויים' + (since ? ' (' + since + ')' : '') + '. מה שקרה בה לפני כן לא נשמר, ולכן לא מוצג כאן.</p>' : '');
+    if (!lid) $('histSum').textContent = rows.length ? '· ' + rows.length + (rows.length === 1 ? ' שינוי' : ' שינויים') : '';
+  }, function () { $('histBox').innerHTML = '<p class="err small">ההיסטוריה לא נטענה. <button type="button" class="linkb" data-hist-again="1">לנסות שוב</button></p>'; });
+}
+$('secHist').addEventListener('toggle', function () { if ($('secHist').open) histLoad(); });
+$('histBox').addEventListener('click', function (e) { if (e.target.closest('[data-hist-all]')) { histLid = null; histLoad(); } else if (e.target.closest('[data-hist-again]')) histLoad(); });
 /* Goods that the till said left and that could not be written on a line of this order (the line is gone, a bad quantity).
    It stays under the payment until someone checked what left, fixed the order, and wrote in a few words what was done. */
 function missHtml(t) {
@@ -1979,7 +2013,7 @@ sessionSure(4).then(function (r) {
     sb.from('sp_suppliers').select('id,name,order_email,order_wa_phone,order_contact,order_paused,price_by_ask').then(function (x) { (x.data || []).forEach(function (s) { suppliers[s.id] = s; }); }),
     sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; }),
     /* can the database take a save that reads first? asked once; with no answer the page saves as it always did */
-    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); missCols = !!(x && !x.error && x.data && x.data.mark_out >= 2); }, function () {})
+    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); missCols = !!(x && !x.error && x.data && x.data.mark_out >= 2); histOn = !!(x && !x.error && x.data && x.data.journal >= 1 && window.ZisoHist); $('secHist').classList.toggle('hidden', !histOn); }, function () {})
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
     var wantQ = /[?&]quote=1/.test(location.search), sp = new URLSearchParams(location.search);

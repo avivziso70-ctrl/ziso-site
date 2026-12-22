@@ -246,7 +246,7 @@ revoke all on function public.crm_mark_loops() from public, anon, authenticated;
 -- What this database can do, for the screens: each one asks once when it starts and stays on its old path when the
 -- answer is missing (the page was published before the database was updated).
 create or replace function public.crm_caps() returns jsonb
-language sql stable set search_path to 'public' as $$ select jsonb_build_object('mark_out', 2, 'line_release', 2, 'safe_save', 1) $$;
+language sql stable set search_path to 'public' as $$ select jsonb_build_object('mark_out', 2, 'line_release', 2, 'safe_save', 1, 'journal', case when to_regclass('public.crm_journal') is not null then 1 else 0 end) $$;
 revoke all on function public.crm_caps() from public, anon;
 grant execute on function public.crm_caps() to authenticated, service_role;
 
