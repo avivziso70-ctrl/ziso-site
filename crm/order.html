@@ -1472,7 +1472,9 @@ $('docGo').addEventListener('click', function () {
   var err = !t9 || !(cust && cust.exists) ? 'קודם בוחרים לקוח מכרטיס לקוח ושומרים את הפרטים שלו ("עריכת פרטים").' : !lines.length ? 'אין מוצרים בהזמנה.'
     : lines.some(function (l) { return !(Number(l.sell) > 0); }) ? 'יש מוצר בלי מחיר. משלימים מחיר או מסירים את השורה.' : '';
   /* the customer's document carries the product's name only: no supplier code, cost or supplier name */
-  var items = lines.map(function (l) { return { name: ((l.desc || 'מוצר') + (l.size ? ' ' + l.size : '')).slice(0, 200), qty: Number(l.qty), unit_price: r2(Number(l.sell)) }; });
+  /* each line carries its key in the order (line_key = order number : line id). The ledger keeps it with the document, it
+     is never sent to SUMIT or printed; that is how "invoiced on this line" is known when goods leave */
+  var items = lines.map(function (l) { var it = { name: ((l.desc || 'מוצר') + (l.size ? ' ' + l.size : '')).slice(0, 200), qty: Number(l.qty), unit_price: r2(Number(l.sell)) }; if (deal.deal_no && l.lid) it.line_key = deal.deal_no + ':' + l.lid; return it; });
   var total = r2(items.reduce(function (s, i) { return s + i.qty * i.unit_price; }, 0)), pays = [];
   if (!err && kind === 'invoice_receipt') {
     pays = takings.filter(function (t) { return !t.cancelled_at && (t.method !== 'card_link' || t.paid_at); }).map(function (t) { return { method: PAY_TO[t.method] || 'other', amount: Number(t.amount), installments: Number(t.payments) || 1 }; });
@@ -1483,7 +1485,7 @@ $('docGo').addEventListener('click', function () {
   /* Aviv 17.12.2026: a tax invoice above ₪5,000 before VAT carries the customer's ת.ז. / ח.פ., private customers too */
   if (/^invoice/.test(kind) && zisoId.need(total) && !cust.vat_id) { docSay(docErr('customer_id_required'), 'err'); idAsk(); return; }
   /* the same content gives the same reference, so a second press returns the same draft; a changed order gives a new one */
-  var body = { action: 'create', kind: kind, our_ref: 'deal:' + deal.deal_no + ':' + kind + ':draft:' + docHash(JSON.stringify([t9, items, pays])), customer_tail9: t9, items: items, description: 'הזמנה ' + deal.deal_no };
+  var body = { action: 'create', kind: kind, our_ref: 'deal:' + deal.deal_no + ':' + kind + ':draft:' + docHash(JSON.stringify([t9, items.map(function (i) { return { name: i.name, qty: i.qty, unit_price: i.unit_price }; }), pays])), customer_tail9: t9, items: items, description: 'הזמנה ' + deal.deal_no };
   if (pays.length) body.payments = pays;
   docBusy = true; b.disabled = true; b.textContent = 'מכין…'; docSay('');
   flush().then(function () { return sb.auth.getSession(); }).then(function (x) {
