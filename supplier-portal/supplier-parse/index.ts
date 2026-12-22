@@ -22,7 +22,7 @@ import { Buffer } from "node:buffer";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 2 });
-const MODEL = Deno.env.get("SP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("SP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const PAGES = 5; // pages per request
 const DIRECT_MAX = 3; // a PDF this short is read in one direct call (about 20 seconds a dense page)
 const MAX_PAGES = 600;

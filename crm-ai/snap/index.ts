@@ -19,7 +19,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { Buffer } from "node:buffer";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("SNAP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("SNAP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const BUCKET = "goods-receipts";
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {

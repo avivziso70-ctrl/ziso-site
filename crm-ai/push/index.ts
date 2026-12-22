@@ -57,7 +57,7 @@ async function sendAll(payload: Record<string, unknown>, email?: string) {
 
 /* ---------- showroom visits ---------- */
 const TZ = "Asia/Jerusalem";
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const VISIT_RE = /(אגיע|נגיע|אבוא|נבוא|מגיע|מגיעה|מגיעים|להגיע|לבוא|אקפוץ|נקפוץ|לקפוץ|קופץ|קופצת|קופצים|נקבע|לקבוע|פגישה|נפגש|ניפגש|נתראה|באולם|לאולם|לחנות|אצלכם|לבטל|מבטל|\d{1,2}:\d{2}|בשעה)/;
 const local = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleString("he-IL", { timeZone: TZ, ...o });
 const when = (d: Date) => local(d, { weekday: "short", day: "numeric", month: "numeric" }) + " בשעה " + local(d, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

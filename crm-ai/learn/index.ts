@@ -17,7 +17,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@0.90.0";
 
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const MAX_NEW = 8, MAX_CHARS = 60000, WHO = "whatsapp";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const scrub = (s: string) => String(s || "").replace(/(\+?972|0)[\s-]?\d{1,2}[\s-]?\d{3}[\s-]?\d{4}/g, "[טלפון]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[אימייל]").replace(/\b\d{8,9}\b/g, "[מספר]");

@@ -13,7 +13,7 @@ import * as XLSX from "npm:xlsx@0.18.5";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SB_URL, SERVICE_KEY);
-const MODEL = Deno.env.get("SP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("SP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_PER_DAY = 30;
 const OK_EXT = /\.(xlsx|xlsm|xls|csv|pdf|jpg|jpeg|png|webp)$/i;

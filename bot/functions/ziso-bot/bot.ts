@@ -9,7 +9,7 @@ import { PRICES } from "./prices.ts";
 import { searchCatalog, familySummary } from "./search.ts";
 
 // BOT_MODEL secret overrides the model (promotional credits may cover only some models).
-export const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+export const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 export type Channel = "site" | "whatsapp";
 export type Turn = { role: "user" | "assistant"; content: string };
 export type Lead = { name: string; phone: string; topic: string; preferred_time?: string };

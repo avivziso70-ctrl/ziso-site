@@ -9,7 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const GRAPH = "https://graph.facebook.com/v23.0";
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const SYSTEM = `אתה קורא תמונה שלקוח שלח בוואטסאפ לזיסו קרמיקה. בדוק אם זו אסמכתא לתשלום (אישור העברה בנקאית, ביט, פייבוקס, הפקדת שיק, אישור תשלום בכרטיס).
 החזר JSON בלבד, בלי טקסט נוסף:
 {"is_payment": true/false, "amount": מספר בשקלים או null, "date": "YYYY-MM-DD" (תאריך ביצוע או תאריך ערך) או null, "payer": "שם או חשבון המשלם" או null, "payee": "למי שולם" או null, "reference": "מספר אסמכתא" או null, "method": "העברה בנקאית"/"ביט"/"פייבוקס"/"שיק"/"כרטיס"/אחר או null}

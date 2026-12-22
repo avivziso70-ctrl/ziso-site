@@ -16,7 +16,7 @@ import webpush from "npm:web-push@3.6.7";
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
 // MODEL writes text people read (quote follow-up drafts, the weekly summary). TRIAGE_MODEL only sorts and scores.
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const TRIAGE_MODEL = Deno.env.get("TRIAGE_MODEL") || "claude-haiku-5-5";
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {

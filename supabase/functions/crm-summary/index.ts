@@ -2,13 +2,13 @@
 // POST { tail9 } with the signed-in staff user's Supabase JWT. Reads the WhatsApp conversation, Priority mirror
 // (orders, debt, documents), leads, tasks and notes for that phone tail, asks Claude for a short Hebrew summary
 // and stores it in crm_customers.summary. Nothing is sent to the customer. Model from BOT_MODEL (same secret as
-// ziso-bot; the promotional credit covers Sonnet), default claude-sonnet-5-5.
+// ziso-bot; the promotional credit covers Sonnet), default claude-sonnet-5-6.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.90.0";
 
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
