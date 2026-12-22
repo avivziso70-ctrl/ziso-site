@@ -425,6 +425,37 @@ body.station .acctb{display:none}
   .qa{flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:118px;padding:14px 16px}
 }
 @media (prefers-reduced-motion:reduce){body.station .wbar.late{animation:none}#cover .feed{transition:none}}
+/* Keep the four document shortcuts. On phones, put the first open job within thumb reach. */
+.loadwarn{display:flex;align-items:center;gap:8px;justify-content:space-between;color:var(--deep);background:var(--amber-soft);padding:8px 12px;border-radius:12px;margin-bottom:8px;font-size:15px}
+.loadwarn button,#closeSearch{min-height:44px;border:0;background:transparent;color:var(--deep);font-weight:700;cursor:pointer}
+#results .h{align-items:center}#closeSearch{margin-inline-start:auto}
+#moreNeed{width:100%;cursor:pointer;text-align:center;border:0;border-top:1px solid var(--grout);min-height:46px}
+#moreNeed:focus-visible{outline-offset:-3px}
+#need .rowlink{grid-template-columns:auto minmax(0,1fr) auto;overflow-wrap:anywhere}
+@media(max-width:699px){
+  body:not(.station)[data-view="home"] .band{padding:calc(6px + env(safe-area-inset-top)) 0 14px}
+  body:not(.station) .hello{margin-top:5px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px}
+  body:not(.station) .hello h1{font-size:25px}
+  body:not(.station) .hello p{margin:0;font-size:14px}
+  body:not(.station) .find{margin-top:12px}
+  body:not(.station) .field input{min-height:48px;font-size:16px}
+  body:not(.station) main.wrap{padding-top:14px}
+  body:not(.station) #homeView>.dflow{margin-bottom:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  body:not(.station) .dflow a{font-size:clamp(12px,3.55vw,15px);min-height:68px;padding:8px 0;gap:4px}
+  body:not(.station) .dflow .glaze{height:32px;width:32px;border-radius:10px}
+  body:not(.station) .dflow .ic{width:20px;height:20px}
+  body:not(.station) .dflow .ar{display:none}
+  body:not(.station) #homeView>.quick.qrow{margin:0 0 16px}
+  body:not(.station) .quick.qrow .qgrid{gap:6px}
+  body:not(.station) .quick.qrow .qa{min-height:48px;padding:6px 2px;font-size:14px;border-radius:12px;overflow-wrap:anywhere}
+  body:not(.station) .quick.qrow .glaze{display:none}
+  body:not(.station) #homeView>#results{order:-5;margin:0 0 14px}
+  body:not(.station) #homeView .cols>div>section:first-child{margin-bottom:16px}
+  #need .rowlink{gap:10px;padding:12px}
+  #need .rowlink:first-child{border-inline-start:4px solid var(--brass)}
+  #need .num{min-width:40px;height:40px}
+  #need .t{font-size:17px}
+}
 </style>
 </head>
 <body>
@@ -509,7 +540,7 @@ body.station .acctb{display:none}
     </nav>
     <section class="chathome" id="chatHome" data-ask-inline aria-label="הצ׳אט עם קלוד: כותבים, מדברים או מצלמים, וקלוד עושה"></section>
     <section id="results" class="hidden" aria-live="polite">
-      <div class="h"><h2>תוצאות</h2><span class="n" id="resN"></span></div>
+      <div class="h"><h2>תוצאות</h2><span class="n" id="resN"></span><button type="button" id="closeSearch">סגירת החיפוש</button></div>
       <div class="slab" id="resList"></div>
     </section>
 
@@ -528,6 +559,7 @@ body.station .acctb{display:none}
       <div>
         <section aria-labelledby="hNeed">
           <div class="h"><h2 id="hNeed">מחכה לך עכשיו</h2><span class="n" id="needN"></span></div>
+          <div class="loadwarn hidden" id="loadWarn"><span role="status" id="loadStatus"></span><button type="button" id="retryHome">טעינה חוזרת</button></div>
           <div class="slab" id="need" aria-busy="true"><div class="skrow"><div class="sk w1"></div><div class="sk w2"></div></div><div class="skrow"><div class="sk w1"></div><div class="sk w2"></div></div></div>
         </section>
         <section aria-labelledby="hDoors">
@@ -706,7 +738,14 @@ function word(n, one, many) { return n === 1 ? one : many; }
 /* ---------- data: every read may fail by itself; the screen still opens ---------- */
 function soft(p) { return Promise.resolve(p).then(function (r) { return r && !r.error ? r.data : null; }, function () { return null; }); }
 window.crmRefresh = function () { if (me) load(); };
+var loadSeq = 0, expanded = false;
+$('retryHome').addEventListener('click', function () {
+  $('retryHome').disabled = true;
+  $('loadStatus').textContent = 'טוען מחדש…';
+  load();
+});
 function load() {
+  var seq = ++loadSeq;
   var r = role(), sod = new Date(new Date().setHours(0, 0, 0, 0)).toISOString(), eod = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
   var sees = function (who) { return who.indexOf(r) >= 0; };
   return Promise.all([
@@ -722,13 +761,23 @@ function load() {
     soft(sb.from('crm_tasks').select('id').is('done_at', null).not('grp', 'is', null).lte('due', eod).limit(99)),
     sees(['eilat', 'owner']) && window.zisoToBuy ? window.zisoToBuy(sb).then(null, function () { return null; }) : null
   ]).then(function (x) {
-    D = { convs: x[0] || [], late: (x[1] || []).filter(function (t) { return t.by !== 'תמלול שיחה'; }), loops: x[2] || [], deals: x[3] || [], takes: x[4] || [],
+    if (seq !== loadSeq || !me || !mine || r !== role()) return;
+    var missing = [];
+    function check(i, label) { if (x[i] == null) missing.push(label); }
+    check(0, 'שיחות'); check(2, 'מעקב'); check(3, 'הזמנות');
+    if (r !== 'moshe') { check(1, 'משימות'); check(7, 'פגישות'); check(9, 'רשימת הבוקר'); }
+    if (sees(['eilat', 'owner'])) {
+      check(4, 'קבלות'); check(5, 'החנות'); check(6, 'חשבוניות ספקים'); check(10, 'רכש');
+    }
+    if (r === 'moshe') check(8, 'צ׳קים');
+    if (!D || D.role !== r) expanded = false;
+    D = { role: r, missing: missing, inboxFailed: x[0] == null, dealsFailed: x[3] == null, convs: x[0] || [], late: (x[1] || []).filter(function (t) { return t.by !== 'תמלול שיחה'; }), loops: x[2] || [], deals: x[3] || [], takes: x[4] || [],
       shop: (x[5] || []).filter(function (o) { return !o.test; }), supinv: x[6] || [], visits: x[7] || [], money: x[8] || null, morn: x[9] || [], buy: x[10] || null, at: Date.now() };
     draw();
   });
 }
 
-/* ---------- what waits for me: at most four lines, the most pressing first ---------- */
+/* ---------- what waits for me, most pressing first ---------- */
 function needRows() {
   var r = role(), rows = [], wait = D.convs.filter(needsHuman).sort(function (a, b) { return a.waiting_since < b.waiting_since ? -1 : 1; });
   var lateC = wait.filter(function (c) { return Number(c.wait_biz_min || 0) >= 15; });
@@ -753,18 +802,50 @@ function needRows() {
   if (r !== 'moshe') add(D.late.length, '', 'משימה באיחור', 'משימות באיחור', D.late.length ? String(D.late[0].text || '').replace(/\s*\(מתוך שיחה[^)]*\)\s*$/, '').slice(0, 70) : '', 'index.html#today', 50);
   return rows.sort(function (a, b) { return b.w - a.w; });
 }
+var phoneHome = matchMedia('(max-width:699px)');
+if (phoneHome.addEventListener) phoneHome.addEventListener('change', function () { if (D) drawNeed(); });
+$('need').addEventListener('click', function (e) {
+  if (!e.target.closest('#moreNeed')) return;
+  expanded = !expanded;
+  drawNeed();
+  var next = expanded ? $('need').querySelector('[data-extra]') : $('moreNeed');
+  if (next) next.focus();
+});
 function drawNeed() {
-  var rows = needRows(), box = $('need'); box.setAttribute('aria-busy', 'false');
-  $('needN').textContent = rows.length > 4 ? '4 מתוך ' + rows.length : '';
-  if (!rows.length) { box.innerHTML = '<div class="calm"><span class="num ok">' + ic('check') + '</span><div><div class="t">הכול מטופל</div><div class="s">אין כרגע משהו שמחכה לך.</div></div></div>'; return; }
-  box.innerHTML = rows.slice(0, 4).map(function (x) {
+  var rows = needRows(), box = $('need'), partial = D.missing.length > 0;
+  var limit = phoneHome.matches && !STATION ? 1 : 4;
+  // Never fold away a pending receipt, a late conversation or a cheque due soon.
+  rows.forEach(function (row, i) { if (row.w === 90 || row.w === 95 || row.w === 100) limit = Math.max(limit, i + 1); });
+  var more = rows.length - limit;
+  var focused = box.contains(document.activeElement) ? document.activeElement : null;
+  var previousHref = focused && focused.getAttribute('href');
+  $('loadWarn').classList.toggle('hidden', !partial);
+  $('loadStatus').textContent = partial ? 'חסרים נתונים על ' + D.missing.join(', ') + '.' : '';
+  $('retryHome').disabled = false;
+  $('needN').textContent = '';
+  box.setAttribute('aria-busy', 'false');
+  box.classList.toggle('hidden', partial && !rows.length);
+  if (!rows.length) {
+    box.innerHTML = partial ? '' : '<div class="calm"><span class="num ok">' + ic('check') + '</span><div><div class="t">הכול מטופל</div><div class="s">אין כרגע משהו שמחכה לך.</div></div></div>';
+    return;
+  }
+  box.innerHTML = rows.slice(0, expanded ? rows.length : limit).map(function (x) {
     return '<a class="rowlink" href="' + x.href + '" aria-label="' + esc(x.say + (x.s ? '. ' + x.s : '')) + '"><span class="num ' + x.cls + '">' + (x.n > 99 ? '99+' : x.n) + '</span><span><span class="t">' + esc(x.t) + '</span>' + (x.s ? '<span class="s">' + esc(x.s) + '</span>' : '') + '</span><span class="go">' + ic('go') + '</span></a>';
-  }).join('') + (rows.length > 4 ? '<a class="morelink" href="index.html#home">עוד ' + cnt(rows.length - 4, 'דבר אחד', 'דברים') + ' במסך "היום שלי"</a>' : '');
+  }).join('') + (more > 0 ? '<button class="morelink" id="moreNeed" type="button" aria-expanded="' + expanded + '">' +
+    (expanded ? 'הצגה מצומצמת' : more === 1 ? 'עוד נושא לטיפול' : 'עוד ' + more + ' נושאים לטיפול') + '</button>' : '');
+  if (expanded && more > 0) box.children[limit].setAttribute('data-extra', '');
+  if (focused) {
+    var target = focused.id === 'moreNeed' ? $('moreNeed') : Array.prototype.find.call(box.children, function (a) {
+      return a.getAttribute('href') === previousHref && a.querySelector('.t') && a.querySelector('.t').textContent === focused.querySelector('.t').textContent;
+    });
+    if (target) target.focus({ preventScroll:true });
+  }
 }
 
 /* ---------- the screens ---------- */
 function liveLine(k) {
   var wait = D.convs.filter(needsHuman).length, open = D.deals.length;
+  if (k === 'crm' && D.inboxFailed) return ['השיחות לא נטענו', 1];
   if (k === 'crm') return wait ? [cnt(wait, 'לקוח אחד מחכה', 'מחכים לתשובה'), D.convs.filter(needsHuman).some(function (c) { return Number(c.wait_biz_min || 0) >= 15; }) ? 2 : 1] : ['אין מי שמחכה לתשובה', 0];
   if (k === 'deals' && open) return [cnt(open, 'הזמנה פתוחה אחת', 'הזמנות פתוחות'), 0];
   if (k === 'shop' && D.shop.length) return [cnt(D.shop.length, 'הזמנה אחת לטיפול', 'הזמנות לטיפול'), 1];
@@ -804,6 +885,7 @@ function drawRecent() {
   var h;
   if (rec === 'deals') h = D.deals.length ? D.deals.slice(0, 5).map(dealRow).join('') + '<a class="morelink" href="order.html">לכל ההזמנות</a>' : '<div class="empty">עוד אין הזמנות פתוחות. הזמנה חדשה פותחים במסך "הזמנות".</div>';
   else { var cs = D.convs.filter(function (c) { return !c.nc && c.tail9; }).slice(0, 5); h = cs.length ? cs.map(custRow).join('') + '<a class="morelink" href="index.html#search">לכל הלקוחות</a>' : '<div class="empty">עוד אין לקוחות להציג.</div>'; }
+  if (rec === 'deals' ? D.dealsFailed : D.inboxFailed) h = '<div class="empty">הרשימה לא נטענה.</div>';
   $('recent').innerHTML = h;
   document.querySelectorAll('[data-rec]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.rec === rec ? 'true' : 'false'); });
 }
@@ -815,7 +897,7 @@ function draw() {
   $('greet').textContent = greet() + (name ? ', ' + name : ''); $('day').textContent = dayLine();
   $('asNote').classList.toggle('hidden', !as || STATION); $('asNote').textContent = as ? 'מוצג עכשיו הבית של ' + as + '. חזרה לבית שלי' : '';
   drawQuick(); drawNeed(); drawDoors(); drawRecent();
-  $('upd').textContent = 'מתעדכן לבד כל דקה. עודכן ב-' + timeOf(D.at);
+  $('upd').textContent = D.missing.length ? 'טעינה חלקית ב-' + timeOf(D.at) : 'מתעדכן לבד כל דקה. עודכן ב-' + timeOf(D.at);
   $('as').classList.toggle('hidden', !isOwner() || STATION);
   if (STATION) stationDraw();
   if (isOwner() && !STATION) $('asSeg').innerHTML = AS.map(function (a) { return '<button type="button" data-as="' + a[0] + '" aria-pressed="' + (a[0] === r) + '">' + a[1] + '</button>'; }).join('');
@@ -825,8 +907,20 @@ $('asSeg').addEventListener('click', function (e) { var b = e.target.closest('[d
 
 /* ---------- one search: customers, suppliers and orders ---------- */
 var qT = null, qSeq = 0;
-$('find').addEventListener('submit', function (e) { e.preventDefault(); search(); });
-$('q').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(search, 280); });
+function resetSearch() {
+  clearTimeout(qT); ++qSeq;
+  $('q').value = ''; $('resList').textContent = ''; $('resN').textContent = '';
+  $('results').classList.add('hidden'); $('cols').classList.remove('hidden');
+}
+$('closeSearch').addEventListener('click', function () { resetSearch(); $('q').focus(); });
+$('find').addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(qT); search(); });
+$('q').addEventListener('input', function () {
+  clearTimeout(qT); ++qSeq;
+  $('resList').textContent = ''; $('resN').textContent = '';
+  var ready = $('q').value.trim().length >= 2;
+  $('results').classList.toggle('hidden', !ready); $('cols').classList.toggle('hidden', ready);
+  if (ready) { $('resN').textContent = 'מחפש…'; qT = setTimeout(search, 280); }
+});
 function acctBtn(kind, id, name) { return '<button class="acctb" type="button" data-acct="' + kind + ':' + esc(id) + '" data-name="' + esc(name || '') + '" aria-label="כרטיס חשבון של ' + esc(name || id) + '">חשבון</button>'; }
 function search() {
   var q = $('q').value.trim(), seq = ++qSeq;
@@ -842,7 +936,8 @@ function search() {
     var has = {}; cs.forEach(function (c) { if (c.cust_no) has[c.cust_no] = 1; });
     var ac = STATION ? [] : (af.customers || []).filter(function (c) { return !has[c.id]; }).slice(0, 4), sp = STATION ? [] : af.suppliers || [], n = cs.length + ds.length + ac.length + sp.length;
     $('cols').classList.add('hidden'); $('results').classList.remove('hidden');
-    $('resN').textContent = '';
+    var partial = x[0] == null || x[1] == null || (!STATION && x[2] == null);
+    $('resN').textContent = partial ? 'חיפוש חלקי' : String(n);
     $('resList').innerHTML = (ds.map(dealRow).join('') + cs.map(function (c) {
       var nm = c.name || localPhone(c.phone || c.tail9);
       var row = '<a class="rowlink two" href="index.html#card/' + encodeURIComponent(c.tail9) + '"><span><span class="t">' + esc(nm) + '</span><span class="s"><span class="ltr">' + esc(localPhone(c.phone || c.tail9)) + '</span>' + (c.cust_no ? ' · לקוח <span class="ltr">' + esc(c.cust_no) + '</span>' : '') + (c.city ? ' · ' + esc(c.city) : '') + '</span></span><span class="go">' + ic('go') + '</span></a>';
@@ -851,9 +946,9 @@ function search() {
       return '<button class="rowlink two" type="button" data-acct="customer:' + esc(c.id) + '" data-name="' + esc(c.name || '') + '"><span><span class="t">' + esc(c.name || 'לקוח ' + c.id) + '</span><span class="s">כרטיס חשבון · לקוח <span class="ltr">' + esc(c.id) + '</span>' + (c.city ? ' · ' + esc(c.city) : '') + '</span></span><span class="go">' + ic('go') + '</span></button>';
     }).join('') + sp.map(function (c) {
       return '<button class="rowlink two" type="button" data-acct="supplier:' + esc(c.id) + '" data-name="' + esc(c.name || '') + '"><span><span class="t">' + esc(c.name || 'ספק ' + c.id) + '</span><span class="s">כרטיס חשבון · ספק <span class="ltr">' + esc(c.id) + '</span></span></span><span class="go">' + ic('go') + '</span></button>';
-    }).join('')) || '<div class="empty">לא נמצא לקוח, ספק או הזמנה בשם הזה. אפשר לנסות טלפון או מספר הזמנה.</div>';
+    }).join('')) || (partial ? '<div class="empty">החיפוש לא הושלם. נסו שוב.</div>' : '<div class="empty">לא נמצא לקוח, ספק או הזמנה בשם הזה. אפשר לנסות טלפון או מספר הזמנה.</div>');
     $('resList').insertAdjacentHTML('beforeend', '<a class="morelink" href="prices.html">לחפש מוצר במחירון הספקים</a>');
-    $('live').textContent = n ? n + ' תוצאות' : 'לא נמצא';
+    $('live').textContent = n ? n + ' תוצאות' : partial ? 'החיפוש לא הושלם' : 'לא נמצא';
   });
 }
 function openAcct(b) { var p = b.dataset.acct.split(':'); if (window.ZisoAccount) ZisoAccount.open(sb, p[0], p[1], { name: b.dataset.name || '' }); }
@@ -1161,16 +1256,22 @@ $('who').addEventListener('click', function () {
 });
 function signedOut() {
   try { localStorage.removeItem('zisoWho'); } catch (e) {}
+  ++loadSeq; resetSearch();
   me = null; mine = null; D = null; M = null; if (timer) clearInterval(timer);
   cur = 'home'; document.body.dataset.view = 'home'; $('homeView').classList.remove('hidden'); $('money').classList.add('hidden'); $('accounts').classList.add('hidden'); A = null; if (window.ZisoAccount) ZisoAccount.close();
+  ['need', 'doors', 'recent', 'restList', 'asSeg', 'upd', 'asNote', 'wbar', 'cvWait'].forEach(function (id) { $(id).textContent = ''; });
+  $('loadWarn').classList.add('hidden'); $('asNote').classList.add('hidden');
   $('app').classList.add('hidden'); $('find').classList.add('hidden'); $('login').classList.remove('hidden');
   $('greet').textContent = 'זיסו קרמיקה'; $('day').textContent = 'הכניסה לצוות בלבד';
 }
 function start(user) {
+  if (me && me.email !== (user.email || '').toLowerCase()) signedOut();
+  ++loadSeq; resetSearch();
   me = user; me.email = (me.email || '').toLowerCase();
   /* the first sign-in chooses a personal password; that step lives in the CRM page */
   if (!(me.user_metadata && me.user_metadata.pw_changed_at)) { location.replace('index.html#chats'); return; }
   soft(sb.from('crm_staff').select('email,name,role')).then(function (st) {
+    if (me !== user) return;
     mine = (st || []).filter(function (x) { return String(x.email).toLowerCase() === me.email; })[0];
     /* the shared menu (nav.js) shows each person their doors; money stays for owner and Moshe, books for the owner */
     try { if (mine) localStorage.setItem('zisoWho', mine.role === 'owner' ? 'owner' : role()); else localStorage.removeItem('zisoWho'); } catch (e) {}
@@ -1211,6 +1312,11 @@ function stationDraw() {
   var max = w.length ? Number(w[0].wait_biz_min || 0) : 0, late = w.filter(function (c) { return Number(c.wait_biz_min || 0) >= 15; }).length, bar = $('wbar');
   wTop = w.length ? w[0].phone : null;
   bar.className = 'wbar' + (late ? ' late' : w.length ? ' wait' : '');
+  if (D.inboxFailed) {
+    bar.className = 'wbar wait'; bar.textContent = 'השיחות לא נטענו · לפתיחת השיחות';
+    $('cvWait').textContent = cvMode === 'idle' ? 'השיחות לא נטענו' : '';
+    return;
+  }
   bar.innerHTML = !w.length ? ic('check') + '<span>אין לקוחות שמחכים לתשובה</span>' :
     '<span>' + (w.length === 1 ? 'לקוח אחד מחכה' : w.length + ' לקוחות מחכים') + ' לתשובה</span><small>הכי הרבה: ' + esc(bizWord(max)) + (late ? ' · ' + cnt(late, 'אחד מעל 15 דקות', 'מעל 15 דקות') : '') + ' · לגעת כדי לענות</small>';
   if (late && openNow() && cvMode !== 'manual' && Date.now() - wBeepAt > 58000) { wBeepAt = Date.now(); beep(); }
