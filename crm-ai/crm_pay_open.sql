@@ -31,6 +31,20 @@ language sql stable security definer set search_path to 'public' as $$
 $$;
 revoke all on function public.crm_pay_seen(text, bigint, text, numeric, timestamptz) from public, anon, authenticated;
 
+-- a Priority receipt of the same sum since that day, written under ANOTHER customer (22.12: one sale, the receipt went out
+-- under a different name). It never closes the item, the name does not match and only a person knows whether it is the
+-- same sale; but the item then asks that, and does not tell anyone to write the payment a second time.
+create or replace function public.crm_pay_other_name(p_tail9 text, p_amount numeric, p_from timestamptz) returns text
+language sql stable security definer set search_path to 'public' as $$
+  select 'בפריוריטי יש מסמך על אותו סכום בשם אחר: ' || string_agg(x.doc || coalesce(' על שם ' || x.cust_name, '') || ' מ-' || to_char(x.date, 'DD.MM'), ', ' order by x.date, x.doc)
+  from (select r.doc, r.cust_name, r.date from priority_receipts r left join priority_customers c on c.cust_no = r.cust_no
+         where r.amount = p_amount and (p_tail9 is null or c.tail9 is distinct from p_tail9)
+           and r.date between (p_from at time zone 'Asia/Jerusalem')::date and (p_from at time zone 'Asia/Jerusalem')::date + 5
+           and not exists (select 1 from crm_takings t where t.doc_no = r.doc and t.cancelled_at is null)   -- already the paper of another payment
+         order by r.date, r.doc limit 2) x
+$$;
+revoke all on function public.crm_pay_other_name(text, numeric, timestamptz) from public, anon, authenticated;
+
 -- a person closed the item: the task opened for it (crm_loops_run) was marked done by a person, not by the system
 create or replace function public.crm_loop_closed_by_person(p_kind text, p_ref text) returns boolean
 language sql stable security definer set search_path to 'public' as $$
@@ -67,23 +81,26 @@ create or replace function public.crm_pay_open_loops() returns table (
 language sql stable security definer set search_path to 'public' as $$
   select 'paid_said_no_till'::text, 'נאמר ששולם ← רישום בקופה', 'paysaid:' || c.id,
          coalesce(s.name || ' · ', '') || '₪' || trim(to_char(c.amount, 'FM999G999G990D00')) || coalesce(' של ' || c.payer, '') || ', ' ||
-           to_char(c.created_at at time zone 'Asia/Jerusalem', 'DD.MM HH24:MI') || ': נאמר לקלוד שהלקוח שילם, והרישום לא בוצע. אין רישום בקופה, קבלה או חשבונית. ' ||
-           case when c.state = 'new' and c.created_at > now() - interval '23 hours' then 'לאשר את הכרטיס אצל קלוד, או לרשום בקופה'
+           to_char(c.created_at at time zone 'Asia/Jerusalem', 'DD.MM HH24:MI') || ': נאמר לקלוד שהלקוח שילם, והרישום לא בוצע. לא נמצא תשלום רשום על שם הלקוח. ' ||
+           case when o.said is not null then o.said || '. אם זו אותה מכירה, לא לרשום שוב ולא לחייב שוב, ולסמן "בוצע" במשימה שנפתחת על זה. אם זו מכירה אחרת, לרשום בקופה'
+                when c.state = 'new' and c.created_at > now() - interval '23 hours' then 'לאשר את הכרטיס אצל קלוד, או לרשום בקופה'
                 else 'לבקש מקלוד לרשום שוב, או לרשום בקופה' end ||
            '. אם בסוף לא שולם, לסמן "בוצע" במשימה שנפתחת על זה',
          c.amount, coalesce(s.name, 'משרד'), c.created_at, c.created_at + interval '30 minutes', c.created_at < now() - interval '30 minutes', c.tail9, 'kupa'::text
   from public.crm_pay_said_cards() c
   left join crm_staff s on lower(s.email) = lower(c.email) and s.active
+  left join lateral (select public.crm_pay_other_name(c.tail9, c.amount, c.created_at) said) o on true
   union all
   select 'term_cancel_open'::text, 'חיוב שלא עבר ← תשלום', 'termcancel:' || j.id,
          coalesce(s.name || ' · ', '') || '₪' || trim(to_char(j.amount, 'FM999G999G990D00')) || coalesce(' של ' || j.payer_name, '') || ' במסוף, ' ||
            to_char(coalesce(j.claimed_at, j.created_at) at time zone 'Asia/Jerusalem', 'DD.MM HH24:MI') || ': ' ||
            case j.status when 'cancelled' then 'החיוב בוטל במסוף' when 'declined' then 'הכרטיס סורב' else 'החיוב לא עבר' end ||
-           ', ואין רישום של תשלום מהלקוח. אם שילם בדרך אחרת, לרשום בקופה. אם לא שילם, לסמן "בוצע" במשימה שנפתחת על זה',
+           ', ואין רישום של תשלום מהלקוח. ' || coalesce(o.said || '. אם זו אותה מכירה, לא לחייב שוב ולא לרשום שוב, ולסמן "בוצע" במשימה שנפתחת על זה. ', '') || 'אם שילם בדרך אחרת, לרשום בקופה. אם לא שילם, לסמן "בוצע" במשימה שנפתחת על זה',
          j.amount, coalesce(s.name, 'משרד'), coalesce(j.done_at, j.created_at), coalesce(j.done_at, j.created_at) + interval '30 minutes',
          coalesce(j.done_at, j.created_at) < now() - interval '30 minutes', j.tail9, 'kupa'::text
   from crm_terminal_jobs j
   left join crm_staff s on lower(s.email) = lower(j.by) and s.active
+  left join lateral (select public.crm_pay_other_name(j.tail9, j.amount, j.created_at) said) o on true
   where j.created_at >= timestamptz '2026-12-22 00:00+02'
     and j.status in ('cancelled', 'declined', 'failed', 'expired', 'busy')
     and (not j.unknown or j.checked_result = 'not_charged')            -- an unclear charge nobody checked is term_check's
