@@ -97,6 +97,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="signin.js?v=2212"></script>
 <script>
 (function () {
 'use strict';
@@ -126,10 +127,10 @@ function signedIn(session) { if (!me || me.email !== session.user.email) { me = 
 sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
 function start() {
   show('wait');
-  sb.from('crm_staff').select('email,name').then(function (r) {
+  zisoStaff(sb, 'email,name').then(function (rows) {
     if (!me) return;
-    var mine = ((r.data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0]);
-    if (r.error || !mine) { loginBusy(false); sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
+    var mine = (rows.filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0]);
+    if (!mine) { loginBusy(false); sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
     loginBusy(false); $('who').textContent = mine.name; load();
   });
 }

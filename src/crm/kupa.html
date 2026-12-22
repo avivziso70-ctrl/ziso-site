@@ -443,6 +443,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="signin.js?v=2212"></script>
 <script src="piggy.js?v=0912"></script>
 <script src="../pay/pay.js?v=1811b"></script>
 <script src="idnum.js?v=1712"></script>
@@ -489,10 +490,9 @@ sb.auth.onAuthStateChange(function (ev, session) {
 });
 $('out').addEventListener('click', function () { if (confirm('לצאת מהחשבון?')) sb.auth.signOut(); });
 function start() {
-  sb.from('crm_staff').select('email,name').then(function (r) {
+  zisoStaff(sb, 'email,name').then(function (rows) {
     if (!me) return;
-    if (r.error) { loginBusy(false); me = null; show('login'); $('loginErr').textContent = 'לא הצלחתי לטעון את החשבון (' + (r.error.message || 'אין חיבור') + '). לנסות שוב.'; return; }
-    var mine = (r.data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0];
+    var mine = rows.filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0];
     if (!mine) { sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
     loginBusy(false); $('who').textContent = mine.name; show('form'); loadMine(); capsLoad(); tnCheck(); relabel();
     if (/^#refund/.test(location.hash)) rfDeep();

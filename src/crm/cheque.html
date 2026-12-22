@@ -140,6 +140,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 <main id="after" class="hidden"><div class="box done"><p class="big" aria-hidden="true">✓</p><h2 id="doneT"></h2><p id="doneP" class="muted"></p><a class="go hidden" id="doneDeal" href="#">חזרה להזמנה</a><button class="go line" type="button" id="newBtn">צ׳ק חדש</button></div></main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="signin.js?v=2212"></script>
 <script>
 (function () {
 'use strict';
@@ -169,16 +170,16 @@ function signedIn(session) { if (!me || me.email !== session.user.email) { me = 
 sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; $('who').textContent = ''; loginBusy(false); show('login'); } });
 function start() {
   var qs = new URLSearchParams(location.search), did = Number(qs.get('d')) || 0, src = qs.get('s') || '';
-  Promise.all([
-    sb.from('crm_staff').select('email,name'),
+  zisoStaff(sb, 'email,name').then(function (rows) { return Promise.all([
+    { data: rows },
     sb.from('sp_suppliers').select('id,name,kind,active').eq('active', true).order('name').limit(1000),
     did ? sb.from('crm_deals').select('id,deal_no,customer_name,customer_tail9').eq('id', did).maybeSingle() : Promise.resolve({ data: null }),
     /* ?s= : the photo of a cheque whose payment is already recorded (Aviv 22.12.2026). It joins that payment. */
     src ? sb.rpc('crm_pay_paper_list', { p_src: src }) : Promise.resolve({ data: null })
-  ]).then(function (rs) {
+  ]); }).then(function (rs) {
     if (!me) return;
-    var mine = ((rs[0].data || []).filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0]);
-    if (rs[0].error || !mine) { loginBusy(false); sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
+    var mine = (rs[0].data.filter(function (x) { return x.email.toLowerCase() === me.email.toLowerCase(); })[0]);
+    if (!mine) { loginBusy(false); sb.auth.signOut().then(function () { $('loginErr').textContent = 'החשבון הזה לא מורשה. לפנות לאביב.'; }); return; }
     loginBusy(false); $('who').textContent = mine.name;
     suppliers = (rs[1].data || []).filter(function (s) { return s.kind !== 'wa_inbox'; });
     deal = rs[2].data || null; join = src ? ((rs[3].data || []).filter(function (o) { return o.paper === 'cheque'; })[0] || null) : null;
