@@ -1406,12 +1406,26 @@ function drawDlv() {
 }
 function loadPays() {
   if (!deal) return; var id = deal.id;
-  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,cancel_note,pay_pr_id,paid_at,by').eq('deal_id', id).order('at', { ascending: true }).then(function (r) {
+  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,cancel_note,pay_pr_id,paid_at,by' + (missCols ? ',mark_miss,mark_miss_done_at,marked_at,goods_taken,goods_items' : '')).eq('deal_id', id).order('at', { ascending: true }).then(function (r) {
     if (!deal || deal.id !== id || r.error) return;
     takings = r.data || []; drawPays(); drawBar();
   });
 }
-var tkOpen = null;
+var tkOpen = null, missCols = false;
+/* Goods that the till said left and that could not be written on a line of this order (the line is gone, a bad quantity).
+   It stays under the payment until someone checked what left, fixed the order, and wrote in a few words what was done. */
+function missHtml(t) {
+  /* the till saved the payment and the write on the lines never happened (no connection at that moment): nobody tries it
+     again alone; here a person can, and the database still writes it once only */
+  if (missCols && !t.marked_at && !t.mark_miss && t.goods_taken && Array.isArray(t.goods_items) && t.goods_items.some(function (g) { return g && g.lid; }) && Date.now() - new Date(t.at).getTime() > 10 * 60000 && new Date(t.at).getTime() >= Date.parse('2026-12-22T08:00:00Z'))
+    return '<div class="tkc" data-tk="' + t.id + '" data-miss="1"><p class="warn small" role="status" style="margin:0">בקופה נרשם שיצאה סחורה בתשלום הזה, וזה עוד לא נכתב על שורות ההזמנה.</p>' +
+      '<p class="err small" data-miss-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small" data-mark-now="1">לכתוב עכשיו על השורות</button></div></div>';
+  if (!Array.isArray(t.mark_miss) || !t.mark_miss.length || t.mark_miss_done_at) return '';
+  var what = t.mark_miss.map(function (g) { return esc(String(g.desc || g.name || 'פריט').slice(0, 40)) + ' × ' + esc(g.qty == null ? '?' : g.qty); }).join(', ');
+  return '<div class="tkc" data-tk="' + t.id + '" data-miss="1"><p class="warn small" role="status" style="margin:0">בקופה נרשם שיצא: ' + what + ', וזה לא נכתב על שורה בהזמנה. לבדוק מה יצא, לעדכן "נמסר" בשורה הנכונה, ולכתוב כאן מה נעשה.</p>' +
+    '<input data-miss-note="1" maxlength="200" placeholder="מה נעשה? למשל: עודכן נמסר באריח" aria-label="מה נעשה" style="margin-top:8px;width:100%">' +
+    '<p class="err small" data-miss-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small" data-miss-yes="1">טופל</button></div></div>';
+}
 function drawPays() {
   var live = takings.filter(function (t) { return !t.cancelled_at; }), off = takings.filter(function (t) { return t.cancelled_at; });
   $('payList').innerHTML = (live.length ? live.map(function (t) {
@@ -1422,7 +1436,7 @@ function drawPays() {
       (tkOpen === t.id ? '<div class="tkc" data-tk="' + t.id + '"><b>למה מבטלים את התשלום?</b><div class="opts"><button type="button" class="opt" data-tk-why="mistake" aria-pressed="false">נרשם בטעות</button><button type="button" class="opt" data-tk-why="returned" aria-pressed="false">הכסף הוחזר ללקוח</button></div>' +
         '<input data-tk-note="1" maxlength="200" placeholder="פרטים (לא חובה)" aria-label="פרטים" style="margin-top:8px">' +
         (t.closed_at ? '<p class="mute small" style="margin:6px 0 0">כבר יצאה קבלה ' + esc(t.doc_no || '') + '. הביטול כאן פותח למשרד משימה לבטל אותה בפריוריטי.</p>' : '') +
-        '<p class="err small" data-tk-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small red" data-tk-yes="1">ביטול התשלום</button><button type="button" class="btn small" data-tk-no="1">חזרה</button></div></div>' : '');
+        '<p class="err small" data-tk-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small red" data-tk-yes="1">ביטול התשלום</button><button type="button" class="btn small" data-tk-no="1">חזרה</button></div></div>' : '') + missHtml(t);
   }).join('') : '<p class="mute">עוד לא נרשם תשלום להזמנה הזו.</p>') +
     off.map(function (t) { return '<p class="off"><b class="num">' + money(t.amount) + '</b> ' + METHOD[t.method] + ' · בוטל ' + fmtTime(t.cancelled_at) + (t.cancel_note ? ' · ' + esc(t.cancel_note) : '') + '</p>'; }).join('');
   var paid = paidSum(); $('paySum').textContent = paid > 0 ? '· שולם ' + money(paid) : '';
@@ -1430,6 +1444,24 @@ function drawPays() {
 $('payList').addEventListener('click', function (e) {
   var b = e.target.closest('button'), box = e.target.closest('[data-tk]'); if (!b || !box) return;
   var id = Number(box.dataset.tk);
+  if (b.dataset.markNow) {
+    var mErr = box.querySelector('[data-miss-err]'); b.disabled = true;
+    sb.rpc('crm_taking_mark_out', { p_taking: id }).then(function (r) {
+      if (r.error || !r.data) { b.disabled = false; mErr.textContent = 'לא נכתב. בדקו חיבור ונסו שוב'; return; }
+      loadPays(); if (r.data.ok && !dirty) openDeal(deal.id);   // the lines changed in the database: show them
+    }, function () { b.disabled = false; mErr.textContent = 'לא נכתב. בדקו חיבור ונסו שוב'; });
+    return;
+  }
+  if (b.dataset.missYes) {
+    var note = box.querySelector('[data-miss-note]').value.trim(), me_ = box.querySelector('[data-miss-err]');
+    if (note.length < 3) { me_.textContent = 'לכתוב בכמה מילים מה נעשה'; return; }
+    b.disabled = true;
+    sb.rpc('crm_taking_miss_close', { p_taking: id, p_note: note }).then(function (r) {
+      if (r.error || !r.data || !r.data.ok) { b.disabled = false; me_.textContent = (r.data && r.data.error) || 'לא נשמר. נסו שוב'; return; }
+      loadPays();
+    }, function () { b.disabled = false; me_.textContent = 'לא נשמר. נסו שוב'; });
+    return;
+  }
   if (b.dataset.tkAsk) { tkOpen = tkOpen === id ? null : id; drawPays(); var f = $('payList').querySelector('.tkc .opt'); if (f) f.focus(); return; }
   if (b.dataset.tkNo) { tkOpen = null; drawPays(); return; }
   if (b.dataset.tkWhy) { box.querySelectorAll('[data-tk-why]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); box.querySelector('[data-tk-err]').textContent = ''; return; }
@@ -1944,7 +1976,7 @@ sessionSure(4).then(function (r) {
     sb.from('sp_suppliers').select('id,name,order_email,order_wa_phone,order_contact,order_paused,price_by_ask').then(function (x) { (x.data || []).forEach(function (s) { suppliers[s.id] = s; }); }),
     sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; }),
     /* can the database take a save that reads first? asked once; with no answer the page saves as it always did */
-    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); }, function () {})
+    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); missCols = !!(x && !x.error && x.data && x.data.mark_out >= 2); }, function () {})
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
     var wantQ = /[?&]quote=1/.test(location.search), sp = new URLSearchParams(location.search);

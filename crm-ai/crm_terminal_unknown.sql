@@ -43,6 +43,9 @@ begin
   end if;
 end $$;
 alter table public.crm_takings add column if not exists term_job bigint;   -- the terminal job this payment came from
+-- a charge whose till row was cancelled: who said the money went back to the customer, and when
+alter table public.crm_terminal_jobs add column if not exists back_at timestamptz;
+alter table public.crm_terminal_jobs add column if not exists back_by text;
 create index if not exists crm_takings_term_job on public.crm_takings (term_job) where term_job is not null;
 
 -- Does a till row fit a job? The same amount, and never another order or another customer than the job was sent for.
@@ -54,14 +57,22 @@ $$;
 
 -- A payment row may name only a job it fits and that no other live row names: a wrong number is dropped, never a reason to
 -- lose the row (the money was taken; the row must be saved). The job then stays open and is closed by a person.
+-- Only a card row of the terminal is the record of a terminal charge (a cash row is other money), and only of a charge
+-- that passed or may have passed (never of one the terminal refused). A row that names the charge and leaves the order or
+-- the customer empty gets them from the charge: it was sent for that order, so that is where its money belongs.
 create or replace function public.crm_takings_term_job_fix() returns trigger
 language plpgsql security definer set search_path to 'public' as $function$
+declare j public.crm_terminal_jobs;
 begin
-  if new.term_job is not null and (
-       not exists (select 1 from public.crm_terminal_jobs j where j.id = new.term_job and public.crm_terminal_fits(j, new.amount, new.deal_id, new.tail9))
-       or exists (select 1 from public.crm_takings t where t.term_job = new.term_job and t.cancelled_at is null)) then
-    new.term_job := null;
+  if new.term_job is null then return new; end if;
+  select * into j from public.crm_terminal_jobs where id = new.term_job;
+  if j.id is null or new.method is distinct from 'card_terminal' or not (j.status = 'approved' or j.unknown)
+     or not public.crm_terminal_fits(j, new.amount, new.deal_id, new.tail9)
+     or exists (select 1 from public.crm_takings t where t.term_job = new.term_job and t.cancelled_at is null) then
+    new.term_job := null; return new;
   end if;
+  if new.deal_id is null and j.deal_id is not null then new.deal_id := j.deal_id; end if;
+  if new.tail9 is null and j.tail9 is not null then new.tail9 := j.tail9; end if;
   return new;
 end $function$;
 do $$ begin
@@ -94,22 +105,45 @@ do $$ begin
   end if;
 end $$;
 
--- Is this job's money written in the till? Only by a row that names it. A row of the same amount that does not name it
--- proves nothing: it may be another order's payment.
+-- Is this job's money written in the till? Only by a live row that names it. A row of the same amount that does not name
+-- it proves nothing: it may be another order's payment. A cancelled row is no record: the terminal took the money, so the
+-- job is open again until it is written anew or the money is known to have gone back.
 create or replace function public.crm_terminal_recorded(p_id bigint) returns boolean
 language sql stable security definer set search_path to 'public' as $$
-  select exists (select 1 from public.crm_takings t where t.term_job = p_id)
+  select exists (select 1 from public.crm_takings t where t.term_job = p_id and t.cancelled_at is null)
 $$;
 revoke all on function public.crm_terminal_recorded(bigint) from public, anon, authenticated;
+
+-- The money of this job went back to the customer: a person said so on the job, or its row was cancelled as "the money was
+-- returned" (crm_taking_cancel), or a card refund of that very transaction is done.
+create or replace function public.crm_terminal_back(p_id bigint) returns boolean
+language sql stable security definer set search_path to 'public' as $$
+  select exists (select 1 from public.crm_terminal_jobs j where j.id = p_id and j.back_at is not null)
+      or exists (select 1 from public.crm_takings t where t.term_job = p_id and t.cancelled_at is not null
+                  and (t.cancel_note like 'הכסף הוחזר ללקוח%'
+                       or (t.tz_index is not null and exists (select 1 from public.crm_refunds f
+                             where f.tz_index = t.tz_index and f.tz_day = t.tz_day and f.status = 'done'))))
+$$;
+revoke all on function public.crm_terminal_back(bigint) from public, anon, authenticated;
+
+-- Its till row was cancelled and nothing took its place: the charge passed and has no record now.
+create or replace function public.crm_terminal_dropped(p_id bigint) returns boolean
+language sql stable security definer set search_path to 'public' as $$
+  select exists (select 1 from public.crm_takings t where t.term_job = p_id and t.cancelled_at is not null)
+     and not public.crm_terminal_recorded(p_id) and not public.crm_terminal_back(p_id)
+$$;
+revoke all on function public.crm_terminal_dropped(bigint) from public, anon, authenticated;
 
 -- The jobs that still need a person: outcome unknown and nobody checked, or charged and not written in the till. No time
 -- limit. Unknown ones first: they hold the whole terminal.
 create or replace function public.crm_terminal_open() returns setof public.crm_terminal_jobs
 language sql stable security definer set search_path to 'public' as $$
   select j.* from public.crm_terminal_jobs j
-   where coalesce(j.checked_result, '') not in ('not_charged', 'recorded')
+   where coalesce(j.checked_result, '') <> 'not_charged'
      and ((j.unknown and j.checked_at is null)
-          or ((j.status = 'approved' or j.checked_result = 'charged') and not public.crm_terminal_recorded(j.id)))
+          or ((j.status = 'approved' or j.checked_result = 'charged') and coalesce(j.checked_result, '') <> 'recorded'
+              and not public.crm_terminal_recorded(j.id) and not public.crm_terminal_back(j.id))
+          or (j.checked_result = 'recorded' and public.crm_terminal_dropped(j.id)))   -- was written, and the row was cancelled since
    order by (j.unknown and j.checked_at is null) desc, j.id desc
 $$;
 revoke all on function public.crm_terminal_open() from public, anon, authenticated;
@@ -126,7 +160,9 @@ language sql stable security definer set search_path to 'public' as $$
     'by', coalesce((select s.name from public.crm_staff s where lower(s.email) = lower(j.by) limit 1), ''),
     'payer', j.payer_name, 'tail9', j.tail9, 'deal_id', j.deal_id,
     'deal_no', (select d.deal_no from public.crm_deals d where d.id = j.deal_id),
-    'late', coalesce(j.message like 'אושר במסוף באיחור%', false))
+    'late', coalesce(j.message like 'אושר במסוף באיחור%', false),
+    'cancelled', public.crm_terminal_dropped(j.id),
+    'said', j.status <> 'approved' and j.checked_result = 'charged')   -- "charged" is a person's word here, not the terminal's
 $$;
 revoke all on function public.crm_terminal_open_json(public.crm_terminal_jobs) from public, anon, authenticated;
 
@@ -193,6 +229,8 @@ begin
         then 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' לא קיבל תשובה ברורה מהמסוף, ולא ידוע אם עבר. עד שסוגרים אותו לא נשלח שום חיוב חדש במסוף, בשום סכום. לבדוק ברשימת החיובים בקופה ולסמן שם אם חויב או לא'
       when coalesce(o.message, '') like 'אושר במסוף באיחור%'
         then 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' אושר במסוף באיחור, אחרי שסומן שלא חויב, ועוד לא נרשם בקופה. לא נשלח חיוב נוסף. קודם רושמים אותו בקופה ובודקים שהלקוח לא חויב פעמיים'
+      when public.crm_terminal_dropped(o.id)
+        then 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' עבר במסוף, והרישום שלו בקופה בוטל. לא נשלח חיוב נוסף. קודם סוגרים אותו בקופה: רושמים אותו מחדש, או מסמנים שהכסף הוחזר ללקוח'
       when o.status = 'approved' and o.done_at > now() - interval '60 seconds'
         then 'חיוב של ' || sum_ || who_ || ' אושר במסוף לפני רגע ונרשם עכשיו. לא נשלח חיוב נוסף. אם זה חיוב אחר, לנסות שוב בעוד דקה'
       else 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' עבר במסוף ועוד לא נרשם בקופה. לא נשלח חיוב נוסף. קודם רושמים אותו בקופה מרשימת החיובים' end);
@@ -244,14 +282,30 @@ language plpgsql security definer set search_path to 'public' as $function$
 declare me text := public.crm_me(); j public.crm_terminal_jobs; row_id bigint;
 begin
   if me is null then raise exception 'not allowed' using errcode = '42501'; end if;
-  if p_result not in ('charged', 'not_charged', 'recorded') then raise exception 'bad result'; end if;
+  if p_result not in ('charged', 'not_charged', 'recorded', 'returned') then raise exception 'bad result'; end if;
   select * into j from public.crm_terminal_jobs where id = p_id for update;
   if not found then return jsonb_build_object('refused', 'החיוב לא נמצא'); end if;
   if j.status in ('queued', 'running') then return jsonb_build_object('refused', 'החיוב עוד רץ במסוף'); end if;
   if p_result = 'not_charged' and (j.status = 'approved' or not j.unknown) then
     return jsonb_build_object('refused', case when j.status = 'approved' then 'המסוף אישר את החיוב הזה, אז אי אפשר לסמן שלא חויב. לרשום אותו בקופה' else 'אין מה לסמן בחיוב הזה' end);
   end if;
+  -- "not charged" never closes a charge that has a row in the till, and a person's "it passed" is not taken back by
+  -- another press: only the owner changes it (a wrong press is the owner's to undo)
+  if p_result = 'not_charged' and public.crm_terminal_recorded(p_id) then
+    return jsonb_build_object('refused', 'החיוב הזה רשום בקופה, אז אי אפשר לסמן שלא חויב. אם נרשם בטעות, קודם מבטלים את הרישום');
+  end if;
+  if p_result = 'not_charged' and j.checked_result in ('charged', 'recorded') and not public.crm_is_owner() then
+    return jsonb_build_object('refused', 'כבר סומן שהחיוב הזה עבר. רק אביב יכול לשנות את הסימון ל"לא חויב"');
+  end if;
   if p_result = 'charged' and not j.unknown then return jsonb_build_object('refused', 'אין מה לסמן בחיוב הזה'); end if;
+  -- the till row of a charge that passed was cancelled, and the money went back to the customer: a person says so here
+  if p_result = 'returned' then
+    if not public.crm_terminal_dropped(p_id) then return jsonb_build_object('refused', 'אין מה לסמן בחיוב הזה'); end if;
+    update public.crm_terminal_jobs set back_at = now(), back_by = me where id = p_id;
+    insert into public.crm_audit (who, action, detail)
+    values (me, 'term_check', jsonb_build_object('job', j.id, 'amount', j.amount, 'result', 'returned', 'status', j.status, 'sent_by', j."by", 'was', j.checked_result));
+    return jsonb_build_object('ok', true, 'recorded', false);
+  end if;
   if p_result = 'recorded' then
     if not (j.status = 'approved' or j.unknown) then return jsonb_build_object('refused', 'אין מה לסמן בחיוב הזה'); end if;
     if not public.crm_terminal_recorded(p_id) then
@@ -265,12 +319,12 @@ begin
           || case when j.deal_id is not null or j.tail9 is not null then ' ללקוח ולהזמנה של החיוב הזה. רישום של הזמנה אחרת לא סוגר אותו' else ' שעוד לא שויך לחיוב' end
           || '. קודם רושמים את החיוב בקופה');
       end if;
-      update public.crm_takings set term_job = p_id where id = row_id;
+      update public.crm_takings set term_job = p_id, deal_id = coalesce(deal_id, j.deal_id), tail9 = coalesce(tail9, j.tail9) where id = row_id;
     end if;
   end if;
   update public.crm_terminal_jobs set checked_at = now(), checked_by = me, checked_result = p_result where id = p_id;
   insert into public.crm_audit (who, action, detail)
-  values (me, 'term_check', jsonb_build_object('job', j.id, 'amount', j.amount, 'result', p_result, 'status', j.status, 'sent_by', j."by", 'taking', row_id));
+  values (me, 'term_check', jsonb_build_object('job', j.id, 'amount', j.amount, 'result', p_result, 'status', j.status, 'sent_by', j."by", 'taking', row_id, 'was', j.checked_result));
   return jsonb_build_object('ok', true, 'recorded', public.crm_terminal_recorded(p_id));
 end $function$;
 
@@ -327,7 +381,8 @@ language sql stable security definer set search_path to 'public' as $$
   select 'term_check'::text, 'חיוב במסוף ← רישום בקופה', 'termcheck:' || j.id,
          coalesce(s.name || ' · ', '') || '₪' || trim(to_char(j.amount, 'FM999G999G990D00')) || coalesce(' של ' || j.payer_name, '') || ' במסוף, ' ||
            to_char(coalesce(j.claimed_at, j.created_at) at time zone 'Asia/Jerusalem', 'DD.MM HH24:MI') || ': ' ||
-           case when j.message like 'אושר במסוף באיחור%' then 'אושר באיחור, אחרי שסומן שלא חויב. לבדוק שהלקוח לא חויב פעמיים, ולרשום בקופה'
+           case when public.crm_terminal_dropped(j.id) then 'החיוב עבר, והרישום שלו בקופה בוטל. לרשום אותו מחדש, או לסמן בקופה שהכסף הוחזר ללקוח'
+                when j.message like 'אושר במסוף באיחור%' then 'אושר באיחור, אחרי שסומן שלא חויב. לבדוק שהלקוח לא חויב פעמיים, ולרשום בקופה'
                 when j.status = 'approved' or j.checked_result = 'charged' then 'החיוב עבר ועוד לא נרשם בקופה. לרשום אותו מרשימת החיובים'
                 else 'לא ידוע אם החיוב עבר, והמסוף חסום לחיוב חדש עד שסוגרים. לבדוק ברשימת החיובים בקופה ולסמן שם' end,
          j.amount, coalesce(s.name, 'משרד'), coalesce(j.done_at, j.created_at), coalesce(j.done_at, j.created_at) + interval '30 minutes',

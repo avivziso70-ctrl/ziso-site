@@ -772,10 +772,18 @@ var lastTaking = null;
    never reads the lines and writes them back: two screens doing that at once would lose one of the updates. Whether the
    database can do it is asked once, when the till opens (crm_caps); if it cannot yet, the till marks nothing, as before. */
 var caps = {};
-function capsLoad() { sb.rpc('crm_caps').then(function (r) { caps = (!r.error && r.data) || {}; }, function () { caps = {}; }); }
+function capsLoad() {
+  sb.rpc('crm_caps').then(function (r) { caps = (!r.error && r.data) || {}; }, function () { caps = {}; });
+  sb.rpc('crm_is_owner').then(function (r) { if (me) me.owner = !r.error && r.data === true; }, function () {});   // only for one button in the terminal box; the database decides again
+}
 function markOut(id, row) {
   if (!caps.mark_out || !id || !row.deal_id || !row.goods_taken || !(row.goods_items || []).some(function (g) { return g.lid; })) return;
-  sb.rpc('crm_taking_mark_out', { p_taking: id }).then(null, function () {});
+  sb.rpc('crm_taking_mark_out', { p_taking: id }).then(function (r) {
+    var d = r && !r.error && r.data; if (!d) return;
+    // the payment is saved either way; what could not be written on the order stays open for the office, and is said here
+    if (d.missed) say('התשלום נרשם. ' + (d.missed > 1 ? d.missed + ' שורות' : 'שורה אחת') + ' לא נמצאו בהזמנה ולא סומנו כ"נמסר". נפתח נושא לבדיקה במשרד.');
+    else if (d.over && d.over.length) say('התשלום נרשם. ב"' + String(d.over[0].desc || 'שורה').slice(0, 30) + '" רשום שיצאו ' + d.over[0].out + ' מתוך ' + d.over[0].qty + '. נפתח נושא לבדיקה במשרד.');
+  }, function () {});
 }
 function rowOf(v, j) {
   var row = { by: me.email, deal_id: pick && pick.deal_id && v.payer_name === pick.name ? pick.deal_id : null, amount: v.amount, method: v.method, payer_name: v.payer_name, tail9: v.tail9, reason: v.reason, goods_taken: v.goods_taken, goods: v.goods, goods_items: gItems(), payments: j ? Number(j.payments) || 1 : v.payments, pay_pr_id: j ? String(j.pr_id) : null };
@@ -1017,6 +1025,11 @@ function tcDraw() {
     T = c.late ? 'חיוב של ' + sum + ' אושר במסוף באיחור' : 'חיוב של ' + sum + ' עבר ועוד לא נרשם';
     P = sent + (c.late ? 'הוא סומן קודם כ"לא חויב", ואחר כך המסוף אישר אותו. לבדוק ברשימת החיובים שהלקוח לא חויב פעמיים, ולרשום אותו.' : 'הכסף נגבה מהלקוח. לא לחייב שוב: נשאר רק לרשום למי ועל מה.');
     main = 'record'; more = 'recorded';
+    if (c.cancelled) {   // it was written in the till and that row was cancelled since: written anew, or the money went back
+      T = 'חיוב של ' + sum + ' עבר, והרישום שלו בוטל';
+      P = sent + 'הכסף נגבה מהלקוח במסוף, והרישום שלו בקופה בוטל. אם נרשם בטעות, לרשום אותו מחדש למי ועל מה. אם הכסף הוחזר ללקוח, לסמן.';
+      alt = 'returned'; more = '';
+    } else if (c.said && me && me.owner) alt = 'unsay';   // "charged" was a person's press, not the terminal's word: the owner may take it back
   } else if (tc.look === 'found') {
     T = 'חיוב של ' + sum + ' עבר במסוף'; P = sent + 'המסוף לא החזיר תשובה, אבל החיוב מופיע ברשימת החיובים שלו. לא לחייב שוב.';
     main = 'record';
@@ -1027,7 +1040,7 @@ function tcDraw() {
     T = 'לא ברור אם חיוב של ' + sum + ' עבר'; P = sent + 'המסוף לא החזיר תשובה, ורשימת החיובים שלו לא נטענה.' + hold;
     main = 'look'; alt = 'not_charged'; more = 'charged';
   } else { T = 'לא ברור אם חיוב של ' + sum + ' עבר'; P = sent + 'בודק ברשימת החיובים של המסוף…'; }
-  var W = { record: 'לרשום אותו בקופה', not_charged: main === 'not_charged' ? 'לא חויב. אפשר לחייב שוב' : 'בדקתי במסוף: לא חויב', look: 'לבדוק שוב', charged: 'יש אישור מהמסוף: החיוב עבר', recorded: 'כבר רשום בקופה' };
+  var W = { record: 'לרשום אותו בקופה', not_charged: main === 'not_charged' ? 'לא חויב. אפשר לחייב שוב' : 'בדקתי במסוף: לא חויב', look: 'לבדוק שוב', charged: 'יש אישור מהמסוף: החיוב עבר', recorded: 'כבר רשום בקופה', returned: 'הכסף הוחזר ללקוח', unsay: 'סומן בטעות: לא חויב' };
   var sig = [T, P, main, alt, more, tc.busy].join('|'); if (sig === tc.drawn) return; tc.drawn = sig;   // drawn only when something changed
   $('tcTitle').textContent = T; $('tcText').textContent = P;
   [['tcMain', main], ['tcAlt', alt], ['tcMore', more]].forEach(function (x) { var b = $(x[0]); b.classList.toggle('hidden', !x[1]); b.dataset.do = x[1]; b.textContent = W[x[1]] || ''; b.disabled = tc.busy; });
@@ -1059,7 +1072,7 @@ $('tc').addEventListener('click', function (e) {
   var b = e.target.closest('[data-do]'), what = b && b.dataset.do; if (!what || tc.busy) return;
   if (what === 'look') return tcLook();
   if (what === 'record') return tc.c.why === 'unknown' ? tcMark('charged').then(function (ok) { if (ok) tcRecord(); }) : tcRecord();
-  tcMark(what).then(function (ok) { if (ok) { if (what === 'not_charged') say('סומן שלא חויב. אפשר לחייב שוב'); tnCheck(); } });
+  tcMark(what === 'unsay' ? 'not_charged' : what).then(function (ok) { if (ok) { if (what === 'not_charged' || what === 'unsay') say('סומן שלא חויב. אפשר לחייב שוב'); if (what === 'returned') say('סומן שהכסף הוחזר ללקוח'); tnCheck(); } });
 });
 
 /* ---------- my last entries: what still waits for a receipt, and undoing a card charge that never happened ---------- */
