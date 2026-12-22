@@ -82,6 +82,19 @@ language sql stable security definer set search_path = public as $$
   order by 5 desc, abs(b.tx_date - (p_at at time zone 'Asia/Jerusalem')::date), b.tx_date, b.id
 $$;
 
+-- the task that crm_loops_run opened for a stuck item is marked done once the item itself is closed, so it is not left
+-- hanging after the photo, the reference or the receipt arrived
+create or replace function public.crm_pay_paper_tasks() returns void
+language sql security definer set search_path = public as $$
+  update crm_tasks k set done_at = now(), done_by = 'auto: נסגר'
+  from crm_loop_alerts a
+  where a.task_id = k.id and k.done_at is null and a.at >= timestamptz '2026-12-22 00:00+02'
+    and case a.kind when 'chq_photo' then not exists (select 1 from crm_pay_paper_open() o where o.src = a.ref and o.paper = 'cheque')
+                    when 'trf_ref' then not exists (select 1 from crm_pay_paper_open() o where o.src = a.ref and o.paper = 'transfer')
+                    when 'receipt' then exists (select 1 from crm_takings t where 'taking:' || t.id = a.ref and (t.closed_at is not null or t.cancelled_at is not null))
+                    else false end
+$$;
+
 -- closes by itself what the bank or the customer's screenshot already shows; p_src = one payment only
 create or replace function public.crm_pay_papers_auto(p_src text default null) returns integer
 language plpgsql security definer set search_path = public as $$
@@ -105,6 +118,7 @@ begin
       end if;
     end if;
   end loop;
+  perform crm_pay_paper_tasks();
   return n;
 end $$;
 
@@ -147,6 +161,7 @@ begin
   if tx is not null and not exists (select 1 from crm_pay_bank_like(o.amount, o.name, o.opened_at) c where c.id = tx) then raise exception 'השורה הזו בבנק לא מתאימה, או שכבר שויכה לתשלום אחר'; end if;
   if rn is not null and exists (select 1 from crm_pay_papers x where x.cancelled_at is null and x.ref_no = rn and x.src <> o.src) then raise exception 'האסמכתא % כבר רשומה על תשלום אחר', rn; end if;
   insert into crm_pay_papers ("by", src, kind, ref_no, image_path, bank_tx_id) values (who, o.src, case when tx is not null then 'bank' else 'ref' end, rn, img, tx);
+  perform crm_pay_paper_tasks();
   insert into crm_audit (who, action, tail9, detail) values (who, 'pay_ref', o.tail9, jsonb_build_object('src', o.src, 'kind', case when tx is not null then 'bank' when img is not null then 'image' else 'number' end));
   return jsonb_build_object('ok', true, 'src', o.src, 'name', o.name, 'amount', o.amount);
 end $$;
@@ -171,7 +186,7 @@ begin
   return jsonb_build_object('ok', true, 'closed', r.doc is not null, 'doc', d, 'cust', r.cust_name);
 end $$;
 
-revoke all on function public.crm_name_words(text), public.crm_pay_paper_open(), public.crm_pay_bank_like(numeric, text, timestamptz), public.crm_pay_papers_auto(text), public.crm_pay_paper_loops(),
+revoke all on function public.crm_name_words(text), public.crm_pay_paper_open(), public.crm_pay_bank_like(numeric, text, timestamptz), public.crm_pay_papers_auto(text), public.crm_pay_paper_tasks(), public.crm_pay_paper_loops(),
   public.crm_pay_paper_list(text), public.crm_pay_ref_save(jsonb), public.crm_taking_doc(bigint, text) from public, anon, authenticated;
 grant execute on function public.crm_pay_paper_list(text), public.crm_pay_ref_save(jsonb), public.crm_taking_doc(bigint, text) to authenticated;
 grant execute on function public.crm_pay_papers_auto(text) to service_role;
@@ -213,6 +228,8 @@ begin
     a := 'deal_id, taking_id, note, image_path, read, fixed)'; b := 'did, tid, nullif(btrim(coalesce(p->>''note'', '''')), ''''),';
     if position(a in f) = 0 or position(b in f) = 0 then raise exception 'crm_pay_papers: cheques 4'; end if;
     f := replace(replace(f, a, 'deal_id, taking_id, receipt_doc, note, image_path, read, fixed)'), b, 'did, tid, rdoc, nullif(btrim(coalesce(p->>''note'', '''')), ''''),');
+    a := '  insert into crm_audit (who, action, tail9, detail) values (who, ''cheques_save'''; if position(a in f) = 0 then raise exception 'crm_pay_papers: cheques 5'; end if;
+    f := replace(f, a, E'  if src is not null then perform crm_pay_paper_tasks(); end if;\n' || a);
     execute f;
   end if;
 end $patch$;
