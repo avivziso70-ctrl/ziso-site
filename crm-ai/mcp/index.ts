@@ -297,7 +297,7 @@ async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
     const r = await u.from("crm_takings").insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: d.method, payer_name: d.payer_name, tail9: d.tail9 || null, reason: d.reason,
       goods_taken: !!d.goods_taken, goods: d.goods || null, goods_items: d.goods_taken && Array.isArray(d.goods_items) && d.goods_items.length ? d.goods_items : null, payments: d.payments || 1 }).select("id").single();
     if (r.error) throw r.error;
-    await markTaken(u, d);
+    await markTaken(u, d, Number(r.data.id), true);
     await crmLog(u, "bot_taking", d.tail9 || null, { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null, via: "mcp" });
     const sum = "₪" + Number(d.amount).toLocaleString("he-IL") + " מ" + clean(d.payer_name, 40);
     const doc = await issueDoc(me, Number(r.data.id), d, clean(d.payer_name, 60), String(d.method), clean(d.reason, 120));
@@ -359,7 +359,8 @@ async function termFinish(me: Me, c: any, waitMs: number): Promise<{ ok: boolean
       if (!mine) return { ok: true, msg: "החיוב הזה כבר נרשם." };
       const why = d.deal_no ? "הזמנה " + d.deal_no : clean(d.description, 80).length >= 3 ? clean(d.description, 80) : "חיוב באשראי";
       const row: any = { by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: "card_terminal", payer_name: d.cust_name || "לקוח", tail9: d.tail9 || null, reason: why,
-        goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods || null : null, goods_items: d.goods_taken && Array.isArray(d.goods_items) && d.goods_items.length ? d.goods_items : null, payments: d.payments || 1, term_job: jobId };
+        goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods || null : null, goods_items: d.goods_taken && Array.isArray(d.goods_items) && d.goods_items.length ? d.goods_items : null, payments: d.payments || 1 };
+      if (c.act?.term_lock) row.term_job = jobId;   // only where the database has the lock (asked before the charge was sent)
       const tz = await termTz(me, u, Number(d.amount), Number(c.act?.term_at) || Date.now());
       let ins = await u.from("crm_takings").insert(tz ? { ...row, ...tz } : row).select("id").single();
       if (ins.error && tz) ins = await u.from("crm_takings").insert(row).select("id").single();   // that line was taken in the till a second ago
@@ -369,7 +370,7 @@ async function termFinish(me: Me, c: any, waitMs: number): Promise<{ ok: boolean
         await audit(me, "mcp_term_unsaved", { card: c.id, job: jobId, amount: d.amount }, d.tail9 || null);
         return { ok: false, msg };
       }
-      if (d.goods_taken) await markTaken(u, d).catch(() => {});
+      if (d.goods_taken) await markTaken(u, d, Number(ins.data.id), true).catch(() => {});
       let msg = "שולם במסוף: ₪" + Number(d.amount).toLocaleString("he-IL") + (j.last4 ? " (כרטיס " + j.last4 + ")" : "") + " ונרשם בקופה." + (d.deal_no ? " ההזמנה " + d.deal_no + " עודכנה." : "");
       await admin.from("crm_mcp_cards").update({ result: msg }).eq("id", c.id);
       if (d.doc) { msg += await issueDoc(me, Number(ins.data.id), d, clean(d.cust_name, 60), "card_terminal", why); await admin.from("crm_mcp_cards").update({ result: msg.slice(0, 500) }).eq("id", c.id); }
@@ -396,12 +397,16 @@ async function termStart(me: Me, c: any): Promise<{ ok: boolean; msg: string }> 
   if (!(amount > 0)) return back("חסר סכום לחיוב.");
   const st = await u.rpc("crm_terminal_state");
   if (st.error || st.data?.on !== true || st.data?.alive !== true) return back("המסוף בעסק לא מחובר כרגע, שום דבר לא חויב. אפשר לשלוח ללקוח קישור לתשלום: הכרטיס מחכה בצ׳אט של ה-CRM.");
+  // the lock against a second blind charge is used only when this database says it has it; without it, the old call
+  const lock = Number(st.data?.lock) >= 2;
   await ensureCust(u, me, d);
-  const q = await u.rpc("crm_terminal_charge", { p_amount: amount, p_payments: d.payments || 1 });
+  const q = lock
+    ? await u.rpc("crm_terminal_charge_for", { p_amount: amount, p_payments: d.payments || 1, p_payer: clean(d.cust_name, 80) || null, p_tail9: d.tail9 || null, p_deal: d.deal_id || null })
+    : await u.rpc("crm_terminal_charge", { p_amount: amount, p_payments: d.payments || 1 });
   if (q.error || !q.data) return back("החיוב לא נשלח למסוף. לנסות שוב.");
   // a refusal because an earlier charge of this sum is still open says so itself; any other refusal came before the terminal got the sum
   if (q.data.refused) return back(q.data.blocked ? clean(q.data.refused, 320) + ". קודם סוגרים את החיוב הקודם בקופה (kupa), בתיבה שבראש המסך." : clean(q.data.refused, 160) + ". החיוב לא נשלח למסוף, שום דבר לא חויב.");
-  c.act = { ...c.act, term_job: q.data.id, term_at: Date.now() };
+  c.act = { ...c.act, term_job: q.data.id, term_at: Date.now(), term_lock: lock };
   await admin.from("crm_mcp_cards").update({ act: c.act }).eq("id", c.id);
   await audit(me, "mcp_term_start", { card: c.id, job: q.data.id, amount }, d.tail9 || null);
   return termFinish(me, c, 45000);
@@ -411,9 +416,14 @@ async function termSweep(me: Me) {
   const { data } = await admin.from("crm_mcp_cards").select("id,kind,act").eq("email", me.email).eq("kind", "pay").eq("state", "busy").gte("created_at", new Date(Date.now() - 86400000).toISOString()).limit(3);
   for (const c of data || []) if (c.act?.term_job) await termFinish(me, c, 0).catch(() => {});
 }
-// what the customer took is marked as delivered on the order's lines, as the order page does
-async function markTaken(u: any, d: any) {
+// What the customer took is marked as delivered on the order's lines by the database itself: one locked update, once per
+// till row (crm_taking_mark_out). Whether the database can do it is asked first (crm_caps); where it cannot yet, the old way
+// stays exactly as it was: the lines are read and written back from here.
+async function markTaken(u: any, d: any, taking: number, legacy: boolean) {
   if (!(d.deal_id && Array.isArray(d.marks) && d.marks.length)) return;
+  const caps = await u.rpc("crm_caps");
+  if (!caps.error && caps.data?.mark_out) { if (taking) await u.rpc("crm_taking_mark_out", { p_taking: taking, p_marks: d.marks }); return; }
+  if (!legacy) return;
   const q = await u.from("crm_deals").select("lines").eq("id", d.deal_id).single();
   if (q.error || !q.data) return;
   const ls: any[] = q.data.lines || [], now = new Date().toISOString();
