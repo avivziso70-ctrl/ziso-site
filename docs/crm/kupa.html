@@ -343,6 +343,7 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
     <div class="big" id="aIcon" aria-hidden="true">✓</div>
     <h2 id="aTitle" tabindex="-1" style="margin:0;font-size:26px"></h2>
     <p id="aText" class="muted"></p>
+    <div class="state hidden" id="aMiss" role="status" style="font-size:18px;font-weight:600"></div>
     <div id="aPay" class="hidden" style="display:grid;gap:12px">
       <div class="state" id="aState" role="status">● ממתין לתשלום</div>
       <button class="go hidden" id="aHere" type="button">להקליד כרטיס כאן במסך</button>
@@ -771,18 +772,20 @@ var lastTaking = null;
    update and once per till row (crm_taking_mark_out reads the saved row: its order and the lines in goods_items). The till
    never reads the lines and writes them back: two screens doing that at once would lose one of the updates. Whether the
    database can do it is asked once, when the till opens (crm_caps); if it cannot yet, the till marks nothing, as before. */
-var caps = {};
+var caps = {}, markLast = null;
 function capsLoad() {
   sb.rpc('crm_caps').then(function (r) { caps = (!r.error && r.data) || {}; }, function () { caps = {}; });
   sb.rpc('crm_is_owner').then(function (r) { if (me) me.owner = !r.error && r.data === true; }, function () {});   // only for one button in the terminal box; the database decides again
 }
 function markOut(id, row) {
   if (!caps.mark_out || !id || !row.deal_id || !row.goods_taken || !(row.goods_items || []).some(function (g) { return g.lid; })) return;
+  markLast = id;
   sb.rpc('crm_taking_mark_out', { p_taking: id }).then(function (r) {
     var d = r && !r.error && r.data; if (!d) return;
     // the payment is saved either way; what could not be written on the order stays open for the office, and is said here
-    if (d.missed) say('התשלום נרשם. ' + (d.missed > 1 ? d.missed + ' שורות' : 'שורה אחת') + ' לא נמצאו בהזמנה ולא סומנו כ"נמסר". נפתח נושא לבדיקה במשרד.');
-    else if (d.over && d.over.length) say('התשלום נרשם. ב"' + String(d.over[0].desc || 'שורה').slice(0, 30) + '" רשום שיצאו ' + d.over[0].out + ' מתוך ' + d.over[0].qty + '. נפתח נושא לבדיקה במשרד.');
+    var t = d.missed ? 'התשלום נרשם. ' + (d.missed > 1 ? d.missed + ' שורות לא נמצאו בהזמנה ולא סומנו' : 'שורה אחת לא נמצאה בהזמנה ולא סומנה') + ' כ"נמסר". נפתח נושא לבדיקה במשרד.'
+      : d.over && d.over.length ? 'התשלום נרשם. ב"' + String(d.over[0].desc || 'שורה').slice(0, 30) + '" רשום שיצאו ' + d.over[0].out + ' מתוך ' + d.over[0].qty + '. נפתח נושא לבדיקה במשרד.' : '';
+    if (t && id === markLast && !$('after').classList.contains('hidden')) { $('aMiss').textContent = t; $('aMiss').classList.remove('hidden'); say(t); }   // on the screen, under "saved", and read aloud
   }, function () {});
 }
 function rowOf(v, j) {
@@ -823,6 +826,7 @@ $('save').addEventListener('click', function () {
 });
 function finish(v, link) {
   show('after');
+  $('aMiss').classList.add('hidden'); $('aMiss').textContent = '';
   $('aPay').classList.toggle('hidden', !link); $('aPay').style.display = link ? 'grid' : '';
   if (link) {
     var got = Number(link.payments) || 1;

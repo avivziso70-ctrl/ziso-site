@@ -1411,7 +1411,7 @@ function loadPays() {
     takings = r.data || []; drawPays(); drawBar();
   });
 }
-var tkOpen = null, missCols = false;
+var tkOpen = null, missCols = false, missSeen = null;
 /* Goods that the till said left and that could not be written on a line of this order (the line is gone, a bad quantity).
    It stays under the payment until someone checked what left, fixed the order, and wrote in a few words what was done. */
 function missHtml(t) {
@@ -1439,7 +1439,10 @@ function drawPays() {
         '<p class="err small" data-tk-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small red" data-tk-yes="1">ביטול התשלום</button><button type="button" class="btn small" data-tk-no="1">חזרה</button></div></div>' : '') + missHtml(t);
   }).join('') : '<p class="mute">עוד לא נרשם תשלום להזמנה הזו.</p>') +
     off.map(function (t) { return '<p class="off"><b class="num">' + money(t.amount) + '</b> ' + METHOD[t.method] + ' · בוטל ' + fmtTime(t.cancelled_at) + (t.cancel_note ? ' · ' + esc(t.cancel_note) : '') + '</p>'; }).join('');
-  var paid = paidSum(); $('paySum').textContent = paid > 0 ? '· שולם ' + money(paid) : '';
+  var paid = paidSum(), need = live.some(function (t) { return missHtml(t); });
+  $('paySum').textContent = (paid > 0 ? '· שולם ' + money(paid) : '') + (need ? ' · יש סחורה לבדוק' : '');
+  // goods that left and are not on a line must be seen: the payments open by themselves, once for this order
+  if (need && deal && missSeen !== deal.id) { missSeen = deal.id; $('secPay').open = true; }
 }
 $('payList').addEventListener('click', function (e) {
   var b = e.target.closest('button'), box = e.target.closest('[data-tk]'); if (!b || !box) return;
