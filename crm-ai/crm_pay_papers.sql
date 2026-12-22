@@ -69,6 +69,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- bank lines that could be this transfer: the same sum (up to a shekel, the receipts are sometimes rounded), not used yet.
+-- 'owners_in' too: a customer who wrote "הזמנה מזיסו" is filed there by the bank reader. A cheque or cash deposit is no transfer.
 -- hit = the sender's name and the customer's name share a word. Only a hit is ever taken without asking a person.
 create or replace function public.crm_pay_bank_like(p_amount numeric, p_name text, p_at timestamptz)
 returns table (id text, tx_date date, sender text, amount numeric, hit boolean)
@@ -76,7 +77,7 @@ language sql stable security definer set search_path = public as $$
   select b.id, b.tx_date, s.sender, b.amount, crm_name_words(s.sender) && crm_name_words(p_name)
   from fin_bank_tx b
   cross join lateral (select btrim(regexp_replace(split_part(regexp_replace(b.description, '^העברה מ', ''), ',', 1), '\s*בנק\s*\d+\s*$', '')) sender) s
-  where b.amount > 0 and b.kind = 'receipts' and b.description like 'העברה מ%' and abs(b.amount - p_amount) <= 1
+  where b.amount > 0 and b.kind in ('receipts', 'owners_in') and b.description !~ '^(הפקדת|קבלת תשלום|זיכוי)' and s.sender !~ '^זיסו' and abs(b.amount - p_amount) <= 1
     and b.tx_date between (p_at at time zone 'Asia/Jerusalem')::date - 14 and (p_at at time zone 'Asia/Jerusalem')::date + 7
     and not exists (select 1 from crm_pay_papers p where p.bank_tx_id = b.id and p.cancelled_at is null)
   order by 5 desc, abs(b.tx_date - (p_at at time zone 'Asia/Jerusalem')::date), b.tx_date, b.id
