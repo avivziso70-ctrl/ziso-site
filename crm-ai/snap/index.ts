@@ -19,7 +19,7 @@ import Anthropic from "npm:@anthropic-ai/sdk@1.8.0";
 import { Buffer } from "node:buffer";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
-const MODEL = Deno.env.get("SNAP_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("SNAP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
 const BUCKET = "goods-receipts";
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
@@ -109,9 +109,10 @@ async function guess(req: Request, me: { email: string; name: string }, body: Ro
     const exp = pool.map((l) => `${l.n} | ${l.sku ?? "-"} | ${l.descr ?? ""}${l.sup ? " | " + l.sup : ""}`).join("\n") || "(nothing expected)";
     const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
     const m = await ai.messages.create({
-      model: MODEL, max_tokens: 1500, system: SYS, output_config: { format: { type: "json_schema", schema: SCHEMA } },
+      model: MODEL, max_tokens: 6000, system: SYS, output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content: [...blocks, { type: "text", text: `EXPECTED (${dir === "in" ? "goods we ordered from suppliers" : "goods of open customer orders"}):\n${exp}\n\nAnswer with the JSON.` }] as any }],
     } as any);
+    if (m.stop_reason !== "end_turn") throw new Error("model stopped: " + m.stop_reason);
     const out = JSON.parse((m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("")) as Row;
 
     // suggestions: the model's picks from the expected lines first, then items whose code was printed on the package

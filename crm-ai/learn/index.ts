@@ -109,11 +109,11 @@ async function learn(dry: boolean) {
   }
   const client = new Anthropic();
   const res = await client.messages.create({
-    model: MODEL, max_tokens: 6000, system: SYSTEM,
+    model: MODEL, max_tokens: 10000, system: SYSTEM,
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: "עובדות שכבר שמורות (לא לחזור עליהן):\n" + (known.slice(0, 150).map((f) => "- " + f).join("\n") || "(אין עדיין)") + "\n\nההתכתבויות מאז " + dayIL(since) + ":\n\n" + text + "\nהחזר/י את העובדות החדשות, או רשימה ריקה." }],
   } as any);
-  if (res.stop_reason === "refusal") return { ok: false, error: "refusal" };
+  if (res.stop_reason !== "end_turn") return { ok: false, error: String(res.stop_reason) };
   let v: any; try { v = JSON.parse(res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("")); } catch { return { ok: false, error: "bad json" }; }
   const seen = new Set(known.map(key)), stamp = " (מוואטסאפ " + dayIL(new Date().toISOString()) + ")";
   const facts: string[] = [], dropped: string[] = [];

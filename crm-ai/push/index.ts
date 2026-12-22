@@ -96,9 +96,10 @@ async function detectVisit(phone: string, name: string) {
   let out: { visit?: boolean; at?: string | null; cancel?: boolean; note?: string } = {};
   try {
     const res = await new Anthropic().messages.create({
-      model: MODEL, max_tokens: 200, system: VISIT_SYSTEM, output_config: { effort: "low" },
+      model: MODEL, max_tokens: 4000, system: VISIT_SYSTEM, output_config: { effort: "low" },
       messages: [{ role: "user", content: `עכשיו: ${nowLocal()}\n\nהשיחה (מהישנה לחדשה):\n${convo}\n\nהחזר/י JSON.` }],
     } as any);
+    if (res.stop_reason !== "end_turn") { console.error("detectVisit stopped:", res.stop_reason); return; }
     const txt = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
     out = JSON.parse((txt.match(/\{[\s\S]*\}/) || ["{}"])[0]);
   } catch (_) { return; }

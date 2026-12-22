@@ -166,11 +166,14 @@ async function describeImages(cfg: any, ids: string[]): Promise<string | null> {
     if (!blocks.length) return null;
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: VISION_MODEL, max_tokens: 300, system: VISION_SYSTEM, messages: [{ role: "user", content: [...blocks, { type: "text", text: "תאר." }] }] }),
+      body: JSON.stringify({ model: VISION_MODEL, max_tokens: 4000, output_config: { effort: "high" }, system: VISION_SYSTEM, messages: [{ role: "user", content: [...blocks, { type: "text", text: "תאר." }] }] }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { await botError(null, `vision ${r.status}: ${String(j?.error?.message || "").slice(0, 150)}`); return null; }
-    return String(j?.content?.[0]?.text || "").trim() || null;
+    // The description can come after a thinking block, so read the text blocks only.
+    const desc = (j?.content || []).map((b: any) => (b.type === "text" ? b.text || "" : "")).join("").trim();
+    if (j?.stop_reason !== "end_turn" || !desc) { await botError(null, `vision: no answer (${j?.stop_reason})`); return null; }
+    return desc;
   } catch (e) { await botError(null, "vision: " + String((e as Error).message)); return null; }
 }
 

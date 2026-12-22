@@ -9,19 +9,20 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const GRAPH = "https://graph.facebook.com/v21.0";
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
-const MODEL = "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
 
 function b64(buf: Uint8Array) { let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000)); return btoa(s); }
 const mt = (p: string) => /\.png$/i.test(p) ? "image/png" : /\.webp$/i.test(p) ? "image/webp" : "image/jpeg";
 
-async function claude(content: unknown[], max = 1500) {
+async function claude(content: unknown[], max = 4000) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: max, messages: [{ role: "user", content }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: max, output_config: { effort: "high" }, messages: [{ role: "user", content }] }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error("claude " + r.status + " " + JSON.stringify(j).slice(0, 300));
+  if (j.stop_reason !== "end_turn") throw new Error("claude stopped: " + j.stop_reason);
   return (j.content || []).map((c: { text?: string }) => c.text || "").join("");
 }
 
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
     if (body.mode !== "match") return Response.json({ mime: img.mime, size: img.buf.length, b64: b64(img.buf) });
 
     const cust = { type: "image", source: { type: "base64", media_type: img.mime || "image/jpeg", data: b64(img.buf) } };
-    const description = await claude([cust, { type: "text", text: "תאר בעברית, בפירוט טכני, את ארון האמבטיה בתמונה: תלוי/עומד, חזית (חומר, גוון, חריטות/פסים, ידיות), משטח וכיור (סוג, חומר, צבע), מראה, ברז, חיפוי. 6-8 שורות." }], 800);
+    const description = await claude([cust, { type: "text", text: "תאר בעברית, בפירוט טכני, את ארון האמבטיה בתמונה: תלוי/עומד, חזית (חומר, גוון, חריטות/פסים, ידיות), משטח וכיור (סוג, חומר, צבע), מראה, ברז, חיפוי. 6-8 שורות." }]);
 
     // catalog crops of bathroom vanities
     const { data: rows } = await admin.from("sp_prices")
@@ -91,7 +92,7 @@ Deno.serve(async (req) => {
       const txt = await claude([
         { type: "text", text: "תמונת הלקוחה:" }, cust, ...imgs,
         { type: "text", text: `דרג כל תמונת קטלוג 0-10 לפי כמה ארון האמבטיה בה דומה לארון בתמונת הלקוחה (חזית: חומר/גוון/חריטה, סוג כיור ומשטח, תלוי). החזר JSON בלבד: [{"i":מספר,"score":0-10,"why":"עד 10 מילים"}] לכל ${ok.length} התמונות.` },
-      ], 900);
+      ]);
       const m = txt.match(/\[[\s\S]*\]/);
       if (!m) return;
       for (const s of JSON.parse(m[0])) if (ok[s.i - 1]) scores.push({ path: ok[s.i - 1], score: Number(s.score) || 0, why: s.why || "" });

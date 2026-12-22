@@ -41,12 +41,16 @@ Deno.serve(async (req) => {
     if (!res.ok || !bytes.length || bytes.length > 3_500_000) { await note("failed", { note: "media fetch " + res.status }); return json({ error: "fetch" }); }
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, max_tokens: 250, system: SYSTEM, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mime, data: b64(bytes) } }, { type: "text", text: "JSON." }] }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: 4000, output_config: { effort: "high" }, system: SYSTEM, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mime, data: b64(bytes) } }, { type: "text", text: "JSON." }] }] }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { await note("failed", { note: `model ${r.status}` }); return json({ error: "model" }); }
-    const txt = String(j?.content?.[0]?.text || "");
-    const p = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1) || "{}");
+    // The answer can come after a thinking block, so read the text blocks only. No answer is a failure, never "not a payment".
+    const txt = (j?.content || []).map((b: { type?: string; text?: string }) => (b.type === "text" ? b.text || "" : "")).join("");
+    const raw = txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1);
+    if (j?.stop_reason !== "end_turn" || !raw) { await note("failed", { note: `no answer (${j?.stop_reason})` }); return json({ error: "no answer" }); }
+    const p = JSON.parse(raw);
+    if (typeof p.is_payment !== "boolean") { await note("failed", { note: "answer without is_payment" }); return json({ error: "no answer" }); }
     if (!p.is_payment) { await note("not_payment"); return json({ payment: false }); }
     const amount = Number(String(p.amount ?? "").replace(/[^\d.]/g, "")) || null;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || "")) ? p.date : null;

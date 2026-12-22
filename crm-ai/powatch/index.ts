@@ -78,11 +78,11 @@ async function watch(dry: boolean) {
   const text = chats.map((c, i) => `--- שיחה ${i + 1}: ${c.supplier} ---\n` + c.lines.slice(-MAX_LINES).join("\n")).join("\n\n");
   const client = new Anthropic();
   const res = await client.messages.create({
-    model: MODEL, max_tokens: 3000, system: SYSTEM,
+    model: MODEL, max_tokens: 8000, system: SYSTEM,
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: text + "\n\nלכל שיחה: האם בהודעות המסומנות ב-★ נסגרה הזמנה?" }],
   } as any);
-  if (res.stop_reason === "refusal") return { ok: false, error: "refusal" };
+  if (res.stop_reason !== "end_turn") return { ok: false, error: String(res.stop_reason) };
   let v: any; try { v = JSON.parse(res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("")); } catch { return { ok: false, error: "bad json" }; }
   const found: { supplier: string; said: string; sure: boolean; draft?: number | null }[] = [];
   for (const r of (Array.isArray(v?.chats) ? v.chats : []) as any[]) {
