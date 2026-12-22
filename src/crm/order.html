@@ -536,6 +536,7 @@ function openDeal(id) { sb.from('crm_deals').select('*').eq('id', id).single().t
 Object.defineProperty(window, 'crmCtx', { configurable: true, get: function () { return deal && !$('v-deal').classList.contains('hidden') ? { screen: 'הזמנה', label: 'הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : ''), deal_id: deal.id, deal_no: deal.deal_no, tail9: deal.customer_tail9 || null, cust_name: deal.customer_name || null } : { screen: 'רשימת ההזמנות' }; } });
 window.crmRefresh = function () { if (deal && !$('v-deal').classList.contains('hidden')) { if (!dirty) openDeal(deal.id); } else if (deal == null) showList(); };
 function setDeal(d) {
+  base = snap(d); stamp = d.updated_at || null; clearTimeout(redrawT); dqSaid = {};
   deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
   $('v-list').classList.add('hidden'); $('needDb').classList.add('hidden'); $('v-deal').classList.remove('hidden'); $('bar').classList.remove('hidden'); document.body.classList.add('deal');
@@ -548,21 +549,112 @@ function setDeal(d) {
   advReset(); advLoad(); advSoon(); drawCx();
 }
 
-/* ---------- save (debounced) ---------- */
-var saveT = null, dirty = false;
+/* ---------- save (debounced) ----------
+   This page holds the whole order and saves it whole, while other screens change the same order (the till writes what was
+   taken, a delivery is finished, a supplier order is recorded). A page that was open for an hour would write its old copy
+   over all of that. So, where the database says it can (crm_caps), a save first reads the order as it is now. If someone
+   changed it since this page read it, their changes are taken in, field by field and line by line (a line is known by its
+   lid): what this page did not touch is theirs. Then it is written only if nobody changed it again in that moment
+   (updated_at still the one just read); otherwise the next round reads it again. "Delivered" on a line that both sides
+   changed stays as the other screen wrote it, and the page says so: a quantity that left is never overwritten quietly.
+   Where the database cannot yet, the save is the one it always was. */
+var saveT = null, dirty = false, safeSave = false, base = null, stamp = null, saving = null, redrawT = null, dqSaid = {};
+function snap(o) { return JSON.parse(JSON.stringify(o)); }
+function nz(v) { return v == null || v === '' ? null : v; }
+function same(a, b) { a = nz(a); b = nz(b); return a === b || JSON.stringify(a) === JSON.stringify(b); }
 function touch() { dirty = true; $('saved').textContent = ''; clearTimeout(saveT); saveT = setTimeout(flush, 900); advSoon(); }
+function saveRow() {
+  var t = totals(deal);
+  return { customer_name: deal.customer_name || null, customer_tail9: deal.customer_tail9 || null, customer_phone: deal.customer_phone || null, cust_no: deal.cust_no || null, public_note: (deal.public_note || '').trim() || null, internal_note: (deal.internal_note || '').trim() || null,
+    deliver_to: deal.deliver_to || 'business', deliver: deal.deliver || {}, lines: deal.lines, markup: Number($('mk').value) || 0, status: deal.status || 'open',
+    total_cost: t.cost, total_sell: t.sell, updated_at: new Date().toISOString() };
+}
 function flush() {
   clearTimeout(saveT);
-  if (!deal || !dirty) return Promise.resolve();
-  dirty = false; var t = totals(deal);
-  return sb.from('crm_deals').update({ customer_name: deal.customer_name || null, customer_tail9: deal.customer_tail9 || null, customer_phone: deal.customer_phone || null, cust_no: deal.cust_no || null, public_note: (deal.public_note || '').trim() || null, internal_note: (deal.internal_note || '').trim() || null,
-    deliver_to: deal.deliver_to || 'business', deliver: deal.deliver || {}, lines: deal.lines, markup: Number($('mk').value) || 0, status: deal.status || 'open',
-    total_cost: t.cost, total_sell: t.sell, updated_at: new Date().toISOString() }).eq('id', deal.id).then(function (r) {
-    $('saved').textContent = r.error ? 'השמירה לא הצליחה. בדקו חיבור.' : 'נשמר';
-    if (r.error) dirty = true;
-  });
+  if (!deal || !dirty) return saving || Promise.resolve();
+  if (!safeSave) {
+    dirty = false;
+    return sb.from('crm_deals').update(saveRow()).eq('id', deal.id).then(function (r) {
+      $('saved').textContent = r.error ? 'השמירה לא הצליחה. בדקו חיבור.' : 'נשמר';
+      if (r.error) dirty = true;
+    });
+  }
+  if (saving) return saving.then(flush);   // one save at a time: the next one starts from what the first one wrote
+  var mine = saving = flushSafe(0).then(function () { if (saving === mine) saving = null; }, function () { if (saving === mine) saving = null; });
+  return mine;
 }
-window.addEventListener('pagehide', function () { flush(); });
+function flushSafe(round) {
+  var id = deal.id; dirty = false;
+  return sb.from('crm_deals').select('*').eq('id', id).single().then(function (q) {
+    if (q.error || !q.data) throw new Error('read');
+    if (!deal || deal.id !== id) return;
+    var now = q.data, took = now.updated_at === stamp ? null : mergeIn(now);
+    /* the rows on the screen point at lines by their place, and a "delivered" on the screen must be the one that is kept:
+       when a line went away or a quantity was not taken, the screen is drawn again at once, even under the fingers */
+    if (took && (took.moved || took.dq.length)) { clearTimeout(redrawT); draw(); drawNotes(); drawDv(); }
+    return sb.from('crm_deals').update(saveRow()).eq('id', id).eq('updated_at', now.updated_at).select('updated_at').then(function (r) {
+      if (r.error) throw new Error('save');
+      if (!deal || deal.id !== id) return;
+      if (!r.data || !r.data.length) {                         // changed again in this very moment: nothing was written, read again
+        if (round < 3) return flushSafe(round + 1);
+        dirty = true; $('saved').textContent = 'ההזמנה משתנה עכשיו במסך אחר, והשינוי כאן עוד לא נשמר. לנסות שוב בעוד רגע.'; return;
+      }
+      stamp = r.data[0].updated_at; base = snap(deal);
+      $('saved').textContent = !took ? 'נשמר' : took.dq.length ? 'נשמר. "נמסר" ב' + took.dq.join(', ') + ' עודכן ממסך אחר ונשאר כמו שנרשם שם. לבדוק את הכמות.' : took.n ? 'נשמר, יחד עם עדכון שנעשה במסך אחר' : 'נשמר';
+      if (took && took.n && !took.moved && !took.dq.length) redrawSoon();
+    });
+  }).catch(function () { if (deal && deal.id === id) { $('saved').textContent = 'השמירה לא הצליחה. בדקו חיבור.'; dirty = true; } });
+}
+/* someone else changed the order: take their changes into this page's copy. Returns how many things were taken (n) and
+   the lines whose "delivered" both sides changed (dq). */
+var MINE = ['customer_name', 'customer_tail9', 'customer_phone', 'cust_no', 'public_note', 'internal_note', 'deliver_to', 'deliver', 'status'];
+function mergeIn(now) {
+  var took = { n: 0, dq: [], moved: false }, B = base || {}, k;
+  for (k in now) if (k !== 'lines' && k !== 'markup' && MINE.indexOf(k) < 0) {                   // fields this page never writes are simply theirs
+    if (!/^(updated_at|total_cost|total_sell)$/.test(k) && !same(deal[k], now[k])) took.n++;
+    deal[k] = now[k];
+  }
+  MINE.forEach(function (f) { if (same(deal[f], B[f]) && !same(now[f], B[f])) { deal[f] = now[f]; took.n++; } });
+  var mkB = B.markup == null ? 40 : Number(B.markup);
+  if ((Number($('mk').value) || 0) === mkB && now.markup != null && Number(now.markup) !== mkB) { $('mk').value = now.markup; deal.markup = now.markup; took.n++; }
+  var keyed = function (a) { return (a || []).every(function (l) { return l && l.lid; }); };
+  if (!keyed(B.lines) || !keyed(now.lines) || !keyed(deal.lines)) return took;   // a line without its key cannot be matched: the lines are saved as before
+  var bl = {}, fl = {}, ll = {}, out = [];
+  B.lines.forEach(function (l) { bl[l.lid] = l; }); now.lines.forEach(function (l) { fl[l.lid] = l; }); deal.lines.forEach(function (l) { ll[l.lid] = l; });
+  deal.lines.forEach(function (l) {
+    var b = bl[l.lid], f = fl[l.lid], keys = {}, x, both = false;
+    if (!b) { out.push(l); return; }                                            // a line this page added
+    if (!f) { if (same(l, b)) { took.n++; took.moved = true; } else out.push(l); return; }   // removed elsewhere: gone, unless this page changed it
+    for (x in l) keys[x] = 1; for (x in b) keys[x] = 1; for (x in f) keys[x] = 1;
+    Object.keys(keys).forEach(function (x) {
+      var i = !same(l[x], b[x]), they = !same(f[x], b[x]), out_ = x === 'delivered_qty' || x === 'delivered_at';
+      if (!they || same(l[x], f[x]) || (i && !out_)) return;
+      if (i && x === 'delivered_qty') { both = true; took.dq.push('"' + String(l.desc || 'שורה').slice(0, 30) + '"'); dqSaid[l.lid] = Number(f[x]) || 0; }
+      if (f[x] === undefined) delete l[x]; else l[x] = f[x];
+      took.n++;
+    });
+    if (both) { if (f.delivered_at === undefined) delete l.delivered_at; else l.delivered_at = f.delivered_at; }   // the quantity is theirs, so is "all delivered"
+    out.push(l);
+  });
+  now.lines.forEach(function (f) { if (!bl[f.lid] && !ll[f.lid]) { out.push(f); took.n++; } });   // a line added elsewhere
+  deal.lines = out;
+  return took;
+}
+/* what was taken in is shown, but never under the fingers of someone who is typing */
+function redrawSoon() {
+  clearTimeout(redrawT);
+  var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('v-deal').contains(a);
+  if (typing) { redrawT = setTimeout(redrawSoon, 1500); return; }
+  if (deal && !$('v-deal').classList.contains('hidden')) { draw(); drawNotes(); drawDv(); }
+}
+/* the page is closing: there may be time for one request only. Where the save reads first, write straight away, and only
+   if the order is still as this page last saw it; if another screen changed it meanwhile, nothing is written over it. */
+window.addEventListener('pagehide', function () {
+  if (!safeSave || !deal || !dirty || saving || !stamp) { flush(); return; }
+  clearTimeout(saveT); dirty = false;
+  sb.from('crm_deals').update(saveRow()).eq('id', deal.id).eq('updated_at', stamp).then(function () {}, function () {});
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden && dirty) flush(); });   // a save that reads first needs the page alive: start it when the screen is left
 
 /* ---------- customer panel ---------- */
 function cuMode(m) {
@@ -994,6 +1086,7 @@ function lineHtml(l, i) {
       (l.delivered_at ? '' : '<label>צפי הגעה <input type="date" data-f="eta" value="' + esc(l.eta || '') + '"></label>') +
       '<label>נמסר (מתוך ' + esc(l.qty) + ') <input type="number" min="0" step="any" inputmode="decimal" data-f="dq" value="' + esc(l.delivered_qty || '') + '" style="width:84px"></label>' +
       (l.delivered_at ? '<span class="st green">נמסר הכול</span>' : Number(l.delivered_qty) > 0 ? '<span class="st yellow">נמסר חלק</span>' : '') + '</div>' +
+      (dqSaid[l.lid] != null ? '<p class="warn small" role="status" data-dq-said="1" style="margin:6px 0 0">במסך אחר נרשם שנמסר ' + esc(dqSaid[l.lid]) + ', וזה מה שנשמר. מה שהוקלד כאן לא נשמר. אם יצא עוד, לעדכן שוב.</p>' : '') +
       '<label style="display:block;margin-top:8px;font-size:14px;color:var(--mute)">הערה לשורה (פנימית, הלקוח לא רואה)<input data-f="note" maxlength="300" value="' + esc(l.note || '') + '" placeholder="גוון, מידה מיוחדת, מה סוכם" style="width:100%;margin-top:3px"></label>' +
       (l.src ? '<p class="mute small cost" style="margin:6px 0 0">מקור המחיר: ' + esc(l.src) + '</p>' : '') + paHtml(l) +
       '<div class="row" style="margin-top:6px">' + (locked ? '' : '<label class="chk grow"><input type="checkbox" data-f="stock"' + (l.stock ? ' checked' : '') + '> יש במלאי, לא להזמין</label>') +
@@ -1164,7 +1257,7 @@ $('lines').addEventListener('input', function (e) {
   if (f === 'cat') { l.cat = e.target.value; draw(); touch(); return; }
   if (f === 'note') { if (e.target.value.trim()) l.note = e.target.value; else delete l.note; touch(); return; }
   if (f === 'dq') {
-    var v = Number(e.target.value) || 0, was = !!l.delivered_at;
+    var v = Number(e.target.value) || 0, was = !!l.delivered_at; delete dqSaid[l.lid];
     if (v > 0) l.delivered_qty = v; else delete l.delivered_qty;
     if (v > 0 && v >= (Number(l.qty) || 0)) { if (!was) l.delivered_at = new Date().toISOString(); } else delete l.delivered_at;
     touch(); return;
@@ -1849,7 +1942,9 @@ sessionSure(4).then(function (r) {
   me.email = (session.user.email || '').toLowerCase();
   Promise.all([
     sb.from('sp_suppliers').select('id,name,order_email,order_wa_phone,order_contact,order_paused,price_by_ask').then(function (x) { (x.data || []).forEach(function (s) { suppliers[s.id] = s; }); }),
-    sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; })
+    sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; }),
+    /* can the database take a save that reads first? asked once; with no answer the page saves as it always did */
+    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); }, function () {})
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
     var wantQ = /[?&]quote=1/.test(location.search), sp = new URLSearchParams(location.search);
