@@ -794,7 +794,7 @@ function outreachText(o) {
     'ומכירים מישהו שמשפץ? תעבירו לו את זה: פגישת עיצוב חינם עם המעצבות שלנו, https://www.zisoceramics.com/pegisha.html\n' +
     '(לא רוצים הודעות כאלה? כתבו "הסר")\nאילת / שיר';
 }
-var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } , global: { headers: { 'X-Client-Info': 'ziso-crm/index' } } });
 var me = null, staff = [], convs = [], filter = 'waiting', cur = null, curTail = null, card = null, timer = null, mediaUrls = {};
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -2985,7 +2985,7 @@ function loadHome(force) {
 }
 /* open loops (Aviv 17.11.2026): every payment, refund, supplier order and deal must close. crm_open_loops() lists what is still open,
    with its age and owner; the hourly job closes loops by itself when the document shows up and opens one task when one is stuck. */
-var LOOP_GO = { kupa: 'kupa.html', prices: 'prices.html#orders', receive: 'receive.html', invoices: 'receive.html#invoices', deal: 'order.html', delivery: 'delivery.html', cheques: 'cheques.html', returns: 'returns.html' };
+var LOOP_GO = { kupa: 'kupa.html', prices: 'prices.html#orders', receive: 'receive.html', invoices: 'receive.html#invoices', deal: 'order.html', delivery: 'delivery.html', cheques: 'cheques.html', paper: 'paper.html', returns: 'returns.html' };
 function loopsSect(L, row) {
   L = L || []; var st = L.filter(function (l) { return l.stuck; });
   var age = function (t) { var h = Math.max(0, (Date.now() - new Date(t).getTime()) / 3600000); return h < 1 ? 'פחות משעה' : h < 48 ? Math.round(h) + ' שעות' : Math.round(h / 24) + ' ימים'; };
