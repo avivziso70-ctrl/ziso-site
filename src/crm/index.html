@@ -1967,6 +1967,16 @@ function askPayShut() {
   $('askQ').focus();
 }
 /* watches the request for as long as the conversation is open: also catches a customer who paid from the link */
+/* What the customer took from an order is marked as delivered on the order's own lines, as the order page does: by the line's
+   id (lid). Called once, right after the payment row is saved (payment recorded, card link, terminal charge). */
+function askMarkOut(d) {
+  if (!(d && d.deal_id && d.goods_taken !== false && d.marks && d.marks.length)) return;
+  sb.from('crm_deals').select('lines').eq('id', d.deal_id).single().then(function (q) {
+    if (q.error || !q.data) return; var ls = q.data.lines || [], now = new Date().toISOString();
+    d.marks.forEach(function (m) { ls.forEach(function (l) { if (l.lid !== m.lid) return; l.delivered_qty = (Number(l.delivered_qty) || 0) + m.qty; if (l.delivered_qty >= (Number(l.qty) || 0)) l.delivered_at = now; }); });
+    return sb.from('crm_deals').update({ lines: ls, updated_at: now }).eq('id', d.deal_id);
+  }).then(null, function () {});
+}
 function askPayWatch(a) {
   var n = 0; clearInterval(a.pay.timer);
   a.pay.timer = setInterval(function () {
@@ -2092,7 +2102,7 @@ function askDo(a) {
     a.link = link; a.linkText = payText(j.amount || d.amount, link);
     sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: got, deal_no: d.deal_no || null, in_chat: true } });
     var why = d.deal_no ? 'הזמנה ' + d.deal_no : String(d.description || '').trim().length >= 3 ? String(d.description).trim() : 'חיוב באשראי';
-    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, goods_items: d.goods_taken && d.goods_items && d.goods_items.length ? d.goods_items : null, payments: got, pay_pr_id: String(j.pr_id) }).select('id').single().then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); else a.takingId = r.data.id; });
+    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, goods_items: d.goods_taken && d.goods_items && d.goods_items.length ? d.goods_items : null, payments: got, pay_pr_id: String(j.pr_id) }).select('id').single().then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); else { a.takingId = r.data.id; askMarkOut(d); } });
     if (a.pay.pr_id) askPayWatch(a);
     setTimeout(function () { askPayOpen(a); }, 60);
     return 'ממתין לתשלום. אף אחד עוד לא חויב.' + ((d.payments || 1) > 1 && got === 1 ? ' שימו לב: טרנזילה לא אישרה תשלומים, החיוב הוא בתשלום אחד.' : got > 1 ? ' את מספר התשלומים (עד ' + got + ') בוחרים בטופס הכרטיס.' : '');
@@ -2126,12 +2136,7 @@ function askDo(a) {
   }).then(function (r) {
     if (r.error) throw r.error;
     if (d.deal_id) { a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (d.deal_no || ''); }
-    /* what the customer took is marked as delivered on the order's lines, as the order page does */
-    if (d.deal_id && d.marks && d.marks.length) sb.from('crm_deals').select('lines').eq('id', d.deal_id).single().then(function (q) {
-      if (q.error || !q.data) return; var ls = q.data.lines || [], now = new Date().toISOString();
-      d.marks.forEach(function (m) { ls.forEach(function (l) { if (l.lid !== m.lid) return; l.delivered_qty = (Number(l.delivered_qty) || 0) + m.qty; if (l.delivered_qty >= (Number(l.qty) || 0)) l.delivered_at = now; }); });
-      return sb.from('crm_deals').update({ lines: ls, updated_at: now }).eq('id', d.deal_id);
-    });
+    askMarkOut(d);
     a.takingId = r.data.id;
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
     return d.goods_taken ? 'התשלום נרשם. המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'התשלום נרשם. המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
@@ -2278,7 +2283,7 @@ function askTermSave(a, j, n) {
     sb.from('crm_takings').insert(row).select('id').single().then(function (r) {
       if (r.error && r.error.code === '23505' && tz) return save(null);   // someone picked that charge in the till a second ago
       if (r.error) throw r.error;
-      a.takingId = r.data.id; a.term = null; a.state = 'done'; a.pop = true;
+      a.takingId = r.data.id; a.term = null; a.state = 'done'; a.pop = true; askMarkOut(d);
       a.msg = 'שולם במסוף' + (j.last4 ? ' (כרטיס ' + j.last4 + ')' : '') + ' ונרשם בקופה.' + (d.deal_no ? ' ההזמנה ' + d.deal_no + ' עודכנה.' : '');
       sb.rpc('crm_log', { p_action: 'bot_pay_terminal', p_tail9: d.tail9, p_detail: { id: r.data.id, amount: d.amount, deal_no: d.deal_no || null } });
       sb.auth.getSession().then(function (s) { return fetch(FN + 'sumit-docs', { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'auto', taking_id: r.data.id }) }); }).catch(function () {});
