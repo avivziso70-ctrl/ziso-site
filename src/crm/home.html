@@ -659,6 +659,7 @@ body.station .acctb{display:none}
 <div id="cover" class="hidden" role="dialog" aria-modal="true" aria-label="מסך מכוסה" tabindex="-1"><div><div class="lg"><img src="../img/logo.jpg" alt=""><b>זיסו קרמיקה</b></div><div class="ck" id="cvClock"></div><div class="dy" id="cvDay"></div><div class="feed" id="cvFeed" aria-live="polite"></div><div class="cw" id="cvWait"></div><div class="hint" id="cvHint"></div></div><span class="ring"></span></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="signin.js?v=2212"></script>
 <script src="tobuy-core.js?v=1012"></script>
 <script src="account.js?v=1911"></script>
 <script src="piggy.js?v=0912"></script>
@@ -727,6 +728,11 @@ function waitWord(t) {
   var h = Math.round(m / 60); if (h < 24) return h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : h + ' שעות';
   var d = Math.round(h / 24); return d === 1 ? 'יום' : d === 2 ? 'יומיים' : d + ' ימים';
 }
+/* how long a customer waits, and how much of it was while we are open (Aviv 22.12.2026): 14 hours over a night is not hidden, and not blamed */
+function waitLine(c) {
+  var real = (Date.now() - new Date(c.waiting_since).getTime()) / 60000, biz = Number(c.wait_biz_min || 0), all = waitWord(c.waiting_since);
+  return (c.name || localPhone(c.phone)) + ' מחכה כבר ' + all + (biz < 1 ? '. ההודעה הגיעה כשהיינו סגורים' : bizWord(biz) !== all && real - biz > 2 ? ', מהן ' + bizWord(biz) + ' בשעות הפתיחה' : '');
+}
 function localPhone(p) { p = String(p || '').replace(/\D/g, ''); if (p.indexOf('972') === 0) p = '0' + p.slice(3); else if (p.length === 9) p = '0' + p; return p.length === 10 ? p.slice(0, 3) + '-' + p.slice(3) : p; }
 function isToday(t) { return new Date(t).toDateString() === new Date().toDateString(); }
 function timeOf(t) { return new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' }).format(new Date(t)); }
@@ -753,7 +759,7 @@ function load() {
     soft(sb.from('crm_tasks').select('id,text,due,by').is('done_at', null).is('grp', null).lt('due', new Date().toISOString()).order('due').limit(60)),
     soft(sb.rpc('crm_open_loops')),
     soft(sb.from('crm_deals').select('id,deal_no,customer_name,status,updated_at').not('status', 'in', '(closed,cancelled)').or('by.is.null,by.neq.auto,lines.neq.[]').order('updated_at', { ascending: false }).limit(60)),   /* without the empty orders the system opens by itself */
-    sees(['eilat', 'owner']) ? soft(sb.from('crm_takings').select('id,method,pay_pr_id').is('closed_at', null).is('cancelled_at', null).limit(50)) : null,
+    sees(['eilat', 'owner']) ? soft(sb.from('crm_takings').select('id').is('closed_at', null).is('cancelled_at', null).is('doc_no', null).or('method.neq.card_link,paid_at.not.is.null').limit(50))   /* money that arrived and has no document yet; a payment link nobody paid is not that */ : null,
     sees(['eilat', 'owner']) ? soft(sb.from('shop_orders').select('id,status,test').eq('status', 'paid').limit(50)) : null,
     sees(['eilat', 'owner']) ? soft(sb.from('acc_supplier_invoices').select('id').eq('status', 'draft').limit(50)) : null,
     sees(['shir', 'eilat', 'owner']) ? soft(sb.from('crm_visits').select('id,name,at,attended').is('cancelled_at', null).gte('at', sod).lte('at', eod).order('at').limit(20)) : null,
@@ -782,7 +788,8 @@ function needRows() {
   var r = role(), rows = [], wait = D.convs.filter(needsHuman).sort(function (a, b) { return a.waiting_since < b.waiting_since ? -1 : 1; });
   var lateC = wait.filter(function (c) { return Number(c.wait_biz_min || 0) >= 15; });
   var add = function (n, cls, one, many, s, href, w) { if (n) rows.push({ n: n, cls: cls, t: word(n, one, many), say: cnt(n, one, many), s: s, href: href, w: w }); };
-  if (r !== 'moshe') add(wait.length, lateC.length ? 'late' : '', 'לקוח מחכה לתשובה', 'לקוחות מחכים לתשובה', wait.length ? (wait[0].name || localPhone(wait[0].phone)) + ' מחכה כבר ' + waitWord(wait[0].waiting_since) : '', 'index.html#chats', lateC.length ? 100 : 60);
+  /* a customer who waits is always the first row, on every home and at every hour (Aviv 22.12.2026). Red only after 15 open minutes */
+  add(wait.length, lateC.length ? 'late' : '', 'לקוח מחכה לתשובה', 'לקוחות מחכים לתשובה', wait.length ? waitLine(wait[0]) : '', 'index.html#chats', 100);
   var v = D.visits.filter(function (x) { return x.attended == null && new Date(x.at) > new Date(Date.now() - 3600000); });
   add(v.length, '', 'פגישה באולם היום', 'פגישות באולם היום', v.length ? 'הקרובה ב-' + timeOf(v[0].at) + (v[0].name ? ' · ' + v[0].name : '') : '', 'index.html#today', 80);
   add(D.takes.length, '', 'תשלום מחכה לקבלה', 'תשלומים מחכים לקבלה', 'מקלידים בפריוריטי ומסמנים שיצאה קבלה', 'index.html#today', 90);
@@ -814,7 +821,7 @@ $('need').addEventListener('click', function (e) {
 function drawNeed() {
   var rows = needRows(), box = $('need'), partial = D.missing.length > 0;
   var limit = phoneHome.matches && !STATION ? 1 : 4;
-  // Never fold away a pending receipt, a late conversation or a cheque due soon.
+  // Never fold away a pending receipt, a waiting customer or a cheque due soon.
   rows.forEach(function (row, i) { if (row.w === 90 || row.w === 95 || row.w === 100) limit = Math.max(limit, i + 1); });
   var more = rows.length - limit;
   var focused = box.contains(document.activeElement) ? document.activeElement : null;
@@ -1089,9 +1096,10 @@ function openMoney() {
 }
 function drawMoney() {
   $('mBody').classList.remove('hidden');
-  var up = M.updated_at ? new Date(M.updated_at) : null, old = M.as_of && (Date.now() - dt(M.as_of).getTime()) > 2.8 * 864e5; /* the snapshot is written every morning except Saturday: old only after two missed runs */
-  $('mAsOf').textContent = 'נכון ל-' + dm(M.as_of) + (up ? ' · עודכן ' + (isToday(up) ? 'היום' : 'ב-' + dm(isoOf(up))) + ' ב-' + timeOf(up) : '');
-  mNote(old ? 'הנתונים לא התעדכנו מאז ' + dm(M.as_of) + '. המספרים כאן ישנים.' : '');
+  var up = M.updated_at ? new Date(M.updated_at) : null, old = M.as_of && (Date.now() - dt(M.as_of).getTime()) > 2.8 * 864e5, bk = M.bank || {}; /* the snapshot is written every morning except Saturday: old only after two missed runs */
+  /* the date of the bank's own data, not only of the run (Aviv 22.12.2026): bank = fin_fresh_check, the check the finance sync already uses */
+  $('mAsOf').textContent = 'נכון ל-' + dm(M.as_of) + (bk.through ? ' · תנועות הבנק עד ' + dm(bk.through) : '') + (up ? ' · עודכן ' + (isToday(up) ? 'היום' : 'ב-' + dm(isoOf(up))) + ' ב-' + timeOf(up) : '');
+  mNote(old ? 'הנתונים לא התעדכנו מאז ' + dm(M.as_of) + '. המספרים כאן ישנים.' : bk.ok === false ? 'היתרה כאן אולי לא מעודכנת. ' + bk.detail + '.' : '');
   var a = mAll(); if (!mSel || !a.some(function (d) { return d.date === mSel; })) mSel = a.length ? a[0].date : null;
   drawStats(); drawAlerts(); drawChart(); drawDay(); drawTable(); drawCheques(); drawRec(); drawLoans();
   $('mSrc').textContent = 'המקור: ' + (M.source || 'נתוני הבנק') + '. צפי הוא הערכה, לא התחייבות.';
@@ -1270,9 +1278,9 @@ function start(user) {
   me = user; me.email = (me.email || '').toLowerCase();
   /* the first sign-in chooses a personal password; that step lives in the CRM page */
   if (!(me.user_metadata && me.user_metadata.pw_changed_at)) { location.replace('index.html#chats'); return; }
-  soft(sb.from('crm_staff').select('email,name,role')).then(function (st) {
+  zisoStaff(sb, 'email,name,role').then(function (st) {
     if (me !== user) return;
-    mine = (st || []).filter(function (x) { return String(x.email).toLowerCase() === me.email; })[0];
+    mine = st.filter(function (x) { return String(x.email).toLowerCase() === me.email; })[0];
     /* the shared menu (nav.js) shows each person their doors; money stays for owner and Moshe, books for the owner */
     try { if (mine) localStorage.setItem('zisoWho', mine.role === 'owner' ? 'owner' : role()); else localStorage.removeItem('zisoWho'); } catch (e) {}
     if (window.zisoNav) window.zisoNav.refresh();
