@@ -71,6 +71,29 @@ do $$ begin
   end if;
 end $$;
 
+-- The days of the change-over: a page from before this change (a till tab left open, the connector until it is redeployed)
+-- sends a charge with no context and writes its row without the job's number. Such a row is tied here to that sender's
+-- own approved job of the same amount from the last three minutes, and only to a job that carries no context at all.
+-- Today's pages always say who pays, so their jobs are never closed this way.
+create or replace function public.crm_takings_term_job_old() returns trigger
+language plpgsql security definer set search_path to 'public' as $function$
+begin
+  new.term_job := (
+    select j.id from public.crm_terminal_jobs j
+     where j.status = 'approved' and lower(j."by") = lower(new."by") and j.amount = new.amount
+       and j.payer_name is null and j.tail9 is null and j.deal_id is null
+       and j.done_at > now() - interval '3 minutes'
+       and not exists (select 1 from public.crm_takings t where t.term_job = j.id)
+     order by j.id desc limit 1);
+  return new;
+end $function$;
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'crm_takings_term_job_old' and tgrelid = 'public.crm_takings'::regclass) then
+    create trigger crm_takings_term_job_old before insert on public.crm_takings
+      for each row when (new.term_job is null and new.method = 'card_terminal') execute function public.crm_takings_term_job_old();
+  end if;
+end $$;
+
 -- Is this job's money written in the till? Only by a row that names it. A row of the same amount that does not name it
 -- proves nothing: it may be another order's payment.
 create or replace function public.crm_terminal_recorded(p_id bigint) returns boolean
