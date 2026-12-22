@@ -54,7 +54,9 @@ import { SHOP_BASE, shopMailResult, shopOutbox } from "../../shop/function/mail.
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
 const IMPORT_SHA256 = "f34768d670cc85ef42eb41294bd0d101707b94e00ad2659ecf28439dbc6852d0";
-const TEAM_CC = ["eilatziso50@gmail.com", "shirziso1605@gmail.com"]; // Aviv 15.11: every order mail and every answer goes to Eilat and Shir too
+// Aviv 15.11: every order mail and every answer goes to Eilat and Shir too. The work mailboxes come first; the private ones
+// stay until Eilat's and Shir's move to work mail is complete (22.12). Keep in step with PO_TEAM in SupplierOrders.gs.
+const TEAM_CC = ["eilat@zisoceramics.com", "info@zisoceramics.com", "eilatziso50@gmail.com", "shirziso1605@gmail.com"];
 // plus the supplier's own cc list (sp_suppliers.order_cc), e.g. Dior's sales agent Ilan Beni (Aviv 15.11)
 const MODEL = Deno.env.get("PO_MODEL") || "claude-haiku-5-5";
 const OWNER = "avivziso70@gmail.com";
