@@ -1007,7 +1007,7 @@ function tcLook() {
 function tcDraw() {
   var c = tc.c; $('tc').classList.toggle('hidden', !c); if (!c) { tc.drawn = ''; return; }
   var sum = money(c.amount), dm = String(c.day || '').split('-');
-  var when = c.day === ilDay(0) ? 'ב-' + c.time : c.day === ilDay(1) ? 'אתמול ב-' + c.time : 'ב-' + Number(dm[2]) + '.' + Number(dm[1]) + ' ב-' + c.time;
+  var when = c.day === ilDay(0) ? 'ב-' + c.time : c.day === ilDay(1) ? 'אתמול ב-' + c.time : 'ב-' + Number(dm[2]) + '.' + Number(dm[1]) + ' בשעה ' + c.time;
   var sent = 'נשלח למסוף ' + when + (c.by ? ', על ידי ' + c.by : '') + (c.payer ? ', עבור ' + c.payer + (c.deal_no ? ' (הזמנה ' + c.deal_no + ')' : '') : '') + '. ';
   var hold = ' עד שסוגרים אותו, המסוף לא מקבל שום חיוב חדש.';
   // "writing it down" shows only while the form really is on "a charge already made on the terminal"

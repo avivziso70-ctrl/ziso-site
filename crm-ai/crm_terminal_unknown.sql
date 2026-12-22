@@ -127,7 +127,8 @@ begin
   select * into a from public.crm_terminal_agent where id = 1;
   select terminal_on into on_ from public.crm_settings order by id limit 1;
   select * into o from public.crm_terminal_open() x
-   where not (x.status = 'approved' and x.done_at > now() - interval '60 seconds') limit 1;   -- a charge being written right now is not news
+   where not (x.status = 'approved' and x.done_at > now() - interval '60 seconds'
+              and coalesce(x.message, '') not like 'אושר במסוף באיחור%') limit 1;   -- a charge being written right now is not news; a late approval is
   return jsonb_build_object(
     'on', coalesce(on_, false),
     'alive', a.seen_at is not null and a.seen_at > now() - interval '12 seconds',
@@ -167,6 +168,8 @@ begin
     return jsonb_build_object('blocked', true, 'check', public.crm_terminal_open_json(o), 'refused', case
       when o.unknown and o.checked_at is null
         then 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' לא קיבל תשובה ברורה מהמסוף, ולא ידוע אם עבר. עד שסוגרים אותו לא נשלח שום חיוב חדש במסוף, בשום סכום. לבדוק ברשימת החיובים בקופה ולסמן שם אם חויב או לא'
+      when coalesce(o.message, '') like 'אושר במסוף באיחור%'
+        then 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' אושר במסוף באיחור, אחרי שסומן שלא חויב, ועוד לא נרשם בקופה. לא נשלח חיוב נוסף. קודם רושמים אותו בקופה ובודקים שהלקוח לא חויב פעמיים'
       when o.status = 'approved' and o.done_at > now() - interval '60 seconds'
         then 'חיוב של ' || sum_ || who_ || ' אושר במסוף לפני רגע ונרשם עכשיו. לא נשלח חיוב נוסף. אם זה חיוב אחר, לנסות שוב בעוד דקה'
       else 'חיוב של ' || sum_ || who_ || ' מ-' || at_ || ' עבר במסוף ועוד לא נרשם בקופה. לא נשלח חיוב נוסף. קודם רושמים אותו בקופה מרשימת החיובים' end);
