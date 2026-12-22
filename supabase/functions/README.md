@@ -17,13 +17,13 @@ No secrets are stored in these files: keys and tokens live in Supabase secrets o
 | crm-admin | 11 | no |
 | crm-import | 15 | no |
 | crm-media | 11 | no |
-| crm-summary | 12 (22.12.2026) | no |
+| crm-summary | 13 (22.12.2026) | no |
 | fin-card-live | 9 | no |
 | fin-card-tx | 4 | yes |
 | img-peek | 9 | no |
 | lead-intake | 14 | no |
 | marketing-media | 9 | no |
-| payment-proof | 10 (22.12.2026) | no |
+| payment-proof | 11 (22.12.2026) | no |
 | priority-robot-upload | 9 | no |
 | social-onboard | 15 | no |
 | social-sign | 8 | no |
@@ -35,7 +35,7 @@ No secrets are stored in these files: keys and tokens live in Supabase secrets o
 | wa-doc-deliver | 10 | no |
 | wa-export | 17 | no |
 | wa-family-brief | 14 | no |
-| wa-media-peek | 11 (22.12.2026) | no |
+| wa-media-peek | 12 (22.12.2026) | no |
 | wa-onboard | 16 | no |
 | wa-send | 11 | no |
 | wa-staff | 12 | no |
