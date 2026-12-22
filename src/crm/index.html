@@ -583,7 +583,7 @@ html.inline #askClose{display:none}html.embed #askSheet{display:flex!important;p
     <div class="askchips" id="askChips"></div>
     <div id="askHear" class="hidden" role="status"></div>
     <form id="askForm" autocomplete="off"><button class="btn hidden" type="button" id="askMic" aria-label="לשאול בקול" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button><label class="btn" id="askCamLbl" aria-label="לצלם חשבונית או תעודת משלוח של ספק"><svg class="ic" aria-hidden="true"><use href="#i-cam"/></svg><input type="file" id="askCam" accept="image/*,application/pdf" capture="environment"></label><textarea id="askQ" rows="1" placeholder="לשאול או לבקש" aria-label="שאלה או בקשה לקלוד"></textarea><button class="btn brass" type="submit" id="askSend">שליחה</button></form>
-    <p class="small muted">שום דבר לא נוצר ולא נשלח לפני שלוחצים "אשר". הכל נשמר ביומן המערכת.</p>
+    <p class="small muted">שום דבר לא נוצר לפני שלוחצים "אשר". קלוד לא שולח כלום ללקוחות. הכל נשמר ביומן המערכת.</p>
     <div id="askMem" class="askpay hidden" role="dialog" aria-labelledby="askMemTitle">
       <div class="askhead"><h2 id="askMemTitle" tabindex="-1">מה קלוד זוכר עליך</h2><button class="btn small" type="button" id="askMemBack">חזרה לשיחה</button></div>
       <div class="askpay-body">
@@ -1900,7 +1900,7 @@ function aiFn(body, fn, ms) {
    (English from the database or the network) is never shown as is. */
 function askFriendly(e) {
   var m = String((e && e.message) || e || '');
-  if (/^RET: |^DLV|^RC: |^DO: /.test(m)) m = m.replace(/^[A-Z_]+: /, '');
+  if (/^RET: |^DLV|^RC: /.test(m)) m = m.replace(/^[A-Z_]+: /, '');
   if (!m || !/[\u0590-\u05FF]/.test(m) || /[A-Za-z]{4,}/.test(m.replace(/₪|\d/g, ''))) return 'לא נשמר. לבדוק שיש אינטרנט וללחוץ "לנסות שוב".';
   return m;
 }
@@ -1913,7 +1913,7 @@ function askFriendly(e) {
 var askHist = [], askBusy = false, askWait = '';
 var askShown = 0, askWaitOn = false; // what the log already showed, so only new messages and cards move in
 var ASK_EX = ['הזמנה חדשה ל', 'קיבלתי תשלום מ', 'לקוח חדש: ', 'מה קבענו עם ', 'תזכיר לי מחר ב-10 ', 'תשלח קבלה בוואטסאפ ל', 'מה ההובלות השבוע?', 'מה פתוח אצלי?', 'מה המצב בבנק?'];
-var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', customer: 'אושר, הלקוח נפתח', cancel: 'אושר, בוטל', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', potold: 'אושר, ההזמנה נרשמה', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע', edit: 'אושר, ההזמנה עודכנה', wamsg: 'אושר ונשלח', visit: 'אושר, הפגישה נקבעה', cust: 'אושר, הכרטיס עודכן', mark: 'אושר וסומן' };
+var ASK_ACT_DONE = { task: 'אושר ובוצע', doc: 'אושר ועבר לאילת', note: 'אושר ונשמר', pay: 'אושר, טופס הכרטיס נפתח בצ׳אט', customer: 'אושר, הלקוח נפתח', cancel: 'אושר, בוטל', order: 'אושר, ההזמנה נפתחה', taking: 'אושר, התשלום נרשם', po: 'אושר ונשלח לספק', potold: 'אושר, ההזמנה נרשמה', wadoc: 'אושר, המסמך בדרך ללקוח', share: 'אושר, ההזמנה נשלחה ללקוח', dlv: 'אושר, האספקה נרשמה', dlvmsg: 'אושר, ההודעה נשלחה', dlvstep: 'אושר, סומן שבוצע' };
 function askActHtml(a, mi, ai) {
   var st = a.state || 'new', k = mi + ':' + ai, wait = st === 'done' && a.pay && a.pay.status !== 'paid' && !a.undone, pop = a.pop; delete a.pop;
   var h = '<div class="act ' + (wait ? '' : st === 'done' ? 'done' : st === 'off' ? 'off' : '') + (pop ? ' did' : '') + (a.fresh ? ' rise' : '') + '"><b>' + esc(a.title) + '</b><ul>' + (a.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (a.warn && st !== 'done' && st !== 'off' ? '<p class="warn">שימו לב: ' + esc(a.warn) + '</p>' : '');
@@ -2052,17 +2052,6 @@ function askCancelled(d) {
   if (d.what === 'taking' && d.tail9) c.push('מה עוד פתוח אצל ' + (d.cust_name || 'הלקוח') + '?');
   if (c.length) { m.optsNew = true; m.choices = c; }
 }
-/* The actions of 22.12.2026 are done by one database function, the same one the staff's own Claude calls (crm_staff_do.sql) */
-function staffDo(kind, p) { return sb.rpc('crm_staff_do', { p_kind: kind, p: p }).then(function (r) { if (r.error) throw r.error; return r.data || {}; }); }
-/* The customer's page of an order, or its quote page: sent from the business number when WhatsApp allows it, otherwise
-   WhatsApp opens with the message ready. */
-function askSendLink(a, d, what) {
-  return staffDo('link', { deal_id: d.deal_id, tail9: d.tail9, what: what }).then(function (x) {
-    var manual = function () { a.msg = (what === 'quote' ? 'ההצעה מוכנה.' : 'הקישור מוכן.') + ' לוחצים כאן, וואטסאפ נפתח עם ההודעה, ושולחים.'; a.href = 'https://wa.me/972' + x.tail9 + '?text=' + encodeURIComponent(x.text); a.blank = true; a.hrefText = 'לפתוח וואטסאפ ולשלוח'; };
-    if (!d.direct) { manual(); return; }
-    return callSend({ phone: '0' + x.tail9, text: x.text }).then(function () { a.msg = (what === 'quote' ? 'ההצעה נשלחה' : 'נשלח') + ' ללקוח בוואטסאפ מהמספר העסקי.'; a.phone = '0' + x.tail9; }, manual);
-  });
-}
 /* The one place where a prepared action becomes real. Runs only from a press on "אשר". */
 /* the database answers in plain Hebrew after a short code ("DLV_PHONE: ...") */
 function dlvErr(e) { var m = String((e && e.message) || e || ''), i = m.indexOf(': '); return /^DLV/.test(m) && i > 0 ? m.slice(i + 2) : 'לא נשמר. לבדוק חיבור ולנסות שוב'; }
@@ -2138,16 +2127,11 @@ function askDo(a) {
     }));
     return learn.then(function () { return askEnsureCust(d); }).then(function () {
       return sb.from('crm_deals').insert({ customer_name: d.cust_name || null, customer_tail9: d.tail9 || null, customer_phone: d.tail9 ? '0' + d.tail9 : null, cust_no: d.cust_no || null, lines: ls, markup: 40,
-        total_cost: d.total_cost, total_sell: d.total_sell, internal_note: d.note || null, by: me.email, by_name: me.name || d.by_name || null, quote_at: d.quote ? new Date().toISOString() : null, quote_by: d.quote ? me.email : null }).select('id,deal_no').single();
+        total_cost: d.total_cost, total_sell: d.total_sell, internal_note: d.note || null, by: me.email, by_name: me.name || d.by_name || null }).select('id,deal_no').single();
     }).then(function (r) {
       if (r.error) throw r.error;
       a.href = 'order.html?d=' + r.data.id; a.hrefText = 'לפתוח את ההזמנה ' + r.data.deal_no;
       sb.rpc('crm_log', { p_action: 'bot_order', p_tail9: d.tail9 || null, p_detail: { deal_no: r.data.deal_no, lines: ls.length, total: d.total_sell } });
-      if (d.quote) {
-        a.href = 'order.html?d=' + r.data.id + '&quote=1'; a.hrefText = 'לפתוח את ההצעה ' + r.data.deal_no;
-        if (!d.send) return 'הצעת מחיר ' + r.data.deal_no + ' נפתחה. עוד לא נשלחה ללקוח.';
-        return askSendLink(a, { deal_id: r.data.id, tail9: d.tail9, direct: d.direct }, 'quote').then(null, function () { a.msg = 'הצעת מחיר ' + r.data.deal_no + ' נפתחה, אבל לא נשלחה. אפשר לשלוח אותה ממסך ההצעה.'; });
-      }
       var opened = 'הזמנה ' + r.data.deal_no + ' נפתחה. ';
       if (!d.delivery) return opened + 'הצעד הבא: לקבוע מי מוביל, לקבל מקדמה, ואז להזמין מהספקים.';
       var dp = {}; for (var k in d.delivery) dp[k] = d.delivery[k]; dp.deal_id = r.data.id;
@@ -2193,23 +2177,26 @@ function askDo(a) {
   });
   /* The order to the customer: the link to his personal order page (the same link order.html makes), sent from the business
      number when WhatsApp allows it, otherwise WhatsApp opens with the message ready. */
-  if (a.kind === 'share') return askSendLink(a, d, d.what === 'quote' ? 'quote' : 'order');
-  /* Aviv 22.12.2026: everything the CRM does can be asked for in words. A change to an existing order, a free message to a
-     customer who wrote to us, a showroom visit, details on the card, "handled". */
-  if (a.kind === 'edit') return Promise.all((d.ops || []).map(function (o) {
-    if (o.op !== 'add' || !o.line || !o.line.learn) return o;
-    return sb.rpc('crm_item_learn', { p: { supplier_id: o.line.supplier_id, code: o.line.sku, desc: o.line.desc, size: o.line.size || '', cost: o.line.cost } }).then(function (r) { if (r.error) throw r.error; o.line.price_id = r.data; return o; });
-  })).then(function (ops) {
-    var p = { deal_id: d.deal_id, ops: ops }; if ('public_note' in d) p.public_note = d.public_note; if (d.internal_add) p.internal_add = d.internal_add;
-    return staffDo('edit', p);
-  }).then(function (x) {
-    a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + x.deal_no;
-    return 'הזמנה ' + x.deal_no + ' עודכנה. הסכום עכשיו ' + money(Math.round(Number(x.total) || 0)) + ' כולל מע"מ.' + (x.shared ? ' הלקוח רואה את השינוי בדף שלו.' : '');
-  });
-  if (a.kind === 'wamsg') return callSend({ phone: '0' + d.tail9, text: d.text }).then(function () { a.phone = '0' + d.tail9; return 'נשלח בוואטסאפ מהמספר של העסק.'; });
-  if (a.kind === 'visit') return askEnsureCust(d).then(function () { return staffDo('visit', { tail9: d.tail9, name: d.name || null, at: d.at, note: d.note || null }); }).then(function (x) { a.card = d.tail9; return (x.moved ? 'הפגישה הועברה' : 'הפגישה נקבעה') + '. כל הצוות יקבל תזכורת שעה לפני. ללקוח לא נשלחה הודעה.'; });
-  if (a.kind === 'cust') return staffDo('cust', { tail9: d.tail9, name: d.name || null, cust_no: d.cust_no || null, set: d.set }).then(function () { a.card = d.tail9; return 'הכרטיס עודכן.'; });
-  if (a.kind === 'mark') return staffDo('mark', { tail9: d.tail9, what: d.what, value: d.value || null, reason: d.reason || null }).then(function () { return d.what === 'done' ? 'סומן שטופל. אם הלקוח יכתוב שוב הוא חוזר לרשימת הממתינים.' : 'הליד עודכן.'; });
+  if (a.kind === 'share') {
+    var mk = new Uint8Array(18); crypto.getRandomValues(mk);
+    var tok = btoa(String.fromCharCode.apply(null, mk)).replace(/\+/g, '-').replace(/\//g, '_');
+    return sb.from('crm_deals').select('id,share_token,customer_tail9,customer_name').eq('id', d.deal_id).maybeSingle().then(function (r) {
+      if (r.error || !r.data) throw new Error('ההזמנה לא נמצאה');
+      if (r.data.customer_tail9 !== d.tail9) throw new Error('הלקוח בהזמנה השתנה. לבקש שוב');
+      if (r.data.share_token) return r.data.share_token;
+      return sb.from('crm_deals').update({ share_token: tok, shared_at: new Date().toISOString(), shared_by: me.email }).eq('id', d.deal_id).is('share_token', null).select('share_token').maybeSingle().then(function (u) {
+        if (u.error || !u.data) throw new Error('לא הצליח ליצור קישור'); return u.data.share_token;
+      });
+    }).then(function (t) {
+      var url = 'https://www.zisoceramics.com/my/#' + t, first = String(d.cust_name || '').trim().split(/\s+/)[0];
+      var text = 'שלום' + (first ? ' ' + first : '') + ', כאן זיסו קרמיקה. זה הדף האישי של ההזמנה שלך: מצב כל מוצר, מועדים, תשלומים ומסמכים, מתעדכן חי. בכניסה מקלידים את 4 הספרות האחרונות של הטלפון.\n' + url;
+      var wa = 'https://wa.me/972' + d.tail9 + '?text=' + encodeURIComponent(text);
+      sb.rpc('crm_log', { p_action: 'bot_share_order', p_tail9: d.tail9, p_detail: { deal_no: d.deal_no, direct: !!d.direct } });
+      var manual = function () { a.msg = 'הקישור מוכן. לוחצים כאן, וואטסאפ נפתח עם ההודעה, ושולחים.'; a.href = wa; a.blank = true; a.hrefText = 'לפתוח וואטסאפ ולשלוח'; };
+      if (!d.direct) { manual(); return; }
+      return callSend({ phone: '0' + d.tail9, text: text }).then(function () { a.msg = 'נשלח ללקוח בוואטסאפ מהמספר העסקי.'; a.phone = '0' + d.tail9; }, manual);
+    });
+  }
   /* A purchase order: the same crm-po create the order page calls on "כן, לשלוח". One call per supplier; the lines of a
      customer order get their order number, as on the order page. */
   if (a.kind === 'po') {
