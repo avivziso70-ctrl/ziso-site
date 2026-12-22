@@ -27,8 +27,10 @@
 // Aviv 22.12.2026, after a staff member could charge only through the terminal: "תן לו את כל האופציות", "לא רק משה, כל היוזרים":
 // a card charge is asked "how" once, and runs from here in any of three ways: the shop terminal, the internet terminal
 // (our payment page, card details typed only there), or a link sent to the customer's WhatsApp. Choosing the way is the yes.
-// A cancellation or refund, and anything that leaves the business (a WhatsApp to a customer,
-// an order to a supplier) is never confirmed here: that card waits in the person's CRM chat for their own press.
+// Aviv 22.12.2026 ("הקלוד יכול לבצע גם כן כל פעולה שניתן ב crm", and his card "כן, שליחה מהקלוד"): what leaves the business (a
+// WhatsApp, a document, a quote or an order to a customer, an order to a supplier) is confirmed here too, after the person
+// was shown to whom and what goes out, whole, and said yes. One recipient per card, with a daily limit.
+// A cancellation or refund is never confirmed here: that card waits in the person's CRM chat for their own press.
 // Rules and code stay Aviv's alone (17.12.2026: "אני לא רוצה שאף אחד יוכל לשנות חוקים או קוד במערכות. זה רק אני"):
 // no tool here changes settings, staff, prices rules, prompts, reminders or code; any other card kind is refused and
 // written to crm_audit (mcp_refused). Every question and every action is written to crm_audit (mcp_ask, mcp_confirm).
@@ -51,7 +53,8 @@ const text = (t: string, isError = false) => ({ content: [{ type: "text", text: 
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 
 const INSTRUCTIONS = "המחבר הזה הוא ה-CRM של זיסו קרמיקה (אולם קרמיקה וכלים סניטריים בטירת כרמל). " +
-  "ask_crm עונה על כל שאלת עבודה מתוך הנתונים ומכין פעולות: לקוח חדש, הזמנה, הצעת מחיר או חשבונית, תשלום, הזמנת רכש מספק, הובלה, משימה לאיש צוות אחר. " +
+  "ask_crm עונה על כל שאלת עבודה מתוך הנתונים ומכין פעולות: לקוח חדש, הזמנה, הצעת מחיר או חשבונית, תשלום, הזמנת רכש מספק, הובלה, פגישה, משימה לאיש צוות אחר, שינוי הזמנה קיימת, ותשובה ללקוח בוואטסאפ. גם הפניות והוואטסאפים של הלקוחות נמצאים שם: מי מחכה לתשובה ומה כתב. " +
+  "כשמשהו נשלח החוצה (ללקוח או לספק), לפני הכן מראים לאיש הצוות למי ומה בדיוק, בלי לקצר. כן אחד שולח, ואי אפשר להחזיר הודעה שנשלחה. אם התשובה אומרת שלא ידוע אם נשלח, לא שולחים שוב לפני שבודקים. " +
   "כל שאלה על העסק של זיסו הולכת מיד ל-ask_crm, גם כשהיא נשמעת כללית: בנק ויתרות, קופה, כסף שנכנס, לקוחות, הזמנות, ספקים, מלאי, הובלות, \"מה קרה היום\", \"מה קורה בבנקים\". \"הבנק\", \"הקופה\" ו\"הלקוחות\" הם תמיד של העסק. לא מחפשים באינטרנט ולא שואלים קודם למה הכוונה: קוראים ל-ask_crm ועונים מהנתונים. " +
   "הכי חשוב: שזה יזרום. משפט אחד מאיש הצוות, שאלת אישור אחת קצרה ממך, וזהו. " +
   "כלל ברזל של אביב: כל שקל יש לו כתובת וכל סחורה יש לה לקוח. כסף ומסמך ספק נרשמים רק כשידוע בוודאות מי הלקוח או הספק, עבור מה, האם יצאה סחורה, ואיזה מק״ט בדיוק. כש-ask_crm עונה שחסר פרט כזה, שואלים את איש הצוות שאלה אחת קצרה רק עליו ושולחים שוב; לא מנחשים ולא ממציאים שם, סיבה או פריט. מועד אספקה, הובלה ונהג לא עוצרים פעולה: שואלים עליהם אחרי שהיא נרשמה. " +
@@ -67,8 +70,8 @@ const TOOLS = [
   {
     name: "ask_crm",
     title: "לשאול את ה-CRM",
-    description: "המקור לכל שאלה על העסק של זיסו קרמיקה, ולכל פעולה בו, בשם איש הצוות שמחובר: בנק ויתרות, קופה וכסף שנכנס, לקוחות, הזמנות, ספקים, מלאי, הובלות, מה קרה היום. לקרוא מיד כשהשאלה נוגעת לעסק, בלי שאלת הבהרה ובלי חיפוש באינטרנט. דוגמאות: 'מה קורה בבנקים של העסק?', 'כמה נכנס היום?', 'מה סיכמנו עם משפחת כהן?', 'מתי מגיעה הסחורה של הזמנה D1234?', 'אילו הובלות יש השבוע?', 'תכין משימה לחזור מחר ב-10 לדינה', 'מה מחיר מקלחון 90 אצל הספקים?'. " +
-      "התשובה היא טקסט. פעולה שהתבקשה רק מוכנה ועוד לא קרתה. לקוח חדש, הזמנה, הובלה, משימה, הערה, מסמך להפקה, הזמנה מספק שכבר נסגרה ותשלום שהתקבל מקבלים card_id: לבצע עם confirm_action אחרי שאיש הצוות אמר כן. גם חיוב באשראי מקבל card_id, ולו בוחרים דרך: מסוף בעסק, מסוף אינטרנטי או קישור בוואטסאפ. החזר, הזמנת רכש לספק והודעה ללקוח מחכים ללחיצה שלו בצ׳אט של ה-CRM. " +
+    description: "המקור לכל שאלה על העסק של זיסו קרמיקה, ולכל פעולה בו, בשם איש הצוות שמחובר: בנק ויתרות, קופה וכסף שנכנס, לקוחות, הזמנות, ספקים, מלאי, הובלות, מה קרה היום. לקרוא מיד כשהשאלה נוגעת לעסק, בלי שאלת הבהרה ובלי חיפוש באינטרנט. דוגמאות: 'מה קורה בבנקים של העסק?', 'כמה נכנס היום?', 'מה סיכמנו עם משפחת כהן?', 'מתי מגיעה הסחורה של הזמנה D1234?', 'אילו הובלות יש השבוע?', 'תכין משימה לחזור מחר ב-10 לדינה', 'מה מחיר מקלחון 90 אצל הספקים?', 'מי מחכה לתשובה בוואטסאפ?', 'תכין לדינה הצעת מחיר על 3 ברזים ותשלח לה', 'תוסיף להזמנה D1234 עוד כיור ותן 5% הנחה', 'תענה לרון שהסחורה הגיעה'. " +
+      "התשובה היא טקסט. פעולה שהתבקשה רק מוכנה ועוד לא קרתה. לקוח חדש ועדכון פרטים, הזמנה, הצעת מחיר, שינוי בהזמנה קיימת, פגישה, הובלה, משימה, הערה, תשלום שהתקבל, הזמנת רכש, וגם שליחה ללקוח או לספק, מקבלים card_id: לבצע עם confirm_action אחרי שאיש הצוות אמר כן. גם חיוב באשראי מקבל card_id, ולו בוחרים דרך: מסוף בעסק, מסוף אינטרנטי או קישור בוואטסאפ. ביטול והחזר מחכים ללחיצה שלו בצ׳אט של ה-CRM. " +
       "לשלוח את הבקשה שלמה, כמו שנאמרה, עם השם, הסכום, אמצעי התשלום או מספר ההזמנה שבשיחה, ולא לשאול אותו קודם. אפשר לבקש כמה צעדים של אותה עסקה בבקשה אחת (למשל הזמנה ללקוח חדש וגם מקדמה במזומן).",
     inputSchema: {
       type: "object",
@@ -148,16 +151,19 @@ async function refuse(me: Me, why: string, detail: Record<string, unknown> = {})
   if ((count || 0) === 3) await admin.rpc("crm_staff_alert_owner", { p_title: "Ziso CRM: בקשות שנחסמו", p_body: (me.name || me.email) + ": 3 בקשות נחסמו בשעה האחרונה במחבר של קלוד. הפירוט ביומן." }).then(() => {}, () => {});
   return text(why, true);
 }
-const LIMITS = { ask: 500, act: 150, media: 100 }; // per person per Israel day: they stop a runaway, a working day does not reach them
+const LIMITS = { ask: 500, act: 150, media: 100, send: 60 }; // per person per Israel day: they stop a runaway, a working day does not reach them
 // Business actions only. What leaves the business (a WhatsApp to a customer, a supplier order) and a refund still need a human
 // press: those cards go to the person's own CRM chat, where they press "אשר" themselves. A card charge is confirmed here, in
 // the way the person chose (terminal, payment page, link).
-const IN_CLAUDE = new Set(["customer", "order", "task", "doc", "note", "dlv", "dlvstep", "potold", "taking", "supdoc", "payref", "paydoc"]);
-const IN_CRM = new Set(["pay", "po", "dlvmsg", "share", "wadoc", "cancel"]);
+const IN_CLAUDE = new Set(["customer", "order", "task", "doc", "note", "dlv", "dlvstep", "potold", "taking", "supdoc", "payref", "paydoc", "edit", "visit", "cust", "mark", "share", "wadoc", "dlvmsg", "wamsg", "po"]);
+const IN_CRM = new Set(["pay", "cancel"]);
+// these leave the business: the person hears to whom and exactly what before the yes, so nothing of the card is cut short
+const SENDS = new Set(["share", "wadoc", "dlvmsg", "wamsg", "po"]);
+const sendsOut = (x: any) => SENDS.has(x?.kind) || (x?.kind === "order" && x?.do?.send === true);
 // what Claude reads to the person: short. Lines that only explain the process stay out; the warning is one line.
 const brief = (x: any) => {
-  const ls = (Array.isArray(x.lines) ? x.lines : []).map((l: unknown) => clean(l, 140)).filter((l: string) => l && !/^(אחרי האישור|לחיצה על אשר|כשהתשלום מאושר)/.test(l));
-  return clean(x.title, 80) + (ls.length ? ": " + ls.slice(0, 4).join(" · ") : "") + (x.warn ? " · שימו לב: " + clean(x.warn, 160) : "");
+  const ls = (Array.isArray(x.lines) ? x.lines : []).map((l: unknown) => clean(l, sendsOut(x) ? 900 : 140)).filter((l: string) => l && !/^(אחרי האישור|לחיצה על אשר|כשהתשלום מאושר)/.test(l));
+  return clean(x.title, 80) + (ls.length ? ": " + ls.slice(0, sendsOut(x) || x.kind === "edit" ? 30 : 4).join(" · ") : "") + (x.warn ? " · שימו לב: " + clean(x.warn, 160) : "");
 };
 
 // Follow-up all the time, for each person (Aviv 21.12.2026: "שהקלוד יבצע פולו-אפ כל הזמן לכל יוזר. הדואט של משה ידאג לחפור
@@ -197,14 +203,14 @@ async function askCrm(me: Me, a: any) {
   if (!j || !j.ok) return text(j && typeof j.error === "string" ? j.error : "ה-CRM לא ענה הפעם. לנסות שוב בעוד רגע.", true);
   const acts: any[] = Array.isArray(j.actions) ? j.actions.slice(0, 3) : [];
   const choices: string[] = Array.isArray(j.choices) ? j.choices.map((c: unknown) => clean(c, 80)).filter(Boolean) : [];
-  const here: string[] = [], crm: any[] = [], links: string[] = [], term: string[] = [];
+  const here: string[] = [], out: string[] = [], crm: any[] = [], links: string[] = [], term: string[] = [];
   for (const x of acts) {
     const head = brief(x);
     if (x.kind === "go") { if (x.do?.href) links.push(head + " → https://www.zisoceramics.com/crm/" + clean(x.do.href, 120)); continue; }
     if (IN_CLAUDE.has(x.kind)) {
       const { data: c, error } = await admin.from("crm_mcp_cards").insert({ email: me.email, kind: x.kind, title: clean(x.title, 120), act: x }).select("id").single();
       if (error || !c) { if (x.kind === "taking") crm.push(x); else await audit(me, "mcp_card_fail", { kind: x.kind }); continue; }
-      here.push("[" + c.id + "] " + head);
+      here.push("[" + c.id + "] " + head); if (sendsOut(x)) out.push(clean(x.title, 80));
     } else if (IN_CRM.has(x.kind)) {
       // a card charge runs from here in all three ways, so it does not also wait in the CRM chat: one place, one charge
       if (x.kind === "pay" && Number(x.do?.amount) > 0) {
@@ -216,13 +222,14 @@ async function askCrm(me: Me, a: any) {
     else await refuse(me, "פעולה מסוג שלא מותר במחבר", { kind: String(x.kind) });
   }
   let tail = "";
-  if (here.length) tail += "\n\nמוכן, עוד לא קרה. לומר לאיש הצוות בשורה אחת מה יקרה ולשאול \"לבצע?\". אחרי כן אחד שלו: confirm_action" + (here.length > 1 ? " עם card_ids של כל הכרטיסים, בסדר הזה" : "") + ":\n" + here.join("\n");
+  if (here.length) tail += "\n\nמוכן, עוד לא קרה. לומר לאיש הצוות בשורה אחת מה יקרה ולשאול \"לבצע?\". אחרי כן אחד שלו: confirm_action" + (here.length > 1 ? " עם card_ids של כל הכרטיסים, בסדר הזה" : "") + ":\n" + here.join("\n") +
+    (out.length ? "\nזה יוצא החוצה מהעסק (" + out.join("; ") + "): לפני השאלה להראות לו למי נשלח ומה בדיוק כתוב, מילה במילה, ורק אז לשאול \"לשלוח?\". אם ביקש לשנות את הנוסח, לשלוח שוב ל-ask_crm." : "");
   if (crm.length) {
     const { error } = await admin.rpc("crm_ask_hist_append", { p_email: me.email, p_msgs: [
       { role: "user", content: "(מפרויקט קלוד) " + q },
       { role: "assistant", content: String(j.answer || ""), actions: crm, ...(choices.length ? { choices } : {}), from: "mcp" }] });
     tail += error ? "\n\nלא הצלחתי להעביר לצ׳אט של ה-CRM. אפשר לבקש את אותו דבר ישירות שם."
-      : "\n\nכסף או שליחה החוצה מאשרים בלחיצה אנושית: זה מחכה לאיש הצוות בצ׳אט של ה-CRM (" + CRM + "):\n" + crm.map((x) => "• " + clean(x.title, 80) + (Array.isArray(x.lines) && x.lines[0] ? ": " + clean(x.lines[0], 120) : "")).join("\n") + "\nשום דבר לא קורה לפני שלוחצים שם." +
+      : "\n\nביטול והחזר מאשרים בלחיצה אנושית: זה מחכה לאיש הצוות בצ׳אט של ה-CRM (" + CRM + "):\n" + crm.map((x) => "• " + clean(x.title, 80) + (Array.isArray(x.lines) && x.lines[0] ? ": " + clean(x.lines[0], 120) : "")).join("\n") + "\nשום דבר לא קורה לפני שלוחצים שם." +
         (crm.some((x) => x.kind === "pay") && !term.length ? " בחיוב באשראי בוחרים שם: \"דף תשלום (מסוף אינטרנטי)\" או \"למסוף בעסק\". לשאול את איש הצוות באיזו דרך הלקוח משלם." : "");
   }
   if (term.length) tail += "\n\nחיוב באשראי מוכן, עוד לא קרה כלום. אם איש הצוות כבר אמר איך, לומר בשורה אחת את הסכום והשם ולבצע. אם לא, לומר אותם ולשאול פעם אחת \"איך לחייב?\" עם שלוש אפשרויות לבחירה, בסדר הזה:\n1. במסוף בעסק (הלקוח כאן עם הכרטיס) = confirm_action עם via terminal\n2. במסוף האינטרנטי (דף תשלום שאיש הצוות פותח ומקליד בו את הכרטיס) = via page\n3. קישור לתשלום בוואטסאפ של הלקוח = via link, עם phone: לשאול רק מה מספר הוואטסאפ\nהבחירה היא האישור, לא שואלים שוב. הכרטיס:\n" + term.join("\n");
@@ -258,6 +265,31 @@ async function paperAsk(me: Me, u: any, id: number, method: string): Promise<str
   } catch (_) { return ""; }
 }
 type Run = { deal?: { id: number; deal_no: string }; card?: string };
+// The new actions of 22.12.2026 are done by one database function, the same one the CRM chat calls (crm_staff_do.sql).
+async function staffDo(u: any, kind: string, p: Record<string, unknown>): Promise<any> {
+  const r = await u.rpc("crm_staff_do", { p_kind: kind, p });
+  if (r.error) { const m = String(r.error.message || ""); throw new Error(/^DO: /.test(m) ? clean(m.slice(4), 220) : "לא נשמר. לנסות שוב."); }
+  return r.data || {};
+}
+// A WhatsApp from the business number, through wa-send with the person's own sign-in: its rules decide (only someone who
+// wrote to us, only inside 24 hours, never a staff number). No answer from it means nobody knows: never sent again blindly.
+async function waSend(me: Me, tail9: string, body: string): Promise<{ ok: boolean; closed?: boolean; unknown?: boolean; error?: string }> {
+  await audit(me, "mcp_send", { to: "wa" }, tail9);
+  const r = await fetch(URL_ + "/functions/v1/wa-send", { method: "POST", headers: { authorization: "Bearer " + me.jwt, "content-type": "application/json" }, body: JSON.stringify({ phone: "0" + tail9, text: body }), signal: AbortSignal.timeout(25000) }).catch(() => null);
+  const j: any = r ? await r.json().catch(() => null) : null;
+  if (j?.ok) return { ok: true };
+  if (!j || typeof j.ok !== "boolean") return { ok: false, unknown: true, error: "לא ידוע אם ההודעה יצאה. לבדוק בשיחה עם הלקוח ב-CRM לפני ששולחים שוב." };
+  return { ok: false, closed: j.window === "closed", error: /[\u0590-\u05FF]/.test(String(j.error || "")) ? clean(j.error, 200) : "ההודעה לא נשלחה." };
+}
+// the customer's page of an order, or its quote page: the link is made and sent; when WhatsApp does not let the business
+// write now, the message comes back ready for the person to send from their phone
+async function sendLink(me: Me, u: any, d: any, what: string): Promise<string> {
+  const x = await staffDo(u, "link", { deal_id: d.deal_id, tail9: d.tail9, what }), name = clean(d.cust_name, 40) || "הלקוח", thing = (what === "quote" ? "הצעת המחיר " : "ההזמנה ") + clean(x.deal_no, 14);
+  const w = d.direct === false ? { ok: false, closed: true } as any : await waSend(me, String(x.tail9), String(x.text));
+  if (w.ok) return thing + " נשלחה ל" + name + " בוואטסאפ של העסק.";
+  if (w.unknown) return thing + " מוכנה. " + w.error;
+  return thing + " מוכנה, אבל עוד לא נשלחה: " + (w.closed ? "הלקוח לא כתב לנו ב-24 השעות האחרונות, אז וואטסאפ לא נותן לשלוח מהמספר של העסק." : w.error) + " אפשר להעתיק ולשלוח ל" + name + " מהטלפון:\n" + x.text;
+}
 async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
   const u = userDb(me, run.card), d = a.do || {};
   if (a.kind === "taking" && !d.deal_id && run.deal) { d.deal_id = run.deal.id; d.deal_no = run.deal.deal_no; }
@@ -290,14 +322,76 @@ async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
     }
     await ensureCust(u, me, d);
     const r = await u.from("crm_deals").insert({ customer_name: d.cust_name || null, customer_tail9: d.tail9 || null, customer_phone: d.tail9 ? "0" + d.tail9 : null, cust_no: d.cust_no || null, lines: ls, markup: 40,
-      total_cost: d.total_cost, total_sell: d.total_sell, internal_note: d.note || null, by: me.email, by_name: me.name || d.by_name || null }).select("id,deal_no").single();
+      total_cost: d.total_cost, total_sell: d.total_sell, internal_note: d.note || null, by: me.email, by_name: me.name || d.by_name || null, ...(d.quote ? { quote_at: new Date().toISOString(), quote_by: me.email } : {}) }).select("id,deal_no").single();
     if (r.error) throw r.error;
     run.deal = { id: r.data.id, deal_no: r.data.deal_no };
     await crmLog(u, "bot_order", d.tail9 || null, { deal_no: r.data.deal_no, lines: ls.length, total: d.total_sell, via: "mcp" });
-    const link = " (https://www.zisoceramics.com/crm/order.html?d=" + r.data.id + ")";
+    const link = " (https://www.zisoceramics.com/crm/order.html?d=" + r.data.id + (d.quote ? "&quote=1" : "") + ")";
+    if (d.quote) {
+      const opened = "הצעת מחיר " + r.data.deal_no + " נפתחה" + link + ". ";
+      if (!d.send) return opened + "עוד לא נשלחה ללקוח. לשאול את איש הצוות אם לשלוח לו אותה בוואטסאפ.";
+      // the quote itself is saved: a problem in the sending is said, and never makes a second quote
+      try { return opened + await sendLink(me, u, { deal_id: r.data.id, tail9: d.tail9, cust_name: d.cust_name, direct: d.direct }, "quote"); }
+      catch (_) { return opened + "השליחה ללקוח לא הצליחה, ואפשר לבקש לשלוח אותה שוב לפי המספר. לא לפתוח הצעה חדשה."; }
+    }
     if (!d.delivery) return "הזמנה " + r.data.deal_no + " נפתחה" + link + ". הצעד הבא: לקבוע איך הסחורה מגיעה, לקבל מקדמה, ואז להזמין מהספקים.";
     const q = await u.rpc("crm_delivery_save", { p: { ...d.delivery, deal_id: r.data.id } });
     return "הזמנה " + r.data.deal_no + " נפתחה" + link + ". " + (q.error ? "האספקה לא נרשמה (" + dlvErr(q.error) + "): לקבוע אותה במסך ההזמנה." : "האספקה נרשמה. הצעד הבא: לקבל מקדמה, ואז להזמין מהספקים.");
+  }
+  if (a.kind === "edit") {
+    const ops: any[] = [];
+    for (const o of (d.ops || [])) {
+      if (o.op !== "add" || !o.line?.learn) { ops.push(o); continue; }
+      const l = o.line, r = await u.rpc("crm_item_learn", { p: { supplier_id: l.supplier_id, code: l.sku, desc: l.desc, size: l.size || "", cost: l.cost } });
+      if (r.error) throw r.error; ops.push({ op: "add", line: { ...l, price_id: r.data } });
+    }
+    const x = await staffDo(u, "edit", { deal_id: d.deal_id, ops, ...("public_note" in d ? { public_note: d.public_note } : {}), ...(d.internal_add ? { internal_add: d.internal_add } : {}) });
+    return "הזמנה " + clean(x.deal_no, 14) + " עודכנה. הסכום עכשיו ₪" + Math.round(Number(x.total) || 0).toLocaleString("he-IL") + " כולל מע״מ." + (x.shared ? " הלקוח רואה את השינוי בדף שלו." : "");
+  }
+  if (a.kind === "visit") {
+    await ensureCust(u, me, d);
+    const x = await staffDo(u, "visit", { tail9: d.tail9, name: d.name || null, at: d.at, ...(d.note ? { note: d.note } : {}) });
+    return (x.moved ? "הפגישה הועברה" : "הפגישה נקבעה") + ". כל הצוות יקבל תזכורת שעה לפני. ללקוח לא נשלחה הודעה.";
+  }
+  if (a.kind === "cust") { await staffDo(u, "cust", { tail9: d.tail9, name: d.name || null, cust_no: d.cust_no || null, set: d.set }); return "הכרטיס של " + (clean(d.cust_name, 40) || "הלקוח") + " עודכן."; }
+  if (a.kind === "mark") { await staffDo(u, "mark", { tail9: d.tail9, what: d.what, value: d.value || null, reason: d.reason || null }); return d.what === "done" ? "סומן שטופל. אם הלקוח יכתוב שוב הוא חוזר לרשימת הממתינים." : "הליד עודכן."; }
+  if (a.kind === "share") return sendLink(me, u, d, d.what === "quote" ? "quote" : "order");
+  if (a.kind === "wamsg") {
+    const w = await waSend(me, String(d.tail9), String(d.text));
+    if (!w.ok) throw new Error(w.unknown ? w.error! : "ההודעה לא נשלחה: " + w.error);
+    return "נשלח ל" + (clean(d.cust_name, 40) || "לקוח") + " בוואטסאפ של העסק.";
+  }
+  if (a.kind === "dlvmsg") {
+    const w = await waSend(me, String(d.tail9), String(d.text));
+    if (!w.ok) throw new Error(w.unknown ? w.error! : "ההודעה לא נשלחה: " + w.error);
+    const r = await u.rpc("crm_delivery_step", { p_id: d.id, p_to: d.to });
+    return "נשלח בוואטסאפ של העסק" + (r.error ? ", אבל לא סומן ברשימת ההובלות. לסמן שם." : ", וסומן ברשימת ההובלות.");
+  }
+  if (a.kind === "wadoc") {
+    // the same queue as the customer's card: the office robot prints the copy from Priority, wa-doc-deliver sends it
+    await audit(me, "mcp_send", { to: "doc", doc: d.doc }, d.tail9 || null);
+    const r = await u.from("crm_doc_requests").insert({ doc: d.doc, kind: d.kind, tail9: d.tail9, channel: "wa-bot", deliver_to: d.deliver_to, note: "נשלח מה-Claude" });
+    if (r.error) throw r.error;
+    await crmLog(u, "bot_wa_doc", d.tail9, { doc: d.doc, kind: d.kind, via: "mcp" });
+    return "בדרך ללקוח: הרובוט במשרד מוציא את ההעתק והוא נשלח לבד, בדרך כלל תוך כמה דקות. אם זה נתקע זה יופיע בדברים הפתוחים.";
+  }
+  if (a.kind === "po") {
+    // the order page's "כן, לשלוח": one crm-po create per supplier; what went out is written on the customer's order at once
+    const out: string[] = []; let bad = 0;
+    for (const g of (d.groups || [])) {
+      await audit(me, "mcp_send", { to: "supplier", supplier: g.supplier_id });
+      const nm = clean(g.name, 40), r = await fetch(URL_ + "/functions/v1/crm-po", { method: "POST", headers: { authorization: "Bearer " + me.jwt, "content-type": "application/json" }, body: JSON.stringify({ action: "create", supplier_id: g.supplier_id, deal_id: d.deal_id || undefined, lines: g.lines.map((l: any) => ({ price_id: l.price_id, qty: l.qty })), customer: d.customer, deliver: d.deliver, note: d.note || undefined }), signal: AbortSignal.timeout(60000) }).catch(() => null);
+      const j: any = r ? await r.json().catch(() => null) : null;
+      if (j?.po?.id && d.deal_id) {
+        try { await staffDo(u, "ordered", { deal_id: d.deal_id, marks: g.lines.filter((l: any) => l.lid).map((l: any) => ({ lid: l.lid, po_id: j.po.id, po_no: j.po.po_no })) }); }
+        catch (_) { out.push("לא נכתב על ההזמנה של הלקוח שהוזמן " + clean(j.po.po_no, 12) + ", לסמן במסך ההזמנה לפני שמזמינים שוב"); }
+      }
+      if (j?.ok) out.push(nm + ": הזמנה " + clean(j.po?.po_no, 12) + " יצאה" + (j.warn ? " (הוואטסאפ לא יצא, המייל בדרך)" : ""));
+      else { bad++; out.push(nm + ": " + (!j || typeof j.ok !== "boolean" ? "לא ידוע אם ההזמנה יצאה. לבדוק ברשימת ההזמנות מספקים לפני ששולחים שוב" : "לא נשלח. " + clean(j.error, 160))); }
+    }
+    await crmLog(u, "bot_po", null, { deal_no: d.deal_no || null, suppliers: (d.groups || []).length, failed: bad, via: "mcp" });
+    if (bad) throw new Error(out.join(" · "));
+    return out.join(" · ") + ". התשובה של הספק תסומן לבד.";
   }
   if (a.kind === "dlv") {
     const r = await u.rpc("crm_delivery_save", { p: d.p });
@@ -684,6 +778,14 @@ async function confirmOne(me: Me, id: string, run: Run, via = "", phone: unknown
     await admin.from("crm_mcp_cards").update({ state: "refused", done_at: new Date().toISOString() }).eq("id", c.id);
     await refuse(me, "את זה מאשרים רק בלחיצה בצ׳אט של ה-CRM.", { kind: c.kind });
     return { ok: false, msg: "את זה מאשרים רק בלחיצה בצ׳אט של ה-CRM." };
+  }
+  if (sendsOut(c.act)) {
+    // a person sends a few dozen messages on a busy day; more than that is a runaway, or a mailing, which needs consent by law
+    if ((await countToday(me, ["mcp_send"])) >= LIMITS.send) {
+      await admin.from("crm_mcp_cards").update({ state: "new" }).eq("id", c.id);
+      await refuse(me, "מכסת השליחות היומית", { kind: c.kind });
+      return { ok: false, msg: "נשלחו היום " + LIMITS.send + " הודעות מכאן, וזו המכסה היומית. לא נשלח כלום. אפשר להמשיך לשלוח ממסכי ה-CRM." };
+    }
   }
   let msg = "", ok = true;
   run.card = c.id;
