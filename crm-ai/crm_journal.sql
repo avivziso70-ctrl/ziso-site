@@ -305,7 +305,7 @@ grant execute on function public.crm_journal_feed(bigint, int, text, text, date)
 -- shows only when 'journal' is 1, so the page can be published before or after this file with no harm. The same text is
 -- in crm_line_release.sql, so whichever file is applied last gives the same answer.
 create or replace function public.crm_caps() returns jsonb
-language sql stable set search_path to 'public' as $
+language sql stable set search_path to 'public' as $$
   -- Use catalog lookups that return NULL on a missing object, not casts that raise on an old database.
   with cols as (
     select attrelid, array_agg(attname::text) as names
@@ -353,6 +353,6 @@ language sql stable set search_path to 'public' as $
     'safe_save', case when save_ok then 1 else 0 end,
     'journal', case when journal_ok then 1 else 0 end)
   from deps
-$;
+$$;
 revoke all on function public.crm_caps() from public, anon;
 grant execute on function public.crm_caps() to authenticated, service_role;
