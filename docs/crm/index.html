@@ -1820,7 +1820,7 @@ function visitWhen(d) { d = new Date(d); return d.toLocaleDateString('he-IL', { 
 function isToday(d) { return new Date(d).toDateString() === new Date().toDateString(); }
 function visitRow(v, withName) {
   return '<div class="visit' + (isToday(v.at) ? ' today' : '') + '"><b>' + esc(visitWhen(v.at)) + '</b>' + (withName ? '<a href="#card/' + esc(v.tail9) + '">' + esc(v.name || localPhone(v.phone || v.tail9)) + '</a>' : '') +
-    '<span class="small muted grow">' + (v.note ? esc(v.note) + ' · ' : '') + (v.source === 'auto' ? 'זוהה מהשיחה' : 'נקבע ע״י ' + esc(nameOf(v.by))) + '</span>' +
+    '<span class="small muted grow">' + (v.note ? esc(v.note) + ' · ' : '') + (v.by === 'auto' ? 'זוהה מהשיחה, לוודא שאישרנו ללקוח' : v.source === 'auto' ? 'אושר בשיחה' : 'נקבע ע״י ' + esc(nameOf(v.by))) + '</span>' +
     visitAct(v, withName) + '</div>';
 }
 // A visit that already started gets "came / didn't come" (feeds the lead stage meeting_held); a future one can be cancelled from the card.

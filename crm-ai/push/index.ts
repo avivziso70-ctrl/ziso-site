@@ -6,6 +6,7 @@
 //   and "url" (the screen the alert opens).
 //   When the customer's text sounds like a showroom visit ("אגיע מחר ב-17:00"), Claude reads the last messages and,
 //   if a day and hour are set, the visit is saved in crm_visits and every device gets "נקבעה פגישה באולם".
+//   Until a person confirms it the alert says "מחכה לאישור" (crm-ai/crm_meeting_confirm.sql, 23.12.2026).
 // pg_cron every 5 min (same header): { action: "remind_due" } -> one alert per visit that starts within the hour.
 // The VAPID private key lives only in crm_push_keys (no RLS policies, service role only); nothing is logged.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -121,7 +122,12 @@ async function detectVisit(phone: string, name: string) {
   const { error } = cur ? await admin.from("crm_visits").update(row).eq("id", cur.id)
     : await admin.from("crm_visits").insert({ ...row, tail9, phone, name: name || null, by: "auto" });
   if (error) return;
-  await sendAll({ title: cur ? "📅 פגישה באולם עודכנה" : "📅 נקבעה פגישה באולם", body: `${who} · ${when(at)}${row.note ? " · " + row.note : ""}`, tag: "visit-" + tail9, url: "./#card/" + tail9 });
+  // Understood from the chat is not confirmed: while the request is open, or when no person has written to the customer, the
+  // alert says that it waits for us. A new request was already announced by the database (crm_meeting_put).
+  const { data: open } = await admin.from("crm_meeting_requests").select("id").eq("tail9", tail9).is("closed_at", null).limit(1);
+  const waits = !!(open || []).length || !rows.some((m) => m.dir === "out" && (m.source === "phone-app" || m.source === "crm"));
+  if (waits && !cur && (open || []).length) return;
+  await sendAll({ title: waits ? (cur ? "📅 הלקוח שינה שעה, מחכה לאישור" : "📅 בקשה לפגישה, מחכה לאישור") : cur ? "📅 פגישה באולם עודכנה" : "📅 נקבעה פגישה באולם", body: `${who} · ${when(at)}${row.note ? " · " + row.note : ""}`, tag: "visit-" + tail9, url: "./#card/" + tail9 });
 }
 
 async function remindDue() {
