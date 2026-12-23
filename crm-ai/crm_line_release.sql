@@ -246,7 +246,7 @@ revoke all on function public.crm_mark_loops() from public, anon, authenticated;
 -- What this database can do, for the screens: each one asks once when it starts and stays on its old path when the
 -- answer is missing (the page was published before the database was updated).
 create or replace function public.crm_caps() returns jsonb
-language sql stable set search_path to 'public' as $
+language sql stable set search_path to 'public' as $$
   -- Use catalog lookups that return NULL on a missing object, not casts that raise on an old database.
   with cols as (
     select attrelid, array_agg(attname::text) as names
@@ -294,7 +294,7 @@ language sql stable set search_path to 'public' as $
     'safe_save', case when save_ok then 1 else 0 end,
     'journal', case when journal_ok then 1 else 0 end)
   from deps
-$;
+$$;
 revoke all on function public.crm_caps() from public, anon;
 grant execute on function public.crm_caps() to authenticated, service_role;
 
