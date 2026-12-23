@@ -71,10 +71,10 @@ create or replace function public.crm_open_loops() returns jsonb language sql as
 select pg_temp.expect_caps(2,2,1,0);
 -- Now install the journal after line release; mark_out and release must stay enabled.
 create table public.crm_journal (id bigint);
-create function public.crm_deal_history(bigint,text,integer) returns jsonb language sql as $ select '{}'::jsonb $;
-create function public.crm_journal_feed(bigint,integer,text,text,date) returns jsonb language sql as $ select '{}'::jsonb $;
-create function public.crm_journal_show(jsonb) returns jsonb language sql as $ select $1 $;
-create function public.crm_journal_row() returns trigger language plpgsql as $ begin return null; end $;
+create function public.crm_deal_history(bigint,text,integer) returns jsonb language sql as $$ select '{}'::jsonb $$;
+create function public.crm_journal_feed(bigint,integer,text,text,date) returns jsonb language sql as $$ select '{}'::jsonb $$;
+create function public.crm_journal_show(jsonb) returns jsonb language sql as $$ select $1 $$;
+create function public.crm_journal_row() returns trigger language plpgsql as $$ begin return null; end $$;
 create trigger crm_journal_trg after insert or update or delete on public.crm_deals for each row execute function public.crm_journal_row();
 create trigger crm_journal_trg after insert or update or delete on public.crm_takings for each row execute function public.crm_journal_row();
 select pg_temp.expect_caps(2,2,1,1);
@@ -83,12 +83,12 @@ select pg_temp.expect_caps(2,2,1,1);
 \ir ../crm-ai/crm_caps_fix.sql
 select pg_temp.expect_caps(2,2,1,1);
 set local role authenticated;
-do $
+do $$
 begin
   if public.crm_caps() <> '{"mark_out":2,"line_release":2,"safe_save":1,"journal":1}'::jsonb then
     raise exception 'Unexpected capabilities under authenticated role';
   end if;
-end $;
+end $$;
 reset role;
 do $$
 begin
