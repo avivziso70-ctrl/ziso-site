@@ -69,6 +69,18 @@ for a, b in (("src/crm", "docs/crm"),):
     for f in c.left_only: bad.append("%s is missing from %s" % (f, b))
     for f in c.right_only: bad.append("%s is missing from %s" % (f, a))
 
+# Both installation orders and the standalone repair must install the exact same capability report.
+cap_defs = []
+for name in ("crm_caps_fix.sql", "crm_line_release.sql", "crm_journal.sql"):
+    sql = open(os.path.join(ROOT, "crm-ai", name), encoding="utf8").read()
+    defs = re.findall(r"create or replace function public\.crm_caps\(\) returns jsonb.*?grant execute on function public\.crm_caps\(\) to authenticated, service_role;", sql, re.S)
+    if len(defs) != 1:
+        bad.append("Expected exactly one crm_caps definition: " + name)
+    else:
+        cap_defs.append(defs[0])
+if len(set(cap_defs)) != 1:
+    bad.append("crm_caps definitions drifted between migrations")
+
 print("checked %d scripts, %d cloud functions" % (n_scripts, n_ts))
 if bad:
     print("\nFAILED (%d):" % len(bad)); [print(" -", x) for x in bad]; sys.exit(1)
