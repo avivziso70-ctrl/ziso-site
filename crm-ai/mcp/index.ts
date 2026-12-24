@@ -381,14 +381,12 @@ async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
     const out: string[] = []; let bad = 0;
     for (const g of (d.groups || [])) {
       await audit(me, "mcp_send", { to: "supplier", supplier: g.supplier_id });
-      const nm = clean(g.name, 40), r = await fetch(URL_ + "/functions/v1/crm-po", { method: "POST", headers: { authorization: "Bearer " + me.jwt, "content-type": "application/json" }, body: JSON.stringify({ action: "create", supplier_id: g.supplier_id, deal_id: d.deal_id || undefined, lines: g.lines.map((l: any) => ({ price_id: l.price_id, qty: l.qty })), customer: d.customer, deliver: d.deliver, note: d.note || undefined }), signal: AbortSignal.timeout(60000) }).catch(() => null);
-      const j: any = r ? await r.json().catch(() => null) : null;
-      if (j?.po?.id && d.deal_id) {
-        try { await staffDo(u, "ordered", { deal_id: d.deal_id, marks: g.lines.filter((l: any) => l.lid).map((l: any) => ({ lid: l.lid, po_id: j.po.id, po_no: j.po.po_no })) }); }
-        catch (_) { out.push("לא נכתב על ההזמנה של הלקוח שהוזמן " + clean(j.po.po_no, 12) + ", לסמן במסך ההזמנה לפני שמזמינים שוב"); }
-      }
-      if (j?.ok) out.push(nm + ": הזמנה " + clean(j.po?.po_no, 12) + " יצאה" + (j.warn ? " (הוואטסאפ לא יצא, המייל בדרך)" : ""));
-      else { bad++; out.push(nm + ": " + (!j || typeof j.ok !== "boolean" ? "לא ידוע אם ההזמנה יצאה. לבדוק ברשימת ההזמנות מספקים לפני ששולחים שוב" : "לא נשלח. " + clean(j.error, 160))); }
+      // the card is the mark: asking twice with the same one is one order, so a lost answer is asked again here at once
+      const nm = clean(g.name, 40), ask = async (ms: number): Promise<any> => { const r = await fetch(URL_ + "/functions/v1/crm-po", { method: "POST", headers: { authorization: "Bearer " + me.jwt, "content-type": "application/json" }, body: JSON.stringify({ action: "create", ...(run.card ? { key: `card:${run.card}:${g.supplier_id}` } : {}), supplier_id: g.supplier_id, deal_id: d.deal_id || undefined, lines: g.lines.map((l: any) => ({ price_id: l.price_id, qty: l.qty, ...(l.lid ? { lid: l.lid } : {}) })), customer: d.customer, deliver: d.deliver, note: d.note || undefined }), signal: AbortSignal.timeout(ms) }).catch(() => null); const x: any = r ? await r.json().catch(() => null) : null; return x && typeof x.ok === "boolean" ? x : null; };
+      const j: any = await ask(45000) || (run.card ? await ask(30000) : null);
+      // the number on the customer's order is written by the database together with the order (crm_po_once.sql)
+      if (j?.ok) out.push(nm + ": הזמנה " + clean(j.po?.po_no, 12) + (j.repeated ? " כבר יצאה קודם, ולא נשלחה שוב" : " יצאה") + (j.warn ? " (הוואטסאפ לא יצא, המייל בדרך)" : ""));
+      else { bad++; out.push(nm + ": " + (!j ? "לא ידוע אם ההזמנה יצאה. לבדוק ברשימת ההזמנות מספקים לפני ששולחים שוב" : (j.unknown || j.repeated || j.why === "deal" ? "" : "לא נשלח. ") + clean(j.error, 200))); }
     }
     await crmLog(u, "bot_po", null, { deal_no: d.deal_no || null, suppliers: (d.groups || []).length, failed: bad, via: "mcp" });
     if (bad) throw new Error(out.join(" · "));
@@ -413,7 +411,7 @@ async function runAct(me: Me, a: any, run: Run = {}): Promise<string> {
     const r = await u.from("crm_takings").insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: d.method, payer_name: d.payer_name, tail9: d.tail9 || null, reason: d.reason,
       goods_taken: !!d.goods_taken, goods: d.goods || null, goods_items: d.goods_taken && Array.isArray(d.goods_items) && d.goods_items.length ? d.goods_items : null, payments: d.payments || 1 }).select("id").single();
     if (r.error) throw r.error;
-    await markTaken(u, d, Number(r.data.id), true);
+    await markTaken(u, d, Number(r.data.id));
     await crmLog(u, "bot_taking", d.tail9 || null, { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null, via: "mcp" });
     const sum = "₪" + Number(d.amount).toLocaleString("he-IL") + " מ" + clean(d.payer_name, 40);
     const doc = await issueDoc(me, Number(r.data.id), d, clean(d.payer_name, 60), String(d.method), clean(d.reason, 120));
@@ -497,7 +495,7 @@ async function termFinish(me: Me, c: any, waitMs: number): Promise<{ ok: boolean
         await audit(me, "mcp_term_unsaved", { card: c.id, job: jobId, amount: d.amount }, d.tail9 || null);
         return { ok: false, msg };
       }
-      if (d.goods_taken) await markTaken(u, d, Number(ins.data.id), true).catch(() => {});
+      if (d.goods_taken) await markTaken(u, d, Number(ins.data.id)).catch(() => {});
       let msg = "שולם במסוף: ₪" + Number(d.amount).toLocaleString("he-IL") + (j.last4 ? " (כרטיס " + j.last4 + ")" : "") + " ונרשם בקופה." + (d.deal_no ? " ההזמנה " + d.deal_no + " עודכנה." : "");
       await admin.from("crm_mcp_cards").update({ result: msg }).eq("id", c.id);
       if (d.doc) { msg += await issueDoc(me, Number(ins.data.id), d, clean(d.cust_name, 60), "card_terminal", why); await admin.from("crm_mcp_cards").update({ result: msg.slice(0, 500) }).eq("id", c.id); }
@@ -620,7 +618,7 @@ async function linkStart(me: Me, c: any, via: string, phone: unknown, again: boo
       return back("בקשת התשלום לא נרשמה בקופה, ולכן נסגרה ולא נשלחה. אף אחד לא חויב. לנסות שוב.");
     }
     taking = Number(ins.data.id);
-    if (d.goods_taken) await markTaken(u, d, taking, false).catch(() => {});
+    if (d.goods_taken) await markTaken(u, d, taking).catch(() => {});
   }
   c.act = { ...c.act, do: d, pay: { ...p, taking, via } };
   await admin.from("crm_mcp_cards").update({ act: c.act }).eq("id", c.id);
@@ -663,18 +661,10 @@ async function termSweep(me: Me) {
   for (const c of data || []) if (c.act?.term_job) await termFinish(me, c, 0).catch(() => {});
 }
 // What the customer took is marked as delivered on the order's lines by the database itself: one locked update, once per
-// till row (crm_taking_mark_out). Whether the database can do it is asked first (crm_caps); where it cannot yet, the old way
-// stays exactly as it was: the lines are read and written back from here.
-async function markTaken(u: any, d: any, taking: number, legacy: boolean) {
-  if (!(d.deal_id && Array.isArray(d.marks) && d.marks.length)) return;
-  const caps = await u.rpc("crm_caps");
-  if (!caps.error && caps.data?.mark_out) { if (taking) await u.rpc("crm_taking_mark_out", { p_taking: taking, p_marks: d.marks }); return; }
-  if (!legacy) return;
-  const q = await u.from("crm_deals").select("lines").eq("id", d.deal_id).single();
-  if (q.error || !q.data) return;
-  const ls: any[] = q.data.lines || [], now = new Date().toISOString();
-  for (const m of d.marks) for (const l of ls) { if (l.lid !== m.lid) continue; l.delivered_qty = (Number(l.delivered_qty) || 0) + m.qty; if (l.delivered_qty >= (Number(l.qty) || 0)) l.delivered_at = now; }
-  await u.from("crm_deals").update({ lines: ls, updated_at: now }).eq("id", d.deal_id);
+// till row (crm_taking_mark_out). The lines are never written back from here: a mark that did not go through leaves the row
+// unmarked, and it stays an open item.
+async function markTaken(u: any, d: any, taking: number) {
+  if (taking && d.deal_id && Array.isArray(d.marks) && d.marks.length) await u.rpc("crm_taking_mark_out", { p_taking: taking, p_marks: d.marks });
 }
 // The document for money that was just recorded, and a copy on the office printer when the person asked for one (Aviv
 // 21.12.2026: "כל הדפים החשבונאיים שהם מחויבים ברגולציה... שלא צריך לבקש אישור. אם אמרו לך תוציא קבלה בסאמיט"; "תדפיס לו
@@ -716,7 +706,7 @@ async function issueDoc(me: Me, takingId: number, d: any, payer: string, method:
     let j = await sumitDoc(me, q.body);
     if (j && !j.ok && j.code === "customer_not_found") j = await sumitDoc(me, { ...q.body, customer: { name: payer } });
     if (!j || !j.ok) {
-      const code = clean(j?.code || "", 40);
+      const code = j ? clean(j.code || "", 40) : "unknown_state";   // no answer in time: it may have been made
       if (code === "customer_id_required") needId = true;
       if (live) out.push(code === "customer_id_required" ? `${nm} מעל 5,000 ₪ לפני מע״מ צריכה ת.ז. או ח.פ. של הלקוח: לשאול אותו, והמשרד משלים את המסמך`
         : code === "in_progress" ? `${nm} עדיין בהכנה בסאמיט; לא להפיק שוב, היא תופיע אצל המשרד`
@@ -848,10 +838,12 @@ async function myOpen(me: Me, ua: string) {
   if (urgent.error || loops.error || tasks.error) return text("לא הצלחתי לקרוא את כל הרשימה כרגע, אז אי אפשר לומר מה פתוח. לנסות שוב בעוד רגע.", true);
   const nameOf = (e: string) => (staff.data || []).find((s: any) => String(s.email).toLowerCase() === String(e || "").toLowerCase())?.name || "";
   const T = (tasks.data || []).map((t: any) => "• משימה" + (t.by && String(t.by).toLowerCase() !== me.email && nameOf(t.by) ? " מ" + nameOf(t.by) : "") + ": " + clean(t.short || t.text, 160) + (t.due ? " (עד " + day(t.due) + ")" : ""));
-  const L = ((loops.data || []) as any[]).filter((x) => x.kind !== "task").map((x) => "• " + clean(x.label, 40) + ": " + clean(x.title, 140) + " (פתוח מ-" + day(x.opened_at) + ")" + paperLink(x));
+  const L = ((loops.data || []) as any[]).filter((x) => x.kind !== "task" && x.kind !== "term_check").map((x) => "• " + clean(x.label, 40) + ": " + clean(x.title, 140) + " (פתוח מ-" + day(x.opened_at) + ")" + paperLink(x));
+  // terminal charges come first and are always all shown: they are the ones that can charge a customer twice
+  const term = ((urgent.data || []) as any[]).filter((x) => String(x.label).startsWith("חיוב במסוף")).length, most = Math.max(10, term);
   const U = ((urgent.data || []) as any[]).map((x) => "• " + clean(x.label, 40) + ": " + clean(x.title, 140) + " (מ-" + day(x.opened_at) + ")");
   if (!U.length && !T.length && !L.length) return text("אין כרגע שום דבר פתוח שמחכה לך. 👏" + news);
-  return text((U.length ? "דחוף עכשיו (" + U.length + "):\n" + U.slice(0, 10).join("\n") + (U.length > 10 ? "\n…ועוד " + (U.length - 10) : "") + "\n\n" : "") +
+  return text((U.length ? "דחוף עכשיו (" + U.length + "):\n" + U.slice(0, most).join("\n") + (U.length > most ? "\n…ועוד " + (U.length - most) : "") + "\n\n" : "") +
     (T.length ? "משימות שלך (" + T.length + "):\n" + T.slice(0, 20).join("\n") + "\n\n" : "") + (L.length ? "מעגלים פתוחים אצלך (" + L.length + "):\n" + L.slice(0, 20).join("\n") + (L.length > 20 ? "\n…ועוד " + (L.length - 20) : "") + "\n\n" : "") +
     "הרשימה המלאה עם כפתורים: https://www.zisoceramics.com/crm/status.html" + news);
 }

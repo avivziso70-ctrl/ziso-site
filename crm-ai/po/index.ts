@@ -240,9 +240,11 @@ async function waCfg() {
   return data;
 }
 async function waPost(cfg: any, payload: unknown) {
-  const r = await fetch(`${GRAPH}/${cfg.phone_number_id}/messages`, { method: "POST", headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json" }, body: JSON.stringify(payload) });
-  const j = await r.json().catch(() => ({}));
-  return { ok: r.ok && !!j?.messages?.[0]?.id, id: j?.messages?.[0]?.id as string | undefined, error: j?.error ? `${j.error.message || ""}${j.error.code ? " (" + j.error.code + ")" : ""}` : (r.ok ? "" : "HTTP " + r.status) };
+  // no answer, or an answer that cannot be read: nobody knows whether the message left, so it is never called "failed"
+  const r = await fetch(`${GRAPH}/${cfg.phone_number_id}/messages`, { method: "POST", headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json" }, body: JSON.stringify(payload) }).catch(() => null);
+  const j = r ? await r.json().catch(() => null) : null;
+  if (!r || !j || (r.status >= 500 && !j.error)) return { ok: false, unknown: true, id: undefined, error: "אין תשובה מוואטסאפ" };
+  return { unknown: false, ok: r.ok && !!j?.messages?.[0]?.id, id: j?.messages?.[0]?.id as string | undefined, error: j?.error ? `${j.error.message || ""}${j.error.code ? " (" + j.error.code + ")" : ""}` : (r.ok ? "" : "HTTP " + r.status) };
 }
 async function waRecord(po: Po, wamid: string, type: string, text: string, by: string, extra: Record<string, unknown> = {}) {
   let d = digits(po.to_phone); if (d.startsWith("0")) d = "972" + d.slice(1);
@@ -254,7 +256,8 @@ async function windowOpen(t9: string) {
   const { data } = await admin.from("wa_messages").select("ts").like("phone", "%" + t9).eq("dir", "in").eq("source", "live").neq("type", "errors").order("ts", { ascending: false }).limit(1).maybeSingle();
   return !!data && Date.now() - new Date(data.ts).getTime() < WINDOW_MS;
 }
-// Send one WhatsApp order. Called once per order, right after "create" (status sending).
+const WA_UNKNOWN = "לא ברור אם הוואטסאפ יצא. לבדוק מול הספק, לא לשלוח שוב";
+// Send one WhatsApp order. Called once per order, right after "create" (status sending), or by resend after a clear failure.
 export async function sendWa(po: Po, by: string) {
   const now = new Date().toISOString();
   const cfg = await waCfg();
@@ -271,6 +274,11 @@ export async function sendWa(po: Po, by: string) {
     const t = waTemplateParams(po); truncated = t.truncated; type = "template"; extra = { template: WA_TEMPLATE };
     res = await waPost(cfg, { messaging_product: "whatsapp", to, type: "template", template: { name: WA_TEMPLATE, language: { code: "he" }, components: [{ type: "body", parameters: t.params.map((x) => ({ type: "text", text: x })) }] } });
     if (!res.ok && /template|132\d{3}/i.test(res.error)) res.error = "תבנית ההודעה לספקים עוד לא מאושרת במטא, אז אי אפשר לפתוח שיחה עם הספק. " + res.error;
+  }
+  if (res.unknown) {
+    const p2 = { status: "attention", error: WA_UNKNOWN, updated_at: now };
+    await admin.from("crm_po").update(p2).eq("id", po.id);
+    return { ...po, ...p2 };
   }
   if (!res.ok || !res.id) return fail("השליחה בוואטסאפ נכשלה: " + (res.error || "שגיאה").slice(0, 250));
   await waRecord(po, res.id, type, full, by, extra);
@@ -299,10 +307,59 @@ export async function sendWaCancel(po: Po, by: string): Promise<{ ok: boolean; e
   return { ok: true };
 }
 
+// How an order that exists stands, said the same way right after it was sent and when somebody asks for it again.
+// "unknown" = it exists and nobody knows whether the supplier got it: never sent again from here.
+type Placed = { ok: boolean; po?: Po; error?: string; code?: number; warn?: string; unknown?: boolean; repeated?: boolean; why?: string };
+export function sentAs(po: Po): Placed {
+  const mail = po.channel === "both";   // "both": the email still goes out through the outbox even if the WhatsApp did not
+  if (po.status === "failed") return mail ? { ok: true, po, warn: po.error } : { ok: false, po, error: po.error || "השליחה נכשלה", code: 502, why: "failed" };
+  if (po.status === "sending" && po.channel !== "email" || po.status === "attention" && po.error === WA_UNKNOWN) return mail && po.status !== "sending" ? { ok: true, po, warn: WA_UNKNOWN } : { ok: false, po, unknown: true, error: WA_UNKNOWN, code: 502, why: "unknown" };
+  return { ok: true, po };
+}
+// A WhatsApp order that clearly did not leave is sent again as the same order, never as a new one. Claimed first, so two
+// presses send once.
+export async function resendWa(id: number, by: string): Promise<Placed | null> {
+  const now = new Date().toISOString();
+  const { data: po } = await admin.from("crm_po").update({ status: "sending", claimed_at: now, error: null, updated_at: now }).eq("id", id).eq("status", "failed").eq("channel", "whatsapp").select("*").maybeSingle();
+  if (!po) return null;
+  await admin.from("crm_audit").insert({ who: by, action: "po_resend", detail: { id, po: po.po_no } });
+  return sentAs(await sendWa(po, by));
+}
+const linesSig = (ls: any[]) => (ls || []).map((l) => Number(l.price_id) + ":" + Number(l.qty)).sort().join(",");
+// Asked again for an order that is already there: the same order is the answer, and nothing new is opened.
+async function samePo(po: Po, lines: Line[], by: string): Promise<Placed> {
+  if (po.status === "cancelled") return { ok: false, repeated: true, why: "cancelled", code: 409, error: `הזמנה ${po.po_no} כבר נשלחה מכאן ובוטלה. לא נשלח שוב. כדי להזמין מחדש צריך בקשה חדשה` };
+  if (linesSig(po.lines) !== linesSig(lines) && po.status === "failed") return { ok: false, repeated: true, why: "other", code: 409, po, error: `הזמנה ${po.po_no} לספק לא יצאה, והפריטים השתנו מאז. לבטל אותה בהזמנות לספקים ואז לשלוח מחדש` };
+  if (linesSig(po.lines) !== linesSig(lines)) return { ok: false, repeated: true, why: "other", code: 409, po, error: `כבר יש לספק הזמנה ${po.po_no} על המוצרים האלה, עם פריטים או כמויות אחרים. לא נשלח שוב. לבדוק אותה בהזמנות לספקים` };
+  if (po.status === "sending" && po.channel !== "email" && Date.now() - new Date(po.claimed_at || 0).getTime() < 60e3) {   // the first press is still on its way
+    await new Promise((r) => setTimeout(r, 4000));
+    const { data } = await admin.from("crm_po").select("*").eq("id", po.id).maybeSingle(); if (data) po = data;
+  }
+  const again = po.status === "failed" ? await resendWa(po.id, by) : null;
+  if (again) return again;
+  return { ...sentAs(po), repeated: true };
+}
+// The database refused the new row (crm_po_once.sql): nothing was sent. Either the order is already there, or the customer's
+// order is not what it was when this was asked for.
+async function placeRefused(error: any, o: Place, lines: Line[]): Promise<Placed> {
+  const m = String(error?.message || "");
+  const dup = /PO_DUP:(\d+)/.exec(m);
+  const q = admin.from("crm_po").select("*");
+  const { data: old } = dup ? await q.eq("id", Number(dup[1])).maybeSingle() : o.key && error?.code === "23505" ? await q.eq("send_key", o.key).maybeSingle() : { data: null };
+  if (old) return await samePo(old, lines, o.by);
+  if (m.includes("PO_DEAL_CANCELLED")) return { ok: false, code: 409, why: "deal", error: "ההזמנה של הלקוח בוטלה, אז לא נשלח כלום לספק" };
+  if (m.includes("PO_NODEAL")) return { ok: false, code: 404, why: "deal", error: "ההזמנה של הלקוח לא נמצאה. לא נשלח כלום לספק" };
+  if (m.includes("PO_GONE")) return { ok: false, code: 409, why: "deal", error: "אחת השורות כבר לא בהזמנה של הלקוח. לא נשלח כלום. לפתוח את ההזמנה ולבקש שוב" };
+  const qty = /PO_QTY:(.*)/.exec(m);
+  if (qty) return { ok: false, code: 409, why: "deal", error: `הכמות של "${qty[1].slice(0, 50)}" השתנתה בהזמנה של הלקוח. לא נשלח כלום. לבקש שוב עם הכמות הנכונה` };
+  console.error("po insert", m);
+  return { ok: false, code: 500, error: "ההזמנה לא נפתחה ולא נשלחה. לנסות שוב בעוד רגע" };
+}
+
 // One order to one supplier: prices re-read from the supplier's active list, total computed here, WhatsApp at once and the
 // email through the outbox. Used by staff "create" and by the online store's paid orders (shopOrder).
-type Place = { customerName: string | null; customerT9: string | null; deliver: Record<string, unknown> | null; note: string | null; by: string; byName: string | null; dealId?: number; shopOrderId?: number };
-async function placePo(sup: any, qtyById: Map<number, number>, o: Place, now: string): Promise<{ ok: boolean; po?: Po; error?: string; code?: number; warn?: string }> {
+type Place = { customerName: string | null; customerT9: string | null; deliver: Record<string, unknown> | null; note: string | null; by: string; byName: string | null; dealId?: number; shopOrderId?: number; key?: string; dealLines?: { lid: string; qty: number }[] };
+async function placePo(sup: any, qtyById: Map<number, number>, o: Place, now: string): Promise<Placed> {
   const wa = !!(sup.order_wa_phone && tail9(sup.order_wa_phone));
   const mail = !!sup.order_email;
   const channel = wa && mail ? "both" : wa ? "whatsapp" : "email";
@@ -320,16 +377,12 @@ async function placePo(sup: any, qtyById: Map<number, number>, o: Place, now: st
   const { data: po, error } = await admin.from("crm_po").insert({
     supplier_id: sup.id, supplier_name: sup.name, channel, to_phone: wa ? sup.order_wa_phone : null,
     to_email: mail ? sup.order_email : null, email_state: channel === "both" ? "queued" : null, cc: !mail ? [] : [...new Set([...TEAM_CC, ...((sup.order_cc || []) as string[]).map((e) => String(e).trim().toLowerCase()).filter(Boolean)])], contact: sup.order_contact, lines, total_cost: total, note: o.note, deliver_to: o.deliver ? "customer" : "business", deliver: o.deliver, customer_name: o.customerName, customer_tail9: o.customerT9,
-    ...(o.dealId ? { deal_id: o.dealId } : {}), ...(o.shopOrderId ? { origin: "shop", shop_order_id: o.shopOrderId } : {}),
+    ...(o.dealId ? { deal_id: o.dealId } : {}), ...(o.key ? { send_key: o.key } : {}), ...(o.dealId && o.dealLines ? { deal_lines: o.dealLines } : {}), ...(o.shopOrderId ? { origin: "shop", shop_order_id: o.shopOrderId } : {}),
     status: wa ? "sending" : "queued", claimed_at: wa ? now : null, by: o.by, by_name: o.byName, updated_at: now,
   }).select("*").single();
-  if (error) return { ok: false, error: error.message, code: 500 };
+  if (error) return await placeRefused(error, o, lines);
   await admin.from("crm_audit").insert({ who: o.by, action: "po_create", detail: { id: po.id, po: po.po_no, supplier: sup.name, lines: lines.length, total, channel: po.channel, ...(o.shopOrderId ? { shop_order: o.shopOrderId } : {}) } });
-  if (!wa) return { ok: true, po };
-  const out = await sendWa(po, o.by);
-  // "both": the email still goes out through the outbox even if the WhatsApp failed
-  if (out.status !== "sent") return channel === "both" ? { ok: true, po: out, warn: out.error } : { ok: false, po: out, error: out.error, code: 502 };
-  return { ok: true, po: out };
+  return wa ? sentAs(await sendWa(po, o.by)) : { ok: true, po };
 }
 
 const SHOP_BY = "חנות אונליין";
@@ -417,9 +470,11 @@ async function staffAction(req: Request, body: any) {
     if (sup.order_paused) return json(req, { ok: false, error: "ההזמנות לספק הזה מושהות עד שהמחירון יתוקן" }, 409);
     const want = Array.isArray(body.lines) ? body.lines : [];
     if (!want.length || want.length > 60) return json(req, { ok: false, error: "צריך בין שורה אחת ל-60 שורות" }, 400);
-    const qtyById = new Map<number, number>();
+    const qtyById = new Map<number, number>(), dealLines: { lid: string; qty: number }[] = [];
+    const key = /^[\w:-]{8,80}$/.test(String(body.key || "")) ? String(body.key) : "";
     for (const l of want) {
       const id = Number(l?.price_id), qty = Number(l?.qty);
+      if (l?.lid) dealLines.push({ lid: String(l.lid).slice(0, 60), qty });
       if (!Number.isInteger(id) || !(qty > 0) || qty > 100000) return json(req, { ok: false, error: "כמות לא תקינה" }, 400);
       qtyById.set(id, r2((qtyById.get(id) || 0) + qty));
     }
@@ -433,9 +488,21 @@ async function staffAction(req: Request, body: any) {
     const deliver = toCustomer ? { name: clip(dv.name, 80), phone: digits(dv.phone).slice(0, 15), address: clip(dv.address, 160), note: clip(dv.note, 120) || null, tail9: tail9(dv.tail9) || null } : null;
     if (deliver && (!deliver.name || deliver.phone.length < 9 || deliver.address.length < 5)) return json(req, { ok: false, error: "לאספקה לבית הלקוח צריך שם, טלפון וכתובת מלאה" }, 400);
     const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) || null : null;
-    const out = await placePo(sup, qtyById, { customerName, customerT9, deliver, note, by: email, byName: staff.name, ...(Number.isInteger(Number(body.deal_id)) && Number(body.deal_id) > 0 ? { dealId: Number(body.deal_id) } : {}) }, now);
-    if (!out.ok) return json(req, { ok: false, ...(out.po ? { po: out.po } : {}), error: out.error }, out.code || 400);
-    return json(req, { ok: true, po: out.po, ...(out.warn ? { warn: out.warn } : {}) });
+    const dealId = Number.isInteger(Number(body.deal_id)) && Number(body.deal_id) > 0 ? Number(body.deal_id) : 0;
+    // every line of the request names its line on the customer's order, or none is checked against it
+    const linked = !!dealId && dealLines.length === want.length;
+    // a page from before this change sends no mark and no line keys: the same order by the same person minutes ago is a repeat
+    if (!key && !linked) {
+      let q = admin.from("crm_po").select("*").eq("supplier_id", sup.id).eq("by", email).neq("status", "cancelled").gt("created_at", new Date(Date.now() - 15 * 60e3).toISOString());
+      q = dealId ? q.eq("deal_id", dealId) : q.is("deal_id", null);
+      const { data: near } = await q.order("id", { ascending: false }).limit(10);
+      const twin = (near || []).find((x: Po) => linesSig(x.lines) === linesSig([...qtyById].map(([price_id, qty]) => ({ price_id, qty }))) && (x.customer_name || null) === customerName);
+      if (twin) return json(req, { ok: false, po: twin, repeated: true, why: "twin", error: `הזמנה זהה כבר נפתחה לפני כמה דקות: ${twin.po_no}. לא נשלח שוב. לבדוק אותה בהזמנות לספקים` }, 409);
+    }
+    const out = await placePo(sup, qtyById, { customerName, customerT9, deliver, note, by: email, byName: staff.name, ...(dealId ? { dealId } : {}), ...(key ? { key } : {}), ...(linked ? { dealLines } : {}) }, now);
+    const more = { ...(out.po ? { po: out.po } : {}), ...(out.repeated ? { repeated: true } : {}), ...(out.unknown ? { unknown: true } : {}), ...(out.why ? { why: out.why } : {}) };
+    if (!out.ok) return json(req, { ok: false, ...more, error: out.error }, out.code || 400);
+    return json(req, { ok: true, ...more, ...(linked ? { linked: true } : {}), ...(out.warn ? { warn: out.warn } : {}) });
   }
 
   if (body.action === "price_ask") { const out = await priceAsk(body, email, staff.name); return json(req, out, out.ok ? 200 : 400); }
@@ -473,6 +540,11 @@ async function staffAction(req: Request, body: any) {
 
   const id = Number(body.id);
   if (!Number.isInteger(id)) return json(req, { ok: false, error: "חסר מספר הזמנה" }, 400);
+  if (body.action === "resend") {
+    const out = await resendWa(id, email);
+    if (!out) return json(req, { ok: false, error: "רק הזמנה שהוואטסאפ שלה נכשל נשלחת שוב" }, 409);
+    return json(req, { ok: out.ok, po: out.po, ...(out.error ? { error: out.error } : {}) }, out.ok ? 200 : out.code || 502);
+  }
   if (body.action === "cancel") {
     // not sent yet: just stop it, the supplier never heard of it
     const { data: quiet } = await admin.from("crm_po").update({ status: "cancelled", cancelled_at: now, cancelled_by: email, updated_at: now }).eq("id", id).eq("status", "queued").select("id").maybeSingle();
@@ -483,7 +555,7 @@ async function staffAction(req: Request, body: any) {
     if (po.status === "sending" || po.email_state === "sending") return json(req, { ok: false, error: "ההזמנה נשלחת ממש עכשיו. נסו שוב בעוד דקה" }, 409);
     if (po.received_at) return json(req, { ok: false, error: "הסחורה של ההזמנה כבר התקבלה, אי אפשר לבטל מכאן" }, 409);
     const mailWent = !!po.to_email && (po.channel === "email" ? ["sent", "confirmed", "attention"].includes(po.status) : po.email_state === "sent" || po.email_state === "unknown");
-    const waWent = !!po.wa_msg_id;
+    const waWent = !!po.wa_msg_id || po.error === WA_UNKNOWN;   // may have reached the supplier: they are told
     // mark cancelled first (only once), then tell the supplier
     const patch: Record<string, unknown> = { status: "cancelled", cancelled_at: now, cancelled_by: email, cancel_email_state: mailWent ? "queued" : null, updated_at: now,
       cancel_ack: mailWent || waWent ? "waiting" : null,
@@ -531,6 +603,8 @@ async function bridgeAction(req: Request, body: any) {
       .eq("status", "sending").eq("channel", "email").lt("claimed_at", stale);
     await admin.from("crm_po").update({ email_state: "unknown", error: "לא ברור אם המייל נשלח (הוואטסאפ כן). לבדוק בתיבת דואר יוצא.", updated_at: now })
       .eq("email_state", "sending").eq("channel", "both").lt("claimed_at", stale);
+    // a WhatsApp send that never came back (the function died half way)
+    await admin.from("crm_po").update({ status: "attention", error: WA_UNKNOWN, updated_at: now }).eq("status", "sending").in("channel", ["whatsapp", "both"]).lt("claimed_at", stale);
     const { data: claimed1 } = await admin.from("crm_po").update({ status: "sending", claimed_at: now, updated_at: now }).eq("status", "queued").eq("channel", "email").select("*");
     const { data: claimed2 } = await admin.from("crm_po").update({ email_state: "sending", claimed_at: now, updated_at: now }).eq("email_state", "queued").eq("channel", "both").neq("status", "cancelled").select("*");
     const claimed = [...(claimed1 || []), ...(claimed2 || [])];

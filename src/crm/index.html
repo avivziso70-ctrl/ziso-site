@@ -1900,6 +1900,7 @@ function aiFn(body, fn, ms) {
    (English from the database or the network) is never shown as is. */
 function askFriendly(e) {
   var m = String((e && e.message) || e || '');
+  if (e && e.said) return m;   // written here, in full: a supplier's English name does not turn it into "not saved"
   if (/^RET: |^DLV|^RC: |^DO: /.test(m)) m = m.replace(/^[A-Z_]+: /, '');
   if (!m || !/[\u0590-\u05FF]/.test(m) || /[A-Za-z]{4,}/.test(m.replace(/₪|\d/g, ''))) return 'לא נשמר. לבדוק שיש אינטרנט וללחוץ "לנסות שוב".';
   return m;
@@ -1941,6 +1942,7 @@ function askActHtml(a, mi, ai) {
   else if (st === 'done' && a.pay) h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'שולם.') + '</span></p>' + (a.undone ? '' : '<button class="undo" type="button" data-undo="' + k + '">לבטל ולהחזיר לכרטיס</button>');
   else if (st === 'done' && a.kind === 'cancel') h += '<p class="done paid">' + TICK + '<span>' + esc(a.msg || 'בוטל.') + '</span></p>' + (a.href ? '<div class="acts"><a class="btn" href="' + esc(a.href) + '">' + esc(a.hrefText || 'לפתוח') + '</a></div>' : '');
   else if (st === 'done') h += '<p class="done">' + esc(a.msg || 'בוצע.') + '</p>' + (a.kind === 'taking' && !a.undone ? '<button class="undo" type="button" data-undo="' + k + '">לבטל את התשלום</button>' : '') + (a.phone || a.link || a.href ? '<div class="acts">' + (a.href ? '<a class="btn brass" href="' + esc(a.href) + '"' + (a.blank ? ' target="_blank" rel="noopener"' : '') + '>' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + (a.phone ? '<button class="btn' + (a.href ? '' : ' brass') + '" type="button" data-chat="' + esc(a.phone) + '">לפתוח את השיחה</button>' : '') + (a.link ? '<button class="btn" type="button" data-copy="' + k + '">העתקת הקישור</button>' : '') + '</div>' : '');
+  else if (st === 'fail' && a.kind === 'po') h += '<p class="warn">' + esc(a.msg || 'שגיאה') + '</p><div class="acts">' + (a.end ? '' : '<button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button>') + (a.href ? '<a class="btn" href="' + esc(a.href) + '">' + esc(a.hrefText || 'לפתוח') + '</a>' : '') + '</div>';
   else if (st === 'fail') h += '<p class="warn">לא הצליח: ' + esc(a.msg || 'שגיאה') + '</p><div class="acts"><button class="btn brass" type="button" data-ok="' + k + '">לנסות שוב</button><button class="btn" type="button" data-no="' + k + '">בטל</button></div>';
   else h += '<p class="hint">בוטל. לא נוצר כלום.</p>';
   return h + '</div>';
@@ -1970,22 +1972,11 @@ function askPayShut() {
 }
 /* watches the request for as long as the conversation is open: also catches a customer who paid from the link */
 /* What the customer took from an order is marked as delivered on the order's own lines by the database itself, in one locked
-   update and once per till row (crm_taking_mark_out reads the saved row). Whether the database can do it is asked once per
-   page (crm_caps). If it cannot yet, the page stays exactly on the path it had before: a recorded payment (legacy true)
-   marks the lines here as it always did, and the card link and the terminal charge mark nothing, as before. */
-var askCapsP = null;
-function askCaps() { return askCapsP || (askCapsP = sb.rpc('crm_caps').then(function (r) { return (!r.error && r.data) || {}; }, function () { return {}; })); }
-function askMarkOut(d, id, legacy) {
-  if (!(d && d.deal_id && d.goods_taken !== false && d.marks && d.marks.length)) return;
-  askCaps().then(function (c) {
-    if (c.mark_out) { if (id) sb.rpc('crm_taking_mark_out', { p_taking: id, p_marks: d.marks }).then(null, function () {}); return; }
-    if (!legacy) return;
-    sb.from('crm_deals').select('lines').eq('id', d.deal_id).single().then(function (q) {
-      if (q.error || !q.data) return; var ls = q.data.lines || [], now = new Date().toISOString();
-      d.marks.forEach(function (m) { ls.forEach(function (l) { if (l.lid !== m.lid) return; l.delivered_qty = (Number(l.delivered_qty) || 0) + m.qty; if (l.delivered_qty >= (Number(l.qty) || 0)) l.delivered_at = now; }); });
-      return sb.from('crm_deals').update({ lines: ls, updated_at: now }).eq('id', d.deal_id);
-    }).then(null, function () {});
-  });
+   update and once per till row (crm_taking_mark_out reads the saved row). This page never writes the lines back itself: a
+   mark that did not go through leaves the row unmarked, and it shows as an open item. */
+function askMarkOut(d, id) {
+  if (!(id && d && d.deal_id && d.goods_taken !== false && d.marks && d.marks.length)) return;
+  sb.rpc('crm_taking_mark_out', { p_taking: id, p_marks: d.marks }).then(null, function () {});
 }
 function askPayWatch(a) {
   var n = 0; clearInterval(a.pay.timer);
@@ -2123,7 +2114,7 @@ function askDo(a) {
     a.link = link; a.linkText = payText(j.amount || d.amount, link);
     sb.rpc('crm_log', { p_action: 'bot_pay_link', p_tail9: d.tail9, p_detail: { amount: d.amount, payments: got, deal_no: d.deal_no || null, in_chat: true } });
     var why = d.deal_no ? 'הזמנה ' + d.deal_no : String(d.description || '').trim().length >= 3 ? String(d.description).trim() : 'חיוב באשראי';
-    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, goods_items: d.goods_taken && d.goods_items && d.goods_items.length ? d.goods_items : null, payments: got, pay_pr_id: String(j.pr_id) }).select('id').single().then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); else { a.takingId = r.data.id; askMarkOut(d, r.data.id, false); } });
+    if (j.pr_id) sb.from('crm_takings').insert({ by: me.email, deal_id: d.deal_id || null, amount: d.amount, method: 'card_link', payer_name: d.cust_name || 'לקוח', tail9: d.tail9, reason: why, goods_taken: !!d.goods_taken, goods: d.goods_taken ? d.goods : null, goods_items: d.goods_taken && d.goods_items && d.goods_items.length ? d.goods_items : null, payments: got, pay_pr_id: String(j.pr_id) }).select('id').single().then(function (r) { if (r.error) toast('החיוב נפתח, אבל לא נרשם בקופה. לרשום את התשלום ידנית.'); else { a.takingId = r.data.id; askMarkOut(d, r.data.id); } });
     if (a.pay.pr_id) askPayWatch(a);
     setTimeout(function () { askPayOpen(a); }, 60);
     return 'ממתין לתשלום. אף אחד עוד לא חויב.' + ((d.payments || 1) > 1 && got === 1 ? ' שימו לב: טרנזילה לא אישרה תשלומים, החיוב הוא בתשלום אחד.' : got > 1 ? ' את מספר התשלומים (עד ' + got + ') בוחרים בטופס הכרטיס.' : '');
@@ -2162,7 +2153,7 @@ function askDo(a) {
   }).then(function (r) {
     if (r.error) throw r.error;
     if (d.deal_id) { a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (d.deal_no || ''); }
-    askMarkOut(d, r.data.id, true);
+    askMarkOut(d, r.data.id);
     a.takingId = r.data.id;
     sb.rpc('crm_log', { p_action: 'bot_taking', p_tail9: d.tail9 || null, p_detail: { id: r.data.id, amount: d.amount, method: d.method, deal_no: d.deal_no || null } });
     return d.goods_taken ? 'התשלום נרשם. המשרד קיבל משימה: קבלה על הכסף וחשבונית מס על הסחורה שנלקחה.' : 'התשלום נרשם. המשרד קיבל משימה להוציא קבלה מיד. הרישום ייסגר לבד כשהקבלה תופיע.';
@@ -2210,32 +2201,31 @@ function askDo(a) {
   if (a.kind === 'visit') return askEnsureCust(d).then(function () { return staffDo('visit', { tail9: d.tail9, name: d.name || null, at: d.at, note: d.note || null }); }).then(function (x) { a.card = d.tail9; return (x.moved ? 'הפגישה הועברה' : 'הפגישה נקבעה') + '. כל הצוות יקבל תזכורת שעה לפני. ללקוח לא נשלחה הודעה.'; });
   if (a.kind === 'cust') return staffDo('cust', { tail9: d.tail9, name: d.name || null, cust_no: d.cust_no || null, set: d.set }).then(function () { a.card = d.tail9; return 'הכרטיס עודכן.'; });
   if (a.kind === 'mark') return staffDo('mark', { tail9: d.tail9, what: d.what, value: d.value || null, reason: d.reason || null }).then(function () { return d.what === 'done' ? 'סומן שטופל. אם הלקוח יכתוב שוב הוא חוזר לרשימת הממתינים.' : 'הליד עודכן.'; });
-  /* A purchase order: the same crm-po create the order page calls on "כן, לשלוח". One call per supplier; the lines of a
-     customer order get their order number, as on the order page. */
+  /* A purchase order: the same crm-po create the order page calls on "כן, לשלוח". One call per supplier. The order number is
+     written on the customer's order by the database, together with the order itself. Each supplier's part keeps its own
+     mark (key), so pressing again after a lost answer finds the order that went out and never sends a second one. What was
+     said about a supplier stays on the card through the next press. */
   if (a.kind === 'po') {
-    var out = [], bad = 0, got = [];
+    var KEY = function () { return 'chat:' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); };
     return (d.groups || []).reduce(function (chain, g) {
       return chain.then(function () {
         if (g.done) return;
-        return aiFn({ action: 'create', supplier_id: g.supplier_id, deal_id: d.deal_id || undefined, lines: g.lines.map(function (l) { return { price_id: l.price_id, qty: l.qty }; }), customer: d.customer, deliver: d.deliver, note: d.note || undefined }, 'crm-po').then(function (j) {
-          if (j && j.po && j.po.id) got.push({ g: g, po: j.po });
-          if (j && j.ok) { g.done = true; out.push(g.name + ': הזמנה ' + j.po.po_no + ' יצאה' + (j.warn ? ' (הוואטסאפ לא יצא, המייל בדרך)' : '')); }
-          else { bad++; out.push(g.name + ': לא נשלח. ' + ((j && j.error) || '')); }
-        }, function () { bad++; out.push(g.name + ': לא נשלח, אין חיבור.'); });
+        g.key = g.key || KEY(); g.bad = false;
+        var lost = function () { g.bad = true; g.msg = 'אין תשובה, ולא ידוע אם ההזמנה יצאה. ללחוץ "לנסות שוב": הזמנה שכבר יצאה לא תישלח פעם שנייה'; };
+        return aiFn({ action: 'create', key: g.key, supplier_id: g.supplier_id, deal_id: d.deal_id || undefined, lines: g.lines.map(function (l) { return { price_id: l.price_id, qty: l.qty, lid: l.lid }; }), customer: d.customer, deliver: d.deliver, note: d.note || undefined }, 'crm-po').then(function (j) {
+          if (!j || typeof j.ok !== 'boolean') return lost();
+          /* it exists and may have reached the supplier, or the customer's order changed: pressing again would not help */
+          g.done = j.ok || !!(j.unknown || j.repeated || j.why === 'deal'); g.bad = !j.ok;
+          g.msg = j.ok ? 'הזמנה ' + j.po.po_no + (j.repeated ? ' כבר יצאה קודם, ולא נשלחה שוב' : ' יצאה') + (j.warn ? ' (הוואטסאפ לא יצא, המייל בדרך)' : '') : (g.done ? '' : 'לא נשלח. ') + (j.error || '');
+        }, lost);
       });
     }, Promise.resolve()).then(function () {
-      if (!d.deal_id || !got.length) return;
-      return sb.from('crm_deals').select('lines').eq('id', d.deal_id).single().then(function (r) {
-        if (r.error || !r.data) return;
-        var ls = r.data.lines || [];
-        got.forEach(function (x) { x.g.lines.forEach(function (gl) { ls.forEach(function (l) { if (l.lid && l.lid === gl.lid && !l.po_no) { l.po_id = x.po.id; l.po_no = x.po.po_no; } }); }); });
-        return sb.from('crm_deals').update({ lines: ls, status: 'ordered', updated_at: new Date().toISOString() }).eq('id', d.deal_id);
-      });
-    }).then(function () {
-      sb.rpc('crm_log', { p_action: 'bot_po', p_detail: { deal_no: d.deal_no || null, suppliers: (d.groups || []).length, failed: bad } });
+      var gs = d.groups || [], bad = gs.filter(function (g) { return g.bad; }).length, all = gs.map(function (g) { return g.name + ': ' + g.msg; }).join(' · ');
+      sb.rpc('crm_log', { p_action: 'bot_po', p_detail: { deal_no: d.deal_no || null, suppliers: gs.length, failed: bad } });
       if (d.deal_id) { a.href = 'order.html?d=' + d.deal_id; a.hrefText = 'לפתוח את ההזמנה ' + (d.deal_no || ''); }
-      if (bad) throw new Error(out.join(' · '));
-      return out.join(' · ') + '. התשובה של הספק תסומן לבד.';
+      else if (bad) { a.href = 'prices.html#orders'; a.hrefText = 'להזמנות לספקים'; }
+      if (bad) { var e = new Error(all); e.said = true; e.end = gs.every(function (g) { return g.done; }); throw e; }
+      return all + '. התשובה של הספק תסומן לבד.';
     });
   }
   /* An order that was already closed with the supplier outside the system: recorded only, nothing is sent (crm_po_told). */
@@ -2261,7 +2251,7 @@ function askActAt(k) { var p = String(k || '').split(':'), m = askHist[Number(p[
 function askApprove(k) {
   var a = askActAt(k); if (!a || a.state === 'busy' || a.state === 'done' || a.state === 'off') return;
   a.state = 'busy'; askRender();
-  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; askTell({ crm: 'changed', kind: a.kind }); }, function (e) { a.state = 'fail'; a.msg = askFriendly(e); }).then(askRender);
+  askDo(a).then(function (msg) { a.state = 'done'; a.msg = msg || a.msg; askTell({ crm: 'changed', kind: a.kind }); }, function (e) { a.state = 'fail'; a.end = !!(e && e.end); a.msg = askFriendly(e); }).then(askRender);
 }
 /* The same card charge on the counter terminal: the till's own queue (crm_terminal_jobs). Nothing is written before the
    terminal approved; then one crm_takings row, tied to its line in Tranzila's list so it cannot be written twice, and to
@@ -2311,7 +2301,7 @@ function askTermSave(a, j, n) {
     sb.from('crm_takings').insert(row).select('id').single().then(function (r) {
       if (r.error && r.error.code === '23505' && tz) return save(null);   // someone picked that charge in the till a second ago
       if (r.error) throw r.error;
-      a.takingId = r.data.id; a.term = null; a.state = 'done'; a.pop = true; askMarkOut(d, r.data.id, false);
+      a.takingId = r.data.id; a.term = null; a.state = 'done'; a.pop = true; askMarkOut(d, r.data.id);
       a.msg = 'שולם במסוף' + (j.last4 ? ' (כרטיס ' + j.last4 + ')' : '') + ' ונרשם בקופה.' + (d.deal_no ? ' ההזמנה ' + d.deal_no + ' עודכנה.' : '');
       sb.rpc('crm_log', { p_action: 'bot_pay_terminal', p_tail9: d.tail9, p_detail: { id: r.data.id, amount: d.amount, deal_no: d.deal_no || null } });
       sb.auth.getSession().then(function (s) { return fetch(FN + 'sumit-docs', { method: 'POST', headers: { authorization: 'Bearer ' + s.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'auto', taking_id: r.data.id }) }); }).catch(function () {});
