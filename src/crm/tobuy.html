@@ -179,12 +179,16 @@ function mark(g, how, undo) {
   var stamp = undo ? null : { at: new Date().toISOString(), by: me.email, how: how, supplier_id: g.sid || null };
   return Object.keys(byDeal).reduce(function (chain, id) {
     return chain.then(function () {
-      return sb.from('crm_deals').select('lines').eq('id', id).single().then(function (r) {
+      /* written only if nobody changed the order since it was read; otherwise read again */
+      return (function one(left) { return sb.from('crm_deals').select('lines,updated_at').eq('id', id).single().then(function (r) {
         if (r.error || !r.data) throw new Error('read');
         var ls = r.data.lines || [];
         ls.forEach(function (l) { if (l && byDeal[id].indexOf(l.lid) >= 0) { if (stamp) l.sup_order = stamp; else delete l.sup_order; } });
-        return sb.from('crm_deals').update({ lines: ls, updated_at: new Date().toISOString() }).eq('id', id).then(function (u) { if (u.error) throw u.error; });
-      });
+        return sb.from('crm_deals').update({ lines: ls, updated_at: new Date().toISOString() }).eq('id', id).eq('updated_at', r.data.updated_at).select('id').then(function (u) {
+          if (u.error) throw u.error;
+          if (!u.data || !u.data.length) { if (left) return one(left - 1); throw new Error('busy'); }
+        });
+      }); })(3);
     });
   }, Promise.resolve()).then(function () {
     sb.rpc('crm_log', { p_action: undo ? 'tobuy_undo' : 'tobuy_' + how, p_detail: { supplier: g.name, lines: g.lines.length } }).then(function () {}, function () {});
