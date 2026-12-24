@@ -67,7 +67,7 @@ begin
   select pg_get_functiondef('public.crm_inbox(text,integer)'::regprocedure) into d;
   if position('session_user' in d) = 0 then
     n := replace(d, 'if public.crm_me() is null then return; end if;',
-      'if public.crm_me() is null and session_user <> ''postgres'' and coalesce(auth.role(), '''') <> ''service_role'' then return; end if;');
+      'if public.crm_me() is null and coalesce(auth.role(), '''') <> ''service_role'' and not (session_user = ''postgres'' and auth.role() is null) then return; end if;');
     if n = d then raise exception 'unexpected text in crm_inbox'; end if;
     execute n;
   end if;
@@ -140,18 +140,18 @@ begin
   return jsonb_build_object('open', true, 'waiting', n);
 end $function$;
 
--- What is urgent for this person right now, for their Claude. The other open loops come from crm_chase_items_for.
+-- What is urgent for this person right now, for their Claude (only what they handle; standing in is for phone alerts). The other open loops come from crm_chase_items_for.
 create or replace function public.crm_urgent_for(p_email text)
 returns table (label text, title text, opened_at timestamptz)
 language sql stable security definer set search_path to 'public' as $function$
   select * from (
     select 'פגישה שמחכה לאישור'::text, coalesce(nullif(btrim(t.short), ''), r.name, 'לקוח'), r.asked_at
       from crm_meeting_requests r left join crm_tasks t on t.id = r.task_id, crm_alert_who('meeting') w
-      where r.closed_at is null and lower(p_email) in (w.want, w.dev)
+      where r.closed_at is null and lower(p_email) = w.want
     union all
     select case when c.first_time then 'פנייה ראשונה שמחכה לתשובה' when c.flag then 'תלונה או ביטול שמחכים לתשובה' else 'לקוח מחכה לתשובה' end, c.name, c.since
       from crm_waiting() c, crm_alert_who('waiting') w
-      where c.biz_min >= 30 and lower(p_email) in (w.want, w.dev)
+      where c.biz_min >= 30 and lower(p_email) = w.want
     union all
     select l.label, l.title, l.opened_at
       from crm_open_loops() l, crm_staff s
