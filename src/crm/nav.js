@@ -64,6 +64,13 @@
 
   /* the whole system, one tree. o = owner only, m = owner + Moshe, $ = hidden on the station screen */
   var TREE = [
+    /* Aviv 9.12.2026: the four customer documents first, in the order a sale moves (documents.html) */
+    { g: 'מסמכים ללקוח', items: [
+      { t: 'הצעות מחיר', h: 'documents.html#quotes', i: 'deal' },
+      { t: 'הזמנות', h: 'documents.html#orders', i: 'bag' },
+      { t: 'חשבוניות מס', h: 'documents.html#invoices', i: 'inv', s: '$' },
+      { t: 'קבלות', h: 'documents.html#receipts', i: 'cash', s: '$' }
+    ] },
     { g: 'מכירות ולקוחות', items: [
       { t: 'שיחות וואטסאפ', h: 'index.html#chats', i: 'chat' },
       { t: 'לקוחות', h: 'index.html#search', i: 'users' },
@@ -78,6 +85,7 @@
       { t: 'הצ׳אט עם קלוד', h: 'index.html#ask', i: 'spark' }
     ] },
     { g: 'רכש וסחורה', items: [
+      { t: 'להזמין מהספקים', h: 'tobuy.html', i: 'truck' },
       { t: 'מחירון ספקים ורכש', h: 'prices.html', i: 'list' },
       { t: 'הגיעה סחורה', h: 'receive.html', i: 'box' }
     ] },
@@ -109,7 +117,7 @@
     if (f === '../dashboard/') return file === 'dashboard';
     if (f !== file) return false;
     if (f === 'index.html') return (location.hash || '#chats').split('/')[0] === hs;
-    if (f === 'home.html' || f === 'receive.html') return location.hash.split('/')[0] === hs;
+    if (f === 'home.html' || f === 'receive.html' || f === 'documents.html') return location.hash.split('/')[0] === hs;
     if (f === 'order.html') return !/[?&]new=1/.test(location.search) === !/new=1/.test(x.h);
     return true;
   }

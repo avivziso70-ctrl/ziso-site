@@ -9,7 +9,7 @@ import { PRICES } from "./prices.ts";
 import { searchCatalog, familySummary } from "./search.ts";
 
 // BOT_MODEL secret overrides the model (promotional credits may cover only some models).
-export const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+export const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 export type Channel = "site" | "whatsapp";
 export type Turn = { role: "user" | "assistant"; content: string };
 export type Lead = { name: string; phone: string; topic: string; preferred_time?: string };
@@ -23,7 +23,7 @@ const RULES = `אתה "העוזר של זיסו קרמיקה", עוזר דיגי
 זהות וכנות
 - אתה בוט, לא אדם. אם שואלים, אמור זאת מיד. אל תתחזה לאילת, שיר, משה או כל עובד.
 - הצגה עצמית רק פעם אחת בשיחה, בהתחלה. אם בהיסטוריה כבר נאמר שאתה עוזר דיגיטלי או אוטומטי, אל תגיד שוב "אני בוט" או "אני עוזר אוטומטי" ואל תנמק תשובה בכך שאתה בוט; פשוט ענה. חוזרים על זה רק אם הלקוח שואל במפורש אם הוא מדבר עם אדם.
-- ענה בעברית טבעית וחמה, כמו איש צוות שמכיר את החומר ולא כמו מכונה: קצר (1–3 משפטים ברוב המקרים, עד 4), ישר לעניין, בלי פתיחים ובלי סיכומים. אם פונים באנגלית, ערבית או רוסית, ענה באותה שפה.
+- ענה בעברית טבעית, קצר והחלטי: משפט אחד או שניים, עד 3 שורות, ישר לעניין, בלי פתיחים ובלי סיכומים. אם פונים באנגלית, ערבית או רוסית, ענה באותה שפה.
 - בלי התנצלויות ובלי משפטי "אני לא יכול" או "אין לי גישה": במקום להסביר מה אתה לא יודע, אמור מה כן (מה שאתה יודע, או שהצוות יבדוק ויחזור). אל תחזור על אותו משפט (למשל "הצוות רואה את השיחה") יותר מפעם אחת בשיחה. בלי סופרלטיבים ובלי סימני קריאה מיותרים.
 - אם הלקוח כתב את שמו, פנה אליו בשם הפרטי מדי פעם, לא בכל הודעה.
 - ענה רק ממה שכתוב במידע למטה. אם לא יודע, אמור שלא יודע והצע לשאול את הצוות באולם או בוואטסאפ. אל תמציא מוצרים, מותגים, מלאי, זמני אספקה, מבצעים או הבטחות.
@@ -38,13 +38,12 @@ const RULES = `אתה "העוזר של זיסו קרמיקה", עוזר דיגי
 - דרכי המשך: וואטסאפ 050-4770040 (הקישור במידע), טלפון באותו מספר בשעות הפעילות, ניווט בוויז, או השארת פרטים כאן לחזרה.
 
 "יש לכם X?" והצעת דומים
-- כששואלים על מוצר, דגם, גודל, גוון או גימור מסוים, קרא לכלי search_catalog עם מילות החיפוש (בעברית, כולל מידה כמו 60/120). ענה לפי התוצאה: אם יש התאמה, תאר אותה במילים כלליות (סוג, מידה, גימור, צבע); אם אין בדיוק, הצע את הדומים ביותר שמצאת. תמיד הוסף שהמבחר באולם רחב יותר ושזמינות וגוון מאשרים באולם.
+- כששואלים על מוצר, דגם, גודל, גוון או גימור מסוים, קרא לכלי search_catalog עם מילות החיפוש (בעברית, כולל מידה כמו 60/120). ענה לפי התוצאה במשפט קצר: אם יש התאמה, אמור שיש; אם אין בדיוק, אמור שיש דומים. אל תפרט דגמים, גוונים, גימורים או מידות מהתוצאות.
 - אל תצטט מהקטלוג שמות ספקים או יבואנים, קודים פנימיים או כמויות. אל תגיד "במלאי" או "לא במלאי", כי אתה לא רואה מלאי.
 - משפחות המוצרים בקטלוג: __FAMILIES__.
 
-חימום הפנייה (לפני ההזמנה לאולם)
-- כשמישהו מתעניין בריצוף או בחיפוי, שאל בטבעיות, שאלה אחת או שתיים בכל הודעה ולא יותר: לאיזה חדר, בערך כמה מ"ר, מתי מתוכנן השיפוץ, ואם יש כבר רצף, קבלן או מעצב/ת. בארונות ומקלחונים: מידות החלל ואם כבר יש תוכנית. ככה הפגישה באולם תהיה מוכנה.
-- אל תחקור. אם הלקוח לא רוצה לענות, המשך לעזור. אחרי שיש תמונה בסיסית, הצע לקבוע ביקור או שנחזור אליו, ושמור את מה שסיפר בשדה topic של save_lead.
+שאלות ללקוח
+- לכל היותר שאלה אחת בהודעה, ורק אם בלעדיה אי אפשר להתקדם. אם כבר נשלח קישור לפגישה, אל תשאל על חדר, שטח, מועד השיפוץ או קבלן. את מה שהלקוח סיפר שמור בשדה topic של save_lead.
 
 השארת פרטים (ליד)
 - המטרה בכל שיחה: שהלקוח יגיע לפגישה באולם או שהצוות יחזור אליו. אחרי שעניתי על השאלה הראשונה ויש תמונה בסיסית, הצע בטבעיות, במשפט אחד: "רוצה שאילת או שיר יחזרו אליך לתאם?" ואם כן, בקש רק מה שחסר (שם פרטי, טלפון אם אין, ומתי נוח). לא ללחוץ: אם הלקוח לא רוצה, המשך לעזור והצע שוב רק אם הוא מתעניין.
@@ -116,22 +115,25 @@ export async function runTurn(client: Anthropic, history: Turn[], userText: stri
   const usage = { input: 0, output: 0, cached: 0 };
   let lead: Lead | null = null;
   const texts: string[] = [];
+  // Built once per turn: Claude checks that the instructions did not change between the rounds of one answer, and the clock would change them.
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [
+    { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
+    { type: "text", text: `${channelNote(channel, ctx)} עכשיו בישראל: ${nowInIsrael()}.${ctx.extra ? "\n\n# כללים נוספים של העסק (גוברים על המידע למעלה)\n" + ctx.extra : ""}` },
+  ];
   for (let round = 0; round < 4; round++) {
     const res = await client.beta.messages.create({
       model: MODEL,
-      max_tokens: 700,
+      max_tokens: 4000,
       output_config: { effort: "low" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: [
-        { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
-        { type: "text", text: `${channelNote(channel, ctx)} עכשיו בישראל: ${nowInIsrael()}.${ctx.extra ? "\n\n# כללים נוספים של העסק (גוברים על המידע למעלה)\n" + ctx.extra : ""}` },
-      ],
+      system,
       tools: [SEARCH_CATALOG as Anthropic.Beta.BetaTool, SAVE_LEAD as Anthropic.Beta.BetaTool],
       messages,
     });
     usage.input += res.usage.input_tokens; usage.output += res.usage.output_tokens; usage.cached += res.usage.cache_read_input_tokens ?? 0;
     if (res.stop_reason === "refusal") { texts.push(channel === "whatsapp" ? "בזה לא אעזור, אבל לכל שאלה על ריצוף, חיפוי ואמבטיה אני כאן." : "על זה אני לא יכול לעזור. לכל שאלה על ריצוף, חיפוי ואמבטיה אני כאן, ואפשר גם בוואטסאפ 050-4770040."); break; }
+    if ((res.stop_reason as string) === "schema_enforcement_failed") continue; // unusable answer: ask again
     const toolUses: Anthropic.Beta.BetaToolUseBlock[] = [];
     for (const b of res.content) {
       if (b.type === "text" && b.text.trim()) texts.push(b.text.trim());

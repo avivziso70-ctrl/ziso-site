@@ -37,6 +37,7 @@ textarea{min-height:64px}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .mute{color:var(--mute);font-size:15px}.ok{color:var(--green)}.err{color:var(--red)}.warn{color:var(--amber)}.small{font-size:14px}
 .ltr{direction:ltr;unicode-bidi:isolate}.num{font-variant-numeric:tabular-nums}
+#fVat:placeholder-shown,#cVat:placeholder-shown{direction:rtl}
 .hidden{display:none!important}
 .r3{position:relative;margin:0 0 12px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#fbfaf7,#e5e1da)}
 .r3room{height:clamp(260px,46vw,420px);touch-action:none;cursor:grab}.r3room canvas{display:block}
@@ -111,6 +112,8 @@ body.shy .cost{display:none!important}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
 .chips button{font:inherit;font-size:14px;color:inherit;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;white-space:nowrap}
 .chips button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+.idask{margin-top:10px;padding:12px;border:1px solid var(--brass);border-radius:12px;display:grid;gap:8px;animation:idIn .22s ease-out}.idask label{display:grid;gap:4px}
+@keyframes idIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.idask{animation:none}}
 .chips button .n{font-size:12px;opacity:.75;margin-inline-start:3px}
 .chips.sup{padding-top:2px}.chips.sup button{font-size:13px;min-height:32px}
 .snote{margin:6px 0 0;padding:6px 10px;border-inline-start:3px solid var(--brass);background:var(--brass-soft);border-radius:0 8px 8px 0;font-size:14px}
@@ -134,6 +137,7 @@ details.sec>.bd{padding:0 16px 16px}
 #bar .in{max-width:980px;margin:0 auto;display:flex;gap:6px 20px;align-items:center;flex-wrap:wrap}
 #bar .k{font-size:12px;color:var(--mute);display:block}#bar .v{font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
 #bar .big .v{font-size:23px}
+#qtBar{display:none}body.qmode #qtBar{display:inline-flex}body.qmode #payBtn{display:none}
 #bar .profit .v{color:var(--green)}#bar .profit.neg .v{color:var(--red)}#bar .due .v{color:var(--amber)}#bar .due.zero .v{color:var(--green)}
 #payBtn{margin-inline-start:auto;min-height:50px;font-size:18px;padding:0 22px}
 .sheet{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -166,6 +170,13 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 .btn.solidred{background:var(--red);border-color:var(--red);color:#fff}
 .paylist .off{color:var(--mute)}.paylist .off b{text-decoration:line-through;font-weight:600}
 .tkc{border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin:6px 0 12px;background:var(--raise)}
+/* The order's history (crm_deal_history, crm-ai/crm_journal.sql). Read only. */
+.hist{list-style:none;margin:0;padding:0}.hrow{padding:10px 0;border-bottom:1px solid var(--line2)}.hrow:last-child{border-bottom:0}
+.hwhat{margin:0;font-weight:600;overflow-wrap:anywhere}.hmeta{margin:3px 0 0;font-size:14px;color:var(--mute)}.hsrc{font-style:normal}
+.hk{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--raise);border:1px solid var(--line2);color:var(--ink)}
+.hk.ai{background:var(--st-y-bg);color:var(--st-y);border-color:transparent}.hk.sync,.hk.system{background:transparent;color:var(--mute)}
+.hmeta .num{white-space:nowrap}
+.hfilter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:15px}.hnote{margin:10px 0 0;font-size:14px;color:var(--mute);border-top:1px dashed var(--line2);padding-top:10px}
 #v-list details.old{margin-top:18px}#v-list details.old summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
 /* next step: one line that always says what to do now on this order, with one button */
 .nx{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--brass-soft);border:1px solid var(--line)}
@@ -201,6 +212,22 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 }
 /* a printed copy may reach a customer: part numbers, supplier and cost stay on the screen only */
 @media print{.ln .intl,.ln .lnote,.res,#zoom .zm{display:none!important}}
+#startDeal{width:min(540px,95vw);max-width:none;max-height:90dvh;padding:18px;background:var(--surface);color:inherit;border:0;border-radius:18px}
+#startDeal::backdrop{background:rgba(15,20,23,.55)}
+#startDeal .panel{box-shadow:none;border:0;margin:0}
+#startDeal .panel>.hd{display:none}
+#startDeal .panel>.bd{padding:10px 0}
+#startDeal #cuQ{min-width:0;flex:1}
+#startDeal #cuFind>.row{flex-wrap:wrap!important}
+#startDeal #cuFind input{flex-basis:200px}
+#startDeal .btn,#startDeal .chips button{min-height:44px}
+#startDeal fieldset{padding:0;border:0;margin:0;min-width:0}
+#startDeal p{margin:8px 0}
+#startDeal #startHint{overflow-wrap:anywhere}
+#startDeal #startHint b{display:block;font-size:19px}
+#startDeal #startMessage{margin:4px 0}
+#startDeal #startMessage:empty{display:none}
+#startDeal #startBlank{border:0;padding:0 6px;color:var(--mute);font-size:15px}
 </style>
 </head>
 <body>
@@ -241,7 +268,8 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
             <label>שם מלא / שם העסק *<input id="fName" required maxlength="120"></label>
             <label>טלפון נייד *<input id="fPhone" type="tel" inputmode="tel" class="ltr" placeholder="05X-XXXXXXX" required></label>
             <label>אימייל<input id="fEmail" type="email" inputmode="email" class="ltr" maxlength="120"></label>
-            <label>עוסק מורשה / ח"פ / ת"ז<input id="fVat" inputmode="numeric" class="ltr" maxlength="12"></label>
+            <label>ת.ז. / ח.פ. / עוסק מורשה<input id="fVat" inputmode="numeric" class="ltr" maxlength="12" autocomplete="off"></label>
+            <label id="fBizL">סוג הלקוח<select id="fBiz"><option value="">לא ידוע</option><option value="false">פרטי</option><option value="true">עסק (מקבל מע"מ בחזרה)</option></select></label>
             <label class="wide">כתובת (רחוב ומספר)<input id="fAddr" maxlength="160"></label>
             <label>עיר<input id="fCity" maxlength="60"></label>
             <label>איש קשר (לעסק)<input id="fContact" maxlength="80"></label>
@@ -324,8 +352,19 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
         <option value="invoice">חשבונית מס</option><option value="invoice_receipt">חשבונית מס קבלה</option><option value="proforma">חשבון עסקה</option><option value="quote">הצעת מחיר</option>
       </select><button class="btn brass" id="docGo" type="button">להכין טיוטה</button></div>
       <p id="docMsg" role="status" aria-live="polite" style="margin:8px 0 0"></p>
+      <div id="docId" class="idask hidden">
+        <label>ת.ז. / ח.פ. של הלקוח<input id="docIdIn" inputmode="numeric" class="ltr" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+        <div class="chips big" id="docBiz" role="group" aria-label="סוג הלקוח"><button type="button" data-biz="false" aria-pressed="false">פרטי</button><button type="button" data-biz="true" aria-pressed="false">עסק (מקבל מע"מ בחזרה)</button></div>
+        <p class="err" id="docIdErr" role="alert" style="margin:6px 0 0"></p>
+        <button class="btn brass" id="docIdGo" type="button">לשמור ולהכין טיוטה</button>
+      </div>
     </div></details>
 
+    <details class="sec" id="secQt"><summary>הצעת מחיר ללקוח</summary><div class="bd">
+      <p class="mute" style="margin-top:0">דף מסודר ללקוח: תיאור כל מוצר, כמות ומחיר, סה"כ עם מע"מ והדמיה תלת ממדית. בלי מק"טים, בלי עלות ובלי שם ספק. הלקוח יכול לאשר בלחיצה או לשמור כ-PDF.</p>
+      <div class="row"><a class="btn brass" id="qtWa" target="_blank" rel="noopener" href="#">לשלוח הצעת מחיר בוואטסאפ</a><a class="btn" id="qtOpen" target="_blank" rel="noopener" href="#">לראות ולהדפיס</a></div>
+      <p class="err" id="qtErr" role="status"></p>
+    </div></details>
     <details class="sec" id="secSh"><summary>הדף של הלקוח <span class="mute small" id="shSum"></span></summary><div class="bd">
       <p class="mute" style="margin-top:0">קישור אישי ללקוח: מצב כל מוצר, מועדים, תשלומים ומסמכים, מתעדכן לבד. הלקוח לא רואה עלות, רווח או שם ספק. בכניסה הוא מקליד את 4 הספרות האחרונות של הטלפון שלו.</p>
       <div id="shOff"><button class="btn brass" id="shMake" type="button">יצירת קישור ללקוח</button> <span class="err" id="shErr" role="status"></span></div>
@@ -338,10 +377,27 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="ansT" maxlength="1000" placeholder="תשובה ללקוח, תופיע אצלו בדף" aria-label="תשובה ללקוח"><button class="btn small brass" id="ansGo" type="button">שליחה</button></div>
       </div>
     </div></details>
+
+    <details class="sec hidden" id="secHist"><summary>היסטוריה <span class="mute small" id="histSum"></span></summary><div class="bd">
+      <div id="histBox" aria-live="polite"><p class="mute">טוען…</p></div>
+    </div></details>
     <p class="row endrow" id="cxRow"><button class="btn small red" id="cxGo" type="button">ביטול ההזמנה</button></p>
   </section>
 </main>
 
+<dialog id="startDeal" aria-labelledby="startTitle" aria-describedby="startHint">
+  <div class="row"><h2 id="startTitle" class="grow">הזמנה חדשה</h2><button type="button" class="btn small" id="startCancel">ביטול</button></div>
+  <p id="startHint"></p>
+  <fieldset id="startFields">
+    <div id="startChosen" class="row hidden">
+      <button class="btn brass" type="button" id="startFor"></button>
+      <button class="btn" type="button" id="startChange">בחירת לקוח אחר</button>
+    </div>
+    <div id="startPicker"></div>
+    <button class="btn" type="button" id="startBlank">יצירת טיוטה בלי לקוח</button>
+  </fieldset>
+  <p id="startMessage" class="err" role="status"></p>
+</dialog>
 <dialog id="zoom" aria-label="תמונת המוצר"><button type="button" class="zx" aria-label="סגירת התמונה"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg></button><img alt=""><p class="zt"></p><p class="zm"></p></dialog>
 <div id="bar" class="hidden" role="region" aria-label="סיכום ההזמנה"><div class="in">
   <div class="big"><span class="k">סה"כ כולל מע"מ</span><span class="v" id="bSell">₪0</span><span class="k" id="bEx"></span></div>
@@ -349,6 +405,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
   <div class="cost"><span class="k">עלות לפני מע"מ</span><span class="v" id="bCost">₪0</span></div>
   <div class="cost profit" id="bP"><span class="k">רווח לפני מע"מ</span><span class="v" id="bProfit">₪0</span></div>
   <button class="btn brass" id="payBtn" type="button">קבלת תשלום</button>
+  <button class="btn brass" id="qtBar" type="button">לשלוח הצעת מחיר</button>
 </div></div>
 
 <div class="sheet hidden" id="paySheet" role="dialog" aria-modal="true" aria-labelledby="pTitle"><div class="box">
@@ -415,13 +472,15 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="idnum.js?v=1712"></script>
+<script src="histtext.js?v=2212"></script>
 <script>
 (function () {
 'use strict';
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
-var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true }, global: { headers: { 'X-Client-Info': 'ziso-crm/order' } } });
 var PO_FN = SB_URL + '/functions/v1/crm-po', PAY_FN = SB_URL + '/functions/v1/crm-pay', VAT = 1.18, CASH_MAX = 6000;
-var session = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
+var session = null, qmode = false, preCust = null, suppliers = {}, deal = null, last = [], pos = {}, me = {}, cust = null, takings = [], dlvs = [];
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
@@ -483,7 +542,7 @@ function totals(d) {
   return { cost: r2(cost), sell: r2(sell), profit: r2(rev - cost), pct: cost > 0 ? Math.round((rev - cost) / cost * 100) : 0, unknown: unknown };
 }
 function showList() {
-  deal = null; cust = null; $('v-deal').classList.add('hidden'); $('bar').classList.add('hidden'); $('v-list').classList.remove('hidden'); $('title').textContent = 'הזמנות'; document.body.classList.remove('deal', 'cx'); clearTimeout(adv.t);
+  deal = null; cust = null; $('v-deal').classList.add('hidden'); $('bar').classList.add('hidden'); $('v-list').classList.remove('hidden'); $('title').textContent = 'הזמנות'; qmode = false; document.body.classList.remove('deal', 'cx', 'qmode'); clearTimeout(adv.t);
   history.replaceState(null, '', location.pathname);
   sb.from('crm_deals').select('*').neq('status', 'closed').order('updated_at', { ascending: false }).limit(60).then(function (r) {
     if (r.error) { $('v-list').classList.add('hidden'); $('needDb').classList.remove('hidden'); return; }
@@ -502,61 +561,210 @@ function showList() {
 }
 $('dealList').addEventListener('click', function (e) { var b = e.target.closest('[data-id]'); if (b) openDeal(Number(b.dataset.id)); });
 $('back').addEventListener('click', function () { flush().then(showList); });
+/* Opening the editor is read-only until a customer or a blank draft is explicitly chosen.
+   Reuse the existing picker, including recent conversations and the new customer form. */
+var picker = $('hCu').closest('.panel'), startBusy = false;
+function startPick() {
+  preCust = null;
+  $('startHint').textContent = qmode ? 'בחירת לקוח תיצור הצעת מחיר.' : 'בחירת לקוח תיצור הזמנה.';
+  $('startChosen').classList.add('hidden');
+  $('startPicker').appendChild(picker);
+  $('cuQ').value = ''; $('cuList').classList.add('hidden');
+  cuMode('find'); $('cuQ').focus();
+}
+function finishStart() {
+  clearTimeout(cuT);
+  $('cuQ').value = ''; $('cuList').classList.add('hidden');
+  if (picker.parentNode === $('startPicker')) $('v-deal').insertBefore(picker, $('pList'));
+  preCust = null; startBusy = false;
+  $('startFields').disabled = false; $('startCancel').disabled = false;
+  $('startDeal').close();
+}
+function cancelStart() {
+  if (startBusy || $('fSave').disabled) return;
+  finishStart(); qmode = false; showList();
+}
+$('startDeal').addEventListener('cancel', function (e) { e.preventDefault(); cancelStart(); });
+$('startCancel').addEventListener('click', cancelStart);
+$('startChange').addEventListener('click', startPick);
 $('newDeal').addEventListener('click', function () {
-  var b = $('newDeal'); b.disabled = true;
-  sb.from('crm_deals').insert({ lines: [], markup: 40, by: me.email, by_name: me.name }).select('*').single().then(function (r) {
-    b.disabled = false;
-    if (r.error) { $('needDb').classList.remove('hidden'); return; }
-    setDeal(r.data); setTimeout(function () { $('cuQ').focus(); }, 50);
-  });
+  if ($('startDeal').open || deal) return;
+  $('startTitle').textContent = qmode ? 'הצעת מחיר חדשה' : 'הזמנה חדשה';
+  $('startMessage').textContent = '';
+  $('startBlank').classList.toggle('hidden', !!preCust);
+  $('startDeal').showModal();
+  if (!preCust) { startPick(); return; }
+  $('startChosen').classList.remove('hidden');
+  $('startHint').innerHTML = '<b>' + esc(preCust.name || 'לקוח') + '</b><span class="ltr">' + esc(fmtPhone(preCust.phone || '0' + preCust.t9)) + '</span>';
+  $('startFor').textContent = qmode ? 'יצירת הצעת מחיר' : 'יצירת הזמנה';
+  $('startFor').focus();
 });
+$('startFor').addEventListener('click', function () { if (preCust) createDeal(preCust); });
+$('startBlank').addEventListener('click', function () { createDeal(null); });
+function createDeal(pc) {
+  if (!$('startDeal').open || startBusy || $('startFields').disabled || $('fSave').disabled) return;
+  startBusy = true; $('startFields').disabled = true; $('startCancel').disabled = true;
+  $('startMessage').textContent = 'שומר…';
+  var row = { lines: [], markup: 40, by: me.email, by_name: me.name };
+  if (pc) {
+    row.customer_tail9 = pc.t9; row.customer_phone = pc.phone || '0' + pc.t9;
+    row.customer_name = pc.name || fmtPhone(row.customer_phone); row.cust_no = pc.cust || null;
+  }
+  function uncertain() {
+    // No automatic retry: a lost response can follow a successful insert.
+    startBusy = false; $('startCancel').disabled = false;
+    $('startMessage').textContent = 'לא התקבל אישור שמירה. חזרו לרשימה ובדקו אם המסמך נוצר לפני ניסיון נוסף.';
+    $('startCancel').focus();
+  }
+  sb.from('crm_deals').insert(row).select('*').single().then(function (r) {
+    if (r.error || !r.data || !r.data.id) { uncertain(); return; }
+    finishStart(); setDeal(r.data);
+    (pc ? $('q') : $('cuQ')).focus();
+  }, uncertain);
+}
 function openDeal(id) { sb.from('crm_deals').select('*').eq('id', id).single().then(function (r) { if (r.data) setDeal(r.data); else showList(); }); }
 /* the chat on this screen (askdock.js) knows which order is open, and reloads it when a press in the chat changed it */
 Object.defineProperty(window, 'crmCtx', { configurable: true, get: function () { return deal && !$('v-deal').classList.contains('hidden') ? { screen: 'הזמנה', label: 'הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : ''), deal_id: deal.id, deal_no: deal.deal_no, tail9: deal.customer_tail9 || null, cust_name: deal.customer_name || null } : { screen: 'רשימת ההזמנות' }; } });
-window.crmRefresh = function () { if (deal && !$('v-deal').classList.contains('hidden')) { if (!dirty) openDeal(deal.id); } else if (deal == null) showList(); };
+window.crmRefresh = function () { if (deal && !$('v-deal').classList.contains('hidden')) { if (!dirty) openDeal(deal.id); } else if (deal == null && !$('startDeal').open) showList(); };
 function setDeal(d) {
+  base = snap(d); stamp = d.updated_at || null; clearTimeout(redrawT); dqSaid = {};
+  if (!deal || deal.id !== d.id) { histLid = null; $('secHist').open = false; $('histSum').textContent = ''; } else if ($('secHist').open) setTimeout(histLoad, 0);
   deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
   $('v-list').classList.add('hidden'); $('needDb').classList.add('hidden'); $('v-deal').classList.remove('hidden'); $('bar').classList.remove('hidden'); document.body.classList.add('deal');
-  history.replaceState(null, '', '?d=' + d.id);
-  $('title').textContent = 'הזמנה ' + d.deal_no;
+  history.replaceState(null, '', '?d=' + d.id + (qmode ? '&quote=1' : ''));
+  document.body.classList.toggle('qmode', qmode);
+  $('title').textContent = (qmode ? 'הצעת מחיר ' : 'הזמנה ') + d.deal_no;
+  if (qmode) $('secQt').open = true;
   $('mk').value = d.markup == null ? 40 : d.markup; $('q').value = ''; last = []; sres = null; fsup = null; sKey = ''; drawResults();
   loadCust(); drawDv(); drawNotes(); draw(); loadPicPaths(); loadPos(); drawShare(); loadNotes(); loadCases(); loadPa(); loadPays(); loadDlv(); loadDocs(); loadStock(deal.lines.map(function (l) { return l.sku; }));
   advReset(); advLoad(); advSoon(); drawCx();
 }
 
-/* ---------- save (debounced) ---------- */
-var saveT = null, dirty = false;
+/* ---------- save (debounced) ----------
+   This page holds the whole order and saves it whole, while other screens change the same order (the till writes what was
+   taken, a delivery is finished, a supplier order is recorded). A page that was open for an hour would write its old copy
+   over all of that. So, where the database says it can (crm_caps), a save first reads the order as it is now. If someone
+   changed it since this page read it, their changes are taken in, field by field and line by line (a line is known by its
+   lid): what this page did not touch is theirs. Then it is written only if nobody changed it again in that moment
+   (updated_at still the one just read); otherwise the next round reads it again. "Delivered" on a line that both sides
+   changed stays as the other screen wrote it, and the page says so: a quantity that left is never overwritten quietly.
+   Where the database cannot yet, the save is the one it always was. */
+var saveT = null, dirty = false, safeSave = false, base = null, stamp = null, saving = null, redrawT = null, dqSaid = {};
+function snap(o) { return JSON.parse(JSON.stringify(o)); }
+function nz(v) { return v == null || v === '' ? null : v; }
+function same(a, b) { a = nz(a); b = nz(b); return a === b || JSON.stringify(a) === JSON.stringify(b); }
 function touch() { dirty = true; $('saved').textContent = ''; clearTimeout(saveT); saveT = setTimeout(flush, 900); advSoon(); }
+function saveRow() {
+  var t = totals(deal);
+  return { customer_name: deal.customer_name || null, customer_tail9: deal.customer_tail9 || null, customer_phone: deal.customer_phone || null, cust_no: deal.cust_no || null, public_note: (deal.public_note || '').trim() || null, internal_note: (deal.internal_note || '').trim() || null,
+    deliver_to: deal.deliver_to || 'business', deliver: deal.deliver || {}, lines: deal.lines, markup: Number($('mk').value) || 0, status: deal.status || 'open',
+    total_cost: t.cost, total_sell: t.sell, updated_at: new Date().toISOString() };
+}
 function flush() {
   clearTimeout(saveT);
-  if (!deal || !dirty) return Promise.resolve();
-  dirty = false; var t = totals(deal);
-  return sb.from('crm_deals').update({ customer_name: deal.customer_name || null, customer_tail9: deal.customer_tail9 || null, customer_phone: deal.customer_phone || null, cust_no: deal.cust_no || null, public_note: (deal.public_note || '').trim() || null, internal_note: (deal.internal_note || '').trim() || null,
-    deliver_to: deal.deliver_to || 'business', deliver: deal.deliver || {}, lines: deal.lines, markup: Number($('mk').value) || 0, status: deal.status || 'open',
-    total_cost: t.cost, total_sell: t.sell, updated_at: new Date().toISOString() }).eq('id', deal.id).then(function (r) {
-    $('saved').textContent = r.error ? 'השמירה לא הצליחה. בדקו חיבור.' : 'נשמר';
-    if (r.error) dirty = true;
-  });
+  if (!deal || !dirty) return saving || Promise.resolve();
+  if (!safeSave) {
+    dirty = false;
+    return sb.from('crm_deals').update(saveRow()).eq('id', deal.id).then(function (r) {
+      $('saved').textContent = r.error ? 'השמירה לא הצליחה. בדקו חיבור.' : 'נשמר';
+      if (r.error) dirty = true;
+    });
+  }
+  if (saving) return saving.then(flush);   // one save at a time: the next one starts from what the first one wrote
+  var mine = saving = flushSafe(0).then(function () { if (saving === mine) saving = null; }, function () { if (saving === mine) saving = null; });
+  return mine;
 }
-window.addEventListener('pagehide', function () { flush(); });
+function flushSafe(round) {
+  var id = deal.id; dirty = false;
+  return sb.from('crm_deals').select('*').eq('id', id).single().then(function (q) {
+    if (q.error || !q.data) throw new Error('read');
+    if (!deal || deal.id !== id) return;
+    var now = q.data, took = now.updated_at === stamp ? null : mergeIn(now);
+    /* the rows on the screen point at lines by their place, and a "delivered" on the screen must be the one that is kept:
+       when a line went away or a quantity was not taken, the screen is drawn again at once, even under the fingers */
+    if (took && (took.moved || took.dq.length)) { clearTimeout(redrawT); draw(); drawNotes(); drawDv(); }
+    return sb.from('crm_deals').update(saveRow()).eq('id', id).eq('updated_at', now.updated_at).select('updated_at').then(function (r) {
+      if (r.error) throw new Error('save');
+      if (!deal || deal.id !== id) return;
+      if (!r.data || !r.data.length) {                         // changed again in this very moment: nothing was written, read again
+        if (round < 3) return flushSafe(round + 1);
+        dirty = true; $('saved').textContent = 'ההזמנה משתנה עכשיו במסך אחר, והשינוי כאן עוד לא נשמר. לנסות שוב בעוד רגע.'; return;
+      }
+      stamp = r.data[0].updated_at; base = snap(deal);
+      $('saved').textContent = !took ? 'נשמר' : took.dq.length ? 'נשמר. "נמסר" ב' + took.dq.join(', ') + ' עודכן ממסך אחר ונשאר כמו שנרשם שם. לבדוק את הכמות.' : took.n ? 'נשמר, יחד עם עדכון שנעשה במסך אחר' : 'נשמר';
+      if (took && took.n && !took.moved && !took.dq.length) redrawSoon();
+    });
+  }).catch(function () { if (deal && deal.id === id) { $('saved').textContent = 'השמירה לא הצליחה. בדקו חיבור.'; dirty = true; } });
+}
+/* someone else changed the order: take their changes into this page's copy. Returns how many things were taken (n) and
+   the lines whose "delivered" both sides changed (dq). */
+var MINE = ['customer_name', 'customer_tail9', 'customer_phone', 'cust_no', 'public_note', 'internal_note', 'deliver_to', 'deliver', 'status'];
+function mergeIn(now) {
+  var took = { n: 0, dq: [], moved: false }, B = base || {}, k;
+  for (k in now) if (k !== 'lines' && k !== 'markup' && MINE.indexOf(k) < 0) {                   // fields this page never writes are simply theirs
+    if (!/^(updated_at|total_cost|total_sell)$/.test(k) && !same(deal[k], now[k])) took.n++;
+    deal[k] = now[k];
+  }
+  MINE.forEach(function (f) { if (same(deal[f], B[f]) && !same(now[f], B[f])) { deal[f] = now[f]; took.n++; } });
+  var mkB = B.markup == null ? 40 : Number(B.markup);
+  if ((Number($('mk').value) || 0) === mkB && now.markup != null && Number(now.markup) !== mkB) { $('mk').value = now.markup; deal.markup = now.markup; took.n++; }
+  var keyed = function (a) { return (a || []).every(function (l) { return l && l.lid; }); };
+  if (!keyed(B.lines) || !keyed(now.lines) || !keyed(deal.lines)) return took;   // a line without its key cannot be matched: the lines are saved as before
+  var bl = {}, fl = {}, ll = {}, out = [];
+  B.lines.forEach(function (l) { bl[l.lid] = l; }); now.lines.forEach(function (l) { fl[l.lid] = l; }); deal.lines.forEach(function (l) { ll[l.lid] = l; });
+  deal.lines.forEach(function (l) {
+    var b = bl[l.lid], f = fl[l.lid], keys = {}, x, both = false;
+    if (!b) { out.push(l); return; }                                            // a line this page added
+    if (!f) { if (same(l, b)) { took.n++; took.moved = true; } else out.push(l); return; }   // removed elsewhere: gone, unless this page changed it
+    for (x in l) keys[x] = 1; for (x in b) keys[x] = 1; for (x in f) keys[x] = 1;
+    Object.keys(keys).forEach(function (x) {
+      var i = !same(l[x], b[x]), they = !same(f[x], b[x]), out_ = x === 'delivered_qty' || x === 'delivered_at';
+      if (!they || same(l[x], f[x]) || (i && !out_)) return;
+      if (i && x === 'delivered_qty') { both = true; took.dq.push('"' + String(l.desc || 'שורה').slice(0, 30) + '"'); dqSaid[l.lid] = Number(f[x]) || 0; }
+      if (f[x] === undefined) delete l[x]; else l[x] = f[x];
+      took.n++;
+    });
+    if (both) { if (f.delivered_at === undefined) delete l.delivered_at; else l.delivered_at = f.delivered_at; }   // the quantity is theirs, so is "all delivered"
+    out.push(l);
+  });
+  now.lines.forEach(function (f) { if (!bl[f.lid] && !ll[f.lid]) { out.push(f); took.n++; } });   // a line added elsewhere
+  deal.lines = out;
+  return took;
+}
+/* what was taken in is shown, but never under the fingers of someone who is typing */
+function redrawSoon() {
+  clearTimeout(redrawT);
+  var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('v-deal').contains(a);
+  if (typing) { redrawT = setTimeout(redrawSoon, 1500); return; }
+  if (deal && !$('v-deal').classList.contains('hidden')) { draw(); drawNotes(); drawDv(); }
+}
+/* the page is closing: there may be time for one request only. Where the save reads first, write straight away, and only
+   if the order is still as this page last saw it; if another screen changed it meanwhile, nothing is written over it. */
+window.addEventListener('pagehide', function () {
+  if (!safeSave || !deal || !dirty || saving || !stamp) { flush(); return; }
+  clearTimeout(saveT); dirty = false;
+  sb.from('crm_deals').update(saveRow()).eq('id', deal.id).eq('updated_at', stamp).then(function () {}, function () {});
+});
+document.addEventListener('visibilitychange', function () { if (document.hidden && dirty) flush(); });   // a save that reads first needs the page alive: start it when the screen is left
 
 /* ---------- customer panel ---------- */
 function cuMode(m) {
   $('cuFind').classList.toggle('hidden', m !== 'find'); $('cuShow').classList.toggle('hidden', m !== 'show'); $('cuForm').classList.toggle('hidden', m !== 'form');
   $('cuEdit').classList.toggle('hidden', m !== 'show'); $('cuSwap').classList.toggle('hidden', m !== 'show');
+  if ($('startDeal').open) $('startBlank').classList.toggle('hidden', m !== 'find');
   if (m === 'find') cuRecent();
 }
 function loadCust() {
   if (!deal.customer_tail9) { cust = null; $('cuQ').value = ''; $('cuList').classList.add('hidden'); cuMode(deal.customer_name ? 'show' : 'find'); drawCu(); return; }
   var t9 = deal.customer_tail9, id = deal.id;
   Promise.all([
-    sb.from('crm_customers').select('tail9,name,city,email,address,vat_id,contact_name,priority_cust_no').eq('tail9', t9).is('deleted_at', null).maybeSingle(),
+    sb.from('crm_customers').select('*').eq('tail9', t9).is('deleted_at', null).maybeSingle(),
     sb.from('priority_customers').select('cust_no,name,phone,address,city').eq('tail9', t9).limit(1)
   ]).then(function (rs) {
     if (!deal || deal.id !== id) return;
     var c = rs[0].data || {}, p = (rs[1].data || [])[0] || {};
-    cust = { tail9: t9, exists: !!rs[0].data, name: c.name || deal.customer_name || p.name || '', phone: deal.customer_phone || p.phone || '0' + t9, email: c.email || '', vat_id: c.vat_id || '',
+    cust = { tail9: t9, exists: !!rs[0].data, name: c.name || deal.customer_name || p.name || '', phone: deal.customer_phone || p.phone || '0' + t9, email: c.email || '', vat_id: c.vat_id || '', is_business: c.is_business == null ? null : !!c.is_business,
       address: c.address || p.address || '', city: c.city || p.city || '', contact_name: c.contact_name || '', cust_no: deal.cust_no || c.priority_cust_no || p.cust_no || '' };
     cuMode('show'); drawCu();
   });
@@ -568,9 +776,9 @@ function drawCu() {
   var c = cust || { name: deal.customer_name, phone: deal.customer_phone || (deal.customer_tail9 ? '0' + deal.customer_tail9 : '') };
   var f = function (k, v, cls) { return v ? '<div><span class="k">' + k + '</span><span class="v' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</span></div>' : ''; };
   $('cuShow').innerHTML = '<div class="cu-name">' + esc(c.name || 'בלי שם') + (deal.customer_tail9 ? '' : ' <span class="st orange">שם בלבד, בלי כרטיס</span>') + '</div>' +
-    '<div class="cu-card" style="margin-top:6px">' + f('טלפון', c.phone ? fmtPhone(c.phone) : '', 'ltr') + f('אימייל', c.email, 'ltr') + f('עוסק / ח"פ', c.vat_id, 'ltr') +
+    '<div class="cu-card" style="margin-top:6px">' + f('טלפון', c.phone ? fmtPhone(c.phone) : '', 'ltr') + f('אימייל', c.email, 'ltr') + f('ת.ז. / ח.פ.', c.vat_id ? zisoId.mask(c.vat_id) : '', 'ltr') + f('סוג הלקוח', c.is_business == null ? '' : c.is_business ? 'עסק' : 'פרטי') +
     f('כתובת', [c.address, c.city].filter(Boolean).join(', ')) + f('איש קשר', c.contact_name) + f('לקוח בפריוריטי', c.cust_no, 'ltr') + '</div>' +
-    (cust && !cust.email && !cust.vat_id ? '<p class="mute small" style="margin:6px 0 0">חסרים אימייל או ח"פ? "עריכת פרטים".</p>' : '');
+    (cust && !cust.email && !cust.vat_id ? '<p class="mute small" style="margin:6px 0 0">חסרים אימייל או ת.ז. / ח.פ.? "עריכת פרטים". חשבונית מעל ₪5,900 צריכה ת.ז. / ח.פ.</p>' : '');
 }
 /* least typing (Aviv 30.11.2026): whoever wrote to us last is one tap away; typing a name is the last resort */
 var cuPpl = null;
@@ -592,7 +800,8 @@ $('cuChips').addEventListener('click', function (e) {
 var cuT = null;
 $('cuQ').addEventListener('input', function () {
   var q = $('cuQ').value.trim(); clearTimeout(cuT); cuRecentShow();
-  if (q.length < 2) { $('cuList').classList.add('hidden'); return; }
+  $('cuList').classList.add('hidden');
+  if (q.length < 2) return;
   cuT = setTimeout(function () {
     sb.rpc('crm_search', { p_q: q, p_limit: 8 }).then(function (r) {
       var seen = {}, rows = (r.data || []).filter(function (x) { if (!x.tail9 || seen[x.tail9]) return false; seen[x.tail9] = 1; return true; }).slice(0, 6);
@@ -604,6 +813,8 @@ $('cuQ').addEventListener('input', function () {
   }, 250);
 });
 function useCustomer(t9, name, phone, custNo) {
+  if ($('startDeal').open) { createDeal({ t9: t9, name: name, phone: phone, cust: custNo }); return; }
+  if (!deal) return;
   deal.customer_name = name || fmtPhone(phone || '0' + t9); deal.customer_tail9 = t9; deal.customer_phone = phone || '0' + t9; deal.cust_no = custNo || null;
   $('cuList').classList.add('hidden'); $('oMsg').textContent = ''; touch(); loadCust(); drawShare(); drawDv();
 }
@@ -624,31 +835,37 @@ function openForm(isNew, seed) {
   $('fName').value = isNew ? (looksPhone ? '' : seed || '') : c.name || deal.customer_name || '';
   $('fPhone').value = isNew ? (looksPhone ? seed : '') : fmtPhone(c.phone || '');
   $('fPhone').disabled = !isNew && !!deal.customer_tail9;
-  $('fEmail').value = c.email || ''; $('fVat').value = c.vat_id || ''; $('fAddr').value = c.address || ''; $('fCity').value = c.city || ''; $('fContact').value = c.contact_name || '';
-  $('fSave').textContent = isNew ? 'פתיחת לקוח חדש' : 'שמירת הפרטים';
+  $('fEmail').value = c.email || ''; $('fVat').value = ''; $('fVat').placeholder = c.vat_id ? 'שמור ' + zisoId.mask(c.vat_id) + '. להחלפה מקלידים חדש' : '';
+  $('fBiz').value = c.is_business == null ? '' : String(c.is_business); $('fAddr').value = c.address || ''; $('fCity').value = c.city || ''; $('fContact').value = c.contact_name || '';
+  $('fSave').textContent = $('startDeal').open ? (qmode ? 'פתיחת לקוח והצעת מחיר' : 'פתיחת לקוח והזמנה') : isNew ? 'פתיחת לקוח חדש' : 'שמירת הפרטים';
   cuMode('form'); (isNew && !$('fName').value ? $('fName') : isNew ? $('fPhone') : $('fEmail')).focus();
 }
-$('fCancel').addEventListener('click', function () { cuMode(deal.customer_tail9 || deal.customer_name ? 'show' : 'find'); });
+$('fCancel').addEventListener('click', function () { cuMode(deal && (deal.customer_tail9 || deal.customer_name) ? 'show' : 'find'); });
 $('cuForm').addEventListener('submit', function (e) {
   e.preventDefault();
-  var v = { name: $('fName').value.trim(), email: $('fEmail').value.trim() || null, vat_id: digits($('fVat').value) || null, address: $('fAddr').value.trim() || null, city: $('fCity').value.trim() || null, contact_name: $('fContact').value.trim() || null };
+  var v = { name: $('fName').value.trim(), email: $('fEmail').value.trim() || null, address: $('fAddr').value.trim() || null, city: $('fCity').value.trim() || null, contact_name: $('fContact').value.trim() || null };
   var t9 = formNew ? tail9($('fPhone').value) : deal.customer_tail9 || tail9($('fPhone').value), err = '';
   if (v.name.length < 2) err = 'לכתוב שם.';
   else if (!t9 || !/^5\d{8}$|^[2-9]\d{7,8}$/.test(t9)) err = 'מספר טלפון לא תקין.';
   else if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) err = 'האימייל לא תקין.';
-  else if (v.vat_id && (v.vat_id.length < 8 || v.vat_id.length > 9)) err = 'עוסק / ח"פ / ת"ז: 8 או 9 ספרות.';
+  else if (digits($('fVat').value) && !zisoId.ok($('fVat').value)) err = zisoId.BAD;
+  /* an empty box keeps the saved number: the number is never drawn back on the screen */
+  if (!err && digits($('fVat').value)) v.vat_id = zisoId.clean($('fVat').value);
+  v.is_business = $('fBiz').value === '' ? null : $('fBiz').value === 'true';
   if (err) { $('fErr').textContent = err; return; }
-  var b = $('fSave'); b.disabled = true;
+  var b = $('fSave');
+  if (b.disabled) return;
+  b.disabled = true; $('fCancel').disabled = true;
   var row = Object.assign({ updated_by: me.email }, v);
   sb.from('crm_customers').select('tail9').eq('tail9', t9).maybeSingle().then(function (r) {
     if (r.data) return sb.from('crm_customers').update(Object.assign({ deleted_at: null }, row)).eq('tail9', t9);
     return sb.from('crm_customers').insert(Object.assign({ tail9: t9, created_by: me.email }, row));
   }).then(function (r) {
-    b.disabled = false;
+    b.disabled = false; $('fCancel').disabled = false;
     if (r.error) { $('fErr').textContent = 'לא נשמר: ' + r.error.message; return; }
     sb.rpc('crm_log', { p_action: formNew ? 'customer_new_order_page' : 'customer_save', p_tail9: t9 });
-    useCustomer(t9, v.name, formNew ? '0' + t9 : deal.customer_phone, deal.cust_no);
-  }, function () { b.disabled = false; $('fErr').textContent = 'אין חיבור. נסו שוב.'; });
+    useCustomer(t9, v.name, formNew ? '0' + t9 : deal.customer_phone, deal && deal.cust_no);
+  }, function () { b.disabled = false; $('fCancel').disabled = false; $('fErr').textContent = 'אין חיבור. נסו שוב.'; });
 });
 
 /* ---------- delivery ---------- */
@@ -967,8 +1184,10 @@ function lineHtml(l, i) {
       (l.delivered_at ? '' : '<label>צפי הגעה <input type="date" data-f="eta" value="' + esc(l.eta || '') + '"></label>') +
       '<label>נמסר (מתוך ' + esc(l.qty) + ') <input type="number" min="0" step="any" inputmode="decimal" data-f="dq" value="' + esc(l.delivered_qty || '') + '" style="width:84px"></label>' +
       (l.delivered_at ? '<span class="st green">נמסר הכול</span>' : Number(l.delivered_qty) > 0 ? '<span class="st yellow">נמסר חלק</span>' : '') + '</div>' +
+      (dqSaid[l.lid] != null ? '<p class="warn small" role="status" data-dq-said="1" style="margin:6px 0 0">במסך אחר נרשם שנמסר ' + esc(dqSaid[l.lid]) + ', וזה מה שנשמר. מה שהוקלד כאן לא נשמר. אם יצא עוד, לעדכן שוב.</p>' : '') +
       '<label style="display:block;margin-top:8px;font-size:14px;color:var(--mute)">הערה לשורה (פנימית, הלקוח לא רואה)<input data-f="note" maxlength="300" value="' + esc(l.note || '') + '" placeholder="גוון, מידה מיוחדת, מה סוכם" style="width:100%;margin-top:3px"></label>' +
       (l.src ? '<p class="mute small cost" style="margin:6px 0 0">מקור המחיר: ' + esc(l.src) + '</p>' : '') + paHtml(l) +
+      (histOn ? '<p style="margin:4px 0 0"><button type="button" class="linkb" data-hist="1">היסטוריית השורה</button></p>' : '') +
       '<div class="row" style="margin-top:6px">' + (locked ? '' : '<label class="chk grow"><input type="checkbox" data-f="stock"' + (l.stock ? ' checked' : '') + '> יש במלאי, לא להזמין</label>') +
       '<button type="button" class="btn small" data-case-new="1">שינוי / פגום / החזרה</button>' + (locked ? '' : '<button type="button" class="btn small red" data-del="1">הסרה</button>') + '</div>' + caseHtml(l) + '</div>';
   return h + '</div>';
@@ -1137,7 +1356,7 @@ $('lines').addEventListener('input', function (e) {
   if (f === 'cat') { l.cat = e.target.value; draw(); touch(); return; }
   if (f === 'note') { if (e.target.value.trim()) l.note = e.target.value; else delete l.note; touch(); return; }
   if (f === 'dq') {
-    var v = Number(e.target.value) || 0, was = !!l.delivered_at;
+    var v = Number(e.target.value) || 0, was = !!l.delivered_at; delete dqSaid[l.lid];
     if (v > 0) l.delivered_qty = v; else delete l.delivered_qty;
     if (v > 0 && v >= (Number(l.qty) || 0)) { if (!was) l.delivered_at = new Date().toISOString(); } else delete l.delivered_at;
     touch(); return;
@@ -1184,6 +1403,7 @@ $('lines').addEventListener('click', function (e) {
   var l = deal.lines[Number(row.dataset.i)], nb = e.target.closest('[data-case-new]'), nc = e.target.closest('button[data-nc]'), mb = e.target.closest('[data-more]');
   var pb = e.target.closest('[data-pa-new],[data-pa-cancel],[data-pa-send],[data-pa-set],[data-pa-close]');
   if (pb) { paClick(pb, l, row); return; }
+  if (e.target.closest('[data-hist]')) { histShow(l.lid, l.desc); return; }
   if (mb) { openMore = openMore === l.lid ? null : l.lid; if (!openMore && caseOpen === l.lid) caseOpen = null; draw(); var m = $('lines').querySelector('[data-lid="' + l.lid + '"] [data-more]'); if (m) m.focus(); return; }
   if (nb) { caseOpen = l.lid; openMore = l.lid; draw(); var s1 = $('lines').querySelector('[data-lid="' + l.lid + '"] [data-nc=kind]'); if (s1) s1.focus(); return; }
   if (nc) {
@@ -1286,12 +1506,45 @@ function drawDlv() {
 }
 function loadPays() {
   if (!deal) return; var id = deal.id;
-  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,cancel_note,pay_pr_id,paid_at,by').eq('deal_id', id).order('at', { ascending: true }).then(function (r) {
+  sb.from('crm_takings').select('id,at,amount,method,payments,payer_name,doc_no,closed_at,cancelled_at,cancel_note,pay_pr_id,paid_at,by' + (missCols ? ',mark_miss,mark_miss_done_at,marked_at,goods_taken,goods_items' : '')).eq('deal_id', id).order('at', { ascending: true }).then(function (r) {
     if (!deal || deal.id !== id || r.error) return;
     takings = r.data || []; drawPays(); drawBar();
   });
 }
-var tkOpen = null;
+var tkOpen = null, missCols = false, missSeen = null;
+/* The order's history. The database writes it (crm_journal); this only asks and words it (histtext.js). It is
+   shown only where the database has the journal (crm_caps().journal), and it never fills in a past that was not kept. */
+var histOn = false, histLid = null, histDesc = '', histFor = null;
+function histShow(lid, desc) { histLid = lid || null; histDesc = desc || ''; var s = $('secHist'); s.open = true; histLoad(); s.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('secHist').querySelector('summary').focus({ preventScroll: true }); }
+function histLoad() {
+  if (!deal || !histOn) return; var id = deal.id, lid = histLid; histFor = id + ':' + (lid || '');
+  $('histBox').innerHTML = '<p class="mute">טוען…</p>';
+  sb.rpc('crm_deal_history', { p_deal: id, p_lid: lid }).then(function (r) {
+    if (!deal || histFor !== id + ':' + (lid || '')) return;
+    if (r.error || !r.data || !r.data.ok) { $('histBox').innerHTML = '<p class="err small">ההיסטוריה לא נטענה. <button type="button" class="linkb" data-hist-again="1">לנסות שוב</button></p>'; return; }
+    var d = r.data, rows = d.rows || [], H = window.ZisoHist, since = d.since ? H.time(d.since) : '';
+    $('histBox').innerHTML = (lid ? '<p class="hfilter"><span>רק השורה: <b>' + esc(histDesc) + '</b></span><button type="button" class="linkb" data-hist-all="1">להציג את כל ההזמנה</button></p>' : '') +
+      (rows.length ? '<ul class="hist">' + rows.map(function (x) { return H.row(x); }).join('') + '</ul>' : '<p class="mute">' + (lid ? 'לא נרשם שינוי בשורה הזו' : 'לא נרשם שינוי בהזמנה הזו') + (since ? ' מאז ' + since : '') + '.</p>') +
+      (d.older ? '<p class="hnote">ההזמנה נפתחה לפני שהתחיל יומן השינויים' + (since ? ' (' + since + ')' : '') + '. מה שקרה בה לפני כן לא נשמר, ולכן לא מוצג כאן.</p>' : '');
+    if (!lid) $('histSum').textContent = rows.length ? '· ' + rows.length + (rows.length === 1 ? ' שינוי' : ' שינויים') : '';
+  }, function () { $('histBox').innerHTML = '<p class="err small">ההיסטוריה לא נטענה. <button type="button" class="linkb" data-hist-again="1">לנסות שוב</button></p>'; });
+}
+$('secHist').addEventListener('toggle', function () { if ($('secHist').open) histLoad(); });
+$('histBox').addEventListener('click', function (e) { if (e.target.closest('[data-hist-all]')) { histLid = null; histLoad(); } else if (e.target.closest('[data-hist-again]')) histLoad(); });
+/* Goods that the till said left and that could not be written on a line of this order (the line is gone, a bad quantity).
+   It stays under the payment until someone checked what left, fixed the order, and wrote in a few words what was done. */
+function missHtml(t) {
+  /* the till saved the payment and the write on the lines never happened (no connection at that moment): nobody tries it
+     again alone; here a person can, and the database still writes it once only */
+  if (missCols && !t.marked_at && !t.mark_miss && t.goods_taken && Array.isArray(t.goods_items) && t.goods_items.some(function (g) { return g && g.lid; }) && Date.now() - new Date(t.at).getTime() > 10 * 60000 && new Date(t.at).getTime() >= Date.parse('2026-12-22T08:00:00Z'))
+    return '<div class="tkc" data-tk="' + t.id + '" data-miss="1"><p class="warn small" role="status" style="margin:0">בקופה נרשם שיצאה סחורה בתשלום הזה, וזה עוד לא נכתב על שורות ההזמנה.</p>' +
+      '<p class="err small" data-miss-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small" data-mark-now="1">לכתוב עכשיו על השורות</button></div></div>';
+  if (!Array.isArray(t.mark_miss) || !t.mark_miss.length || t.mark_miss_done_at) return '';
+  var what = t.mark_miss.map(function (g) { return esc(String(g.desc || g.name || 'פריט').slice(0, 40)) + ' × ' + esc(g.qty == null ? '?' : g.qty); }).join(', ');
+  return '<div class="tkc" data-tk="' + t.id + '" data-miss="1"><p class="warn small" role="status" style="margin:0">בקופה נרשם שיצא: ' + what + ', וזה לא נכתב על שורה בהזמנה. לבדוק מה יצא, לעדכן "נמסר" בשורה הנכונה, ולכתוב כאן מה נעשה.</p>' +
+    '<input data-miss-note="1" maxlength="200" placeholder="מה נעשה? למשל: עודכן נמסר באריח" aria-label="מה נעשה" style="margin-top:8px;width:100%">' +
+    '<p class="err small" data-miss-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small" data-miss-yes="1">טופל</button></div></div>';
+}
 function drawPays() {
   var live = takings.filter(function (t) { return !t.cancelled_at; }), off = takings.filter(function (t) { return t.cancelled_at; });
   $('payList').innerHTML = (live.length ? live.map(function (t) {
@@ -1302,14 +1555,35 @@ function drawPays() {
       (tkOpen === t.id ? '<div class="tkc" data-tk="' + t.id + '"><b>למה מבטלים את התשלום?</b><div class="opts"><button type="button" class="opt" data-tk-why="mistake" aria-pressed="false">נרשם בטעות</button><button type="button" class="opt" data-tk-why="returned" aria-pressed="false">הכסף הוחזר ללקוח</button></div>' +
         '<input data-tk-note="1" maxlength="200" placeholder="פרטים (לא חובה)" aria-label="פרטים" style="margin-top:8px">' +
         (t.closed_at ? '<p class="mute small" style="margin:6px 0 0">כבר יצאה קבלה ' + esc(t.doc_no || '') + '. הביטול כאן פותח למשרד משימה לבטל אותה בפריוריטי.</p>' : '') +
-        '<p class="err small" data-tk-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small red" data-tk-yes="1">ביטול התשלום</button><button type="button" class="btn small" data-tk-no="1">חזרה</button></div></div>' : '');
+        '<p class="err small" data-tk-err="1" role="alert" style="margin:6px 0 0"></p><div class="row" style="margin-top:8px"><button type="button" class="btn small red" data-tk-yes="1">ביטול התשלום</button><button type="button" class="btn small" data-tk-no="1">חזרה</button></div></div>' : '') + missHtml(t);
   }).join('') : '<p class="mute">עוד לא נרשם תשלום להזמנה הזו.</p>') +
     off.map(function (t) { return '<p class="off"><b class="num">' + money(t.amount) + '</b> ' + METHOD[t.method] + ' · בוטל ' + fmtTime(t.cancelled_at) + (t.cancel_note ? ' · ' + esc(t.cancel_note) : '') + '</p>'; }).join('');
-  var paid = paidSum(); $('paySum').textContent = paid > 0 ? '· שולם ' + money(paid) : '';
+  var paid = paidSum(), need = live.some(function (t) { return missHtml(t); });
+  $('paySum').textContent = (paid > 0 ? '· שולם ' + money(paid) : '') + (need ? ' · יש סחורה לבדוק' : '');
+  // goods that left and are not on a line must be seen: the payments open by themselves, once for this order
+  if (need && deal && missSeen !== deal.id) { missSeen = deal.id; $('secPay').open = true; }
 }
 $('payList').addEventListener('click', function (e) {
   var b = e.target.closest('button'), box = e.target.closest('[data-tk]'); if (!b || !box) return;
   var id = Number(box.dataset.tk);
+  if (b.dataset.markNow) {
+    var mErr = box.querySelector('[data-miss-err]'); b.disabled = true;
+    sb.rpc('crm_taking_mark_out', { p_taking: id }).then(function (r) {
+      if (r.error || !r.data) { b.disabled = false; mErr.textContent = 'לא נכתב. בדקו חיבור ונסו שוב'; return; }
+      loadPays(); if (r.data.ok && !dirty) openDeal(deal.id);   // the lines changed in the database: show them
+    }, function () { b.disabled = false; mErr.textContent = 'לא נכתב. בדקו חיבור ונסו שוב'; });
+    return;
+  }
+  if (b.dataset.missYes) {
+    var note = box.querySelector('[data-miss-note]').value.trim(), me_ = box.querySelector('[data-miss-err]');
+    if (note.length < 3) { me_.textContent = 'לכתוב בכמה מילים מה נעשה'; return; }
+    b.disabled = true;
+    sb.rpc('crm_taking_miss_close', { p_taking: id, p_note: note }).then(function (r) {
+      if (r.error || !r.data || !r.data.ok) { b.disabled = false; me_.textContent = (r.data && r.data.error) || 'לא נשמר. נסו שוב'; return; }
+      loadPays();
+    }, function () { b.disabled = false; me_.textContent = 'לא נשמר. נסו שוב'; });
+    return;
+  }
   if (b.dataset.tkAsk) { tkOpen = tkOpen === id ? null : id; drawPays(); var f = $('payList').querySelector('.tkc .opt'); if (f) f.focus(); return; }
   if (b.dataset.tkNo) { tkOpen = null; drawPays(); return; }
   if (b.dataset.tkWhy) { box.querySelectorAll('[data-tk-why]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); box.querySelector('[data-tk-err]').textContent = ''; return; }
@@ -1414,13 +1688,14 @@ function docHash(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h <
 function docSay(t, cls) { $('docMsg').textContent = t || ''; $('docMsg').className = cls || ''; }
 function docErr(e) {
   e = String(e || '');
+  if (/customer_id_required/.test(e)) return 'חשבונית מעל ₪5,900 צריכה ת.ז. או ח.פ. של הלקוח. מקלידים למטה פעם אחת, וזה נשמר בכרטיס.';
   if (/customer not found/i.test(e)) return 'הלקוח לא שמור בכרטיס לקוח. לוחצים "עריכת פרטים" ושומרים.';
   if (/not staff/.test(e)) return 'צריך להתחבר מחדש ל-CRM.';
   var m = /SUMIT [^:]+:\s*(.+)$/.exec(e);
   return 'הטיוטה לא נוצרה.' + (m && /[א-ת]/.test(m[1]) ? ' סאמיט: ' + m[1].slice(0, 200) : ' לנסות שוב בעוד רגע.');
 }
 function loadDocs() {
-  if (!deal) return; var id = deal.id;
+  if (!deal) return; var id = deal.id; $('docId').classList.add('hidden');
   docs = []; drawDocs(); docSay('');
   if (!deal.deal_no) return;
   sb.from('acc_sales_docs').select('id,our_ref,kind,is_draft,total,sumit_document_number,download_url,status,created_at').like('our_ref', 'deal:' + deal.deal_no + ':%').order('created_at', { ascending: false }).limit(20).then(function (r) {
@@ -1444,7 +1719,9 @@ $('docGo').addEventListener('click', function () {
   var err = !t9 || !(cust && cust.exists) ? 'קודם בוחרים לקוח מכרטיס לקוח ושומרים את הפרטים שלו ("עריכת פרטים").' : !lines.length ? 'אין מוצרים בהזמנה.'
     : lines.some(function (l) { return !(Number(l.sell) > 0); }) ? 'יש מוצר בלי מחיר. משלימים מחיר או מסירים את השורה.' : '';
   /* the customer's document carries the product's name only: no supplier code, cost or supplier name */
-  var items = lines.map(function (l) { return { name: ((l.desc || 'מוצר') + (l.size ? ' ' + l.size : '')).slice(0, 200), qty: Number(l.qty), unit_price: r2(Number(l.sell)) }; });
+  /* each line carries its key in the order (line_key = order number : line id). The ledger keeps it with the document, it
+     is never sent to SUMIT or printed; that is how "invoiced on this line" is known when goods leave */
+  var items = lines.map(function (l) { var it = { name: ((l.desc || 'מוצר') + (l.size ? ' ' + l.size : '')).slice(0, 200), qty: Number(l.qty), unit_price: r2(Number(l.sell)) }; if (deal.deal_no && l.lid) it.line_key = deal.deal_no + ':' + l.lid; return it; });
   var total = r2(items.reduce(function (s, i) { return s + i.qty * i.unit_price; }, 0)), pays = [];
   if (!err && kind === 'invoice_receipt') {
     pays = takings.filter(function (t) { return !t.cancelled_at && (t.method !== 'card_link' || t.paid_at); }).map(function (t) { return { method: PAY_TO[t.method] || 'other', amount: Number(t.amount), installments: Number(t.payments) || 1 }; });
@@ -1452,17 +1729,50 @@ $('docGo').addEventListener('click', function () {
     if (Math.abs(paid - total) > 0.01) err = 'חשבונית מס קבלה מכינים כשההזמנה שולמה במלואה. שולם ' + money(paid) + ' מתוך ' + money(total) + '. אפשר להכין חשבונית מס.';
   }
   if (err) { docSay(err, 'err'); return; }
+  /* Aviv 17.12.2026: a tax invoice above ₪5,000 before VAT carries the customer's ת.ז. / ח.פ., private customers too */
+  if (/^invoice/.test(kind) && zisoId.need(total) && !cust.vat_id) { docSay(docErr('customer_id_required'), 'err'); idAsk(); return; }
   /* the same content gives the same reference, so a second press returns the same draft; a changed order gives a new one */
-  var body = { action: 'create', kind: kind, our_ref: 'deal:' + deal.deal_no + ':' + kind + ':draft:' + docHash(JSON.stringify([t9, items, pays])), customer_tail9: t9, items: items, description: 'הזמנה ' + deal.deal_no };
+  var body = { action: 'create', kind: kind, our_ref: 'deal:' + deal.deal_no + ':' + kind + ':draft:' + docHash(JSON.stringify([t9, items.map(function (i) { return { name: i.name, qty: i.qty, unit_price: i.unit_price }; }), pays])), customer_tail9: t9, items: items, description: 'הזמנה ' + deal.deal_no };
   if (pays.length) body.payments = pays;
   docBusy = true; b.disabled = true; b.textContent = 'מכין…'; docSay('');
   flush().then(function () { return sb.auth.getSession(); }).then(function (x) {
     return fetch(DOC_FN, { method: 'POST', headers: { authorization: 'Bearer ' + x.data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }).then(function (r) { return r.json(); }).then(function (j) {
-    if (!j.ok) throw new Error(j.error || '');
-    if (deal && deal.id === id) { loadDocs(); docSay(j.existing ? 'כבר יש טיוטה זהה להזמנה הזו.' : 'הטיוטה מוכנה. היא לא מסמך חוקי ולא נשלחה ללקוח.', 'ok'); }
+    if (!j.ok) { if (j.code === 'customer_id_required' && deal && deal.id === id) idAsk(); throw new Error(j.code === 'customer_id_required' ? j.code : j.error || ''); }
+    if (deal && deal.id === id) {
+      loadDocs();
+      if (j.warning === 'customer_id_required') { docSay('הטיוטה מוכנה, אבל חסרה ת.ז. או ח.פ. של הלקוח. בלי זה לא תצא חשבונית אמיתית. מקלידים למטה.', 'err'); idAsk(); }
+      else docSay(j.existing ? 'כבר יש טיוטה זהה להזמנה הזו.' : 'הטיוטה מוכנה. היא לא מסמך חוקי ולא נשלחה ללקוח.', 'ok');
+    }
   }).catch(function (e) { docSay(docErr(e && e.message), 'err'); })
     .then(function () { docBusy = false; b.disabled = false; b.textContent = 'להכין טיוטה'; });
+});
+
+/* ת.ז. / ח.פ. asked right where it is needed: typed once, saved on the customer's card (crm_customers.vat_id), never shown back */
+function idAsk() {
+  $('docIdIn').value = ''; $('docIdErr').textContent = '';
+  Array.prototype.forEach.call($('docBiz').children, function (b) { b.setAttribute('aria-pressed', String(!!cust && cust.is_business != null && b.dataset.biz === String(cust.is_business))); });
+  $('docId').classList.remove('hidden'); setTimeout(function () { $('docIdIn').focus(); }, 50);
+}
+$('docBiz').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-biz]'); if (!b) return; var on = b.getAttribute('aria-pressed') !== 'true';
+  Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', String(on));
+});
+$('docIdIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('docIdGo').click(); } });
+$('docIdGo').addEventListener('click', function () {
+  var raw = $('docIdIn').value, t9 = deal && deal.customer_tail9, b = this, id = deal && deal.id;
+  if (!zisoId.ok(raw)) { $('docIdErr').textContent = zisoId.BAD; $('docIdIn').focus(); return; }
+  var biz = $('docBiz').querySelector('[aria-pressed=true]'), v = { vat_id: zisoId.clean(raw), updated_by: me.email };
+  if (biz) v.is_business = biz.dataset.biz === 'true';
+  b.disabled = true; $('docIdErr').textContent = '';
+  sb.from('crm_customers').update(v).eq('tail9', t9).then(function (r) {
+    b.disabled = false;
+    if (r.error) { $('docIdErr').textContent = 'לא נשמר. לנסות שוב.'; return; }
+    sb.rpc('crm_log', { p_action: 'customer_id_saved', p_tail9: t9 });
+    if (!deal || deal.id !== id) return;
+    cust.vat_id = v.vat_id; if ('is_business' in v) cust.is_business = v.is_business;
+    $('docIdIn').value = ''; $('docId').classList.add('hidden'); drawCu(); $('docGo').click();
+  }, function () { b.disabled = false; $('docIdErr').textContent = 'אין חיבור. לנסות שוב.'; });
 });
 
 /* ---------- the customer's page ---------- */
@@ -1493,15 +1803,43 @@ Object.keys(NOTE_CHIPS).forEach(function (id) {
   });
   $($(id).dataset.into).addEventListener('input', function () { clearTimeout(noteChips.t); noteChips.t = setTimeout(noteChips, 400); });
 });
-$('shMake').addEventListener('click', function () {
-  if (!deal.customer_tail9) { $('shErr').textContent = 'קודם בוחרים לקוח מכרטיס לקוח, עם טלפון.'; $('cuQ').focus(); return; }
+function makeToken() {
+  if (deal.share_token) return flush().then(function () { return deal.share_token; });
   var a = new Uint8Array(18); crypto.getRandomValues(a);
   var tok = btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_');
-  flush().then(function () { return sb.from('crm_deals').update({ share_token: tok, shared_at: new Date().toISOString(), shared_by: me.email }).eq('id', deal.id).is('share_token', null).select('share_token').maybeSingle(); }).then(function (r) {
-    if (r.error || !r.data) { $('shErr').textContent = 'לא הצליח ליצור קישור. נסו שוב.'; return; }
-    deal.share_token = r.data.share_token; drawShare();
+  return flush().then(function () { return sb.from('crm_deals').update({ share_token: tok, shared_at: new Date().toISOString(), shared_by: me.email }).eq('id', deal.id).is('share_token', null).select('share_token').maybeSingle(); }).then(function (r) {
+    if (r.error || !r.data) throw new Error('token');
+    deal.share_token = r.data.share_token; drawShare(); return deal.share_token;
   });
+}
+$('shMake').addEventListener('click', function () {
+  if (!deal.customer_tail9) { $('shErr').textContent = 'קודם בוחרים לקוח מכרטיס לקוח, עם טלפון.'; $('cuQ').focus(); return; }
+  makeToken().catch(function () { $('shErr').textContent = 'לא הצליח ליצור קישור. נסו שוב.'; });
 });
+/* ---------- the quote (Aviv 9.12.2026: "הצעת מחיר" everywhere; standing rule 28.11: never SKUs). The quote page reads the same
+   personal link as the customer's page, so making a quote opens the link when there is none yet. ---------- */
+var QT = 'https://www.zisoceramics.com/my/quote.html#';
+function qtGo(e, wa) {
+  e.preventDefault(); $('qtErr').textContent = '';
+  if (!deal.customer_tail9) { $('qtErr').textContent = 'קודם בוחרים לקוח עם טלפון.'; $('cuQ').focus(); return; }
+  if (!(deal.lines || []).length) { $('qtErr').textContent = 'קודם מוסיפים מוצרים להצעה.'; return; }
+  var w = window.open('', '_blank');   // opened inside the tap, so the phone does not block it
+  makeToken().then(function (tok) {
+    var url = QT + tok, first = String(deal.customer_name || '').trim().split(/\s+/)[0];
+    if (wa) {
+      var now = new Date().toISOString();
+      sb.from('crm_customers').update({ quote_at: now, quote_by: me.email }).eq('tail9', deal.customer_tail9).then(function () {});
+      /* the documents screen lists the quotes sent from here */
+      sb.from('crm_deals').update({ quote_at: now, quote_by: me.email }).eq('id', deal.id).then(function () {});
+    }
+    var to = wa ? 'https://wa.me/972' + deal.customer_tail9 + '?text=' + encodeURIComponent('שלום' + (first ? ' ' + first : '') + ', כאן זיסו קרמיקה. הצעת המחיר שלך מוכנה, עם הדמיה של החדר: ' + url + '\nבכניסה מקלידים את 4 הספרות האחרונות של הטלפון.') : url;
+    if (w) w.location.href = to; else location.href = to;
+  }).catch(function () { if (w) w.close(); $('qtErr').textContent = 'לא הצלחתי להכין את ההצעה. לנסות שוב.'; });
+}
+$('qtWa').addEventListener('click', function (e) { qtGo(e, true); });
+$('qtOpen').addEventListener('click', function (e) { qtGo(e, false); });
+/* a quote (documents.html "הצעת מחיר חדשה", order.html?quote=1) is an order that starts as a quote: the bar sends it */
+$('qtBar').addEventListener('click', function (e) { qtGo(e, true); });
 var shArm = 0;
 $('shOff2').addEventListener('click', function () {
   var b = $('shOff2');
@@ -1758,18 +2096,22 @@ sessionSure(4).then(function (r) {
   me.email = (session.user.email || '').toLowerCase();
   Promise.all([
     sb.from('sp_suppliers').select('id,name,order_email,order_wa_phone,order_contact,order_paused,price_by_ask').then(function (x) { (x.data || []).forEach(function (s) { suppliers[s.id] = s; }); }),
-    sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; })
+    sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; }),
+    /* can the database take a save that reads first? asked once; with no answer the page saves as it always did */
+    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); missCols = !!(x && !x.error && x.data && x.data.mark_out >= 2); histOn = !!(x && !x.error && x.data && x.data.journal >= 1 && window.ZisoHist); $('secHist').classList.toggle('hidden', !histOn); }, function () {})
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
-    if (id) openDeal(id);
-    /* order.html?new=1 (the "הזמנה חדשה" quick action on the home screen) opens a new order right away */
-    else if (/[?&]new=1/.test(location.search)) { showList(); history.replaceState(null, '', 'order.html'); $('newDeal').click(); }
+    var wantQ = /[?&]quote=1/.test(location.search), sp = new URLSearchParams(location.search);
+    if (sp.get('pre') === '1') { try { var pc0 = JSON.parse(sessionStorage.getItem('zisoPreCust') || 'null'); sessionStorage.removeItem('zisoPreCust'); if (pc0 && /^\d{9}$/.test(pc0.t9 || '')) preCust = pc0; } catch (e) {} }
+    if (id) { preCust = null; qmode = wantQ; openDeal(id); }
+    /* Enter the picker without allocating a deal number. */
+    else if (sp.get('new') === '1') { history.replaceState(null, '', 'order.html'); qmode = wantQ; $('newDeal').click(); }
     else showList();
   });
 });
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>

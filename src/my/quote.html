@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#25292c">
+<title>הצעת מחיר | זיסו קרמיקה</title>
+<meta property="og:title" content="הצעת מחיר מזיסו קרמיקה">
+<meta property="og:description" content="המוצרים שבחרתם, הכמויות והמחירים, עם הדמיה תלת ממדית של החדר.">
+<meta property="og:image" content="https://www.zisoceramics.com/img/logo.jpg">
+<link rel="icon" href="../img/logo.jpg">
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* A dark showroom wall up top, porcelain below. Brass marks only what you can act on. Each product advances along four tiles. */
+:root{--porcelain:#f3f2ef;--surface:#fff;--graphite:#22262a;--stone:#5f5d58;--grout:#dfdcd6;--brass:#8a6a35;--brass-ink:#fff;--brass-soft:#efe7da;
+  --wall:#25292c;--wall-ink:#f2efe8;--wall-mute:#c9c3b7;--gold:#cfae74;--ok:#2e7d4f;--ok-soft:#e3f1e8;--due:#a23b2a;--due-soft:#f8e6e1;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--porcelain:#15171a;--surface:#1d2024;--graphite:#ecebe7;--stone:#a8a49d;--grout:#30343a;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --wall:#0f1113;--ok:#8fc9a0;--ok-soft:#1c2c23;--due:#ec9183;--due-soft:#36201c;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--porcelain);color:var(--graphite);font:17px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wrap{max-width:720px;margin-inline:auto;padding-inline:18px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.num{font-variant-numeric:tabular-nums}
+
+.wall{background:var(--wall);color:var(--wall-ink);padding:calc(14px + env(safe-area-inset-top)) 0 34px}
+.mark{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mark b{font:400 1.5rem/1 var(--display);letter-spacing:.3em;direction:ltr}
+.mark span{font-size:.85rem;color:var(--wall-mute)}
+.hero{margin-top:30px}
+.hero .hi{color:var(--gold);font-weight:600;font-size:.95rem;margin:0 0 6px}
+.hero h1{font-size:clamp(2rem,8.4vw,3rem);line-height:1.1}
+.hero .sub{color:var(--wall-mute);margin:10px 0 0;max-width:46ch}
+
+main section{padding:30px 0 6px}
+main h2{font-size:1.75rem;line-height:1.15;margin-bottom:12px}
+.lead{color:var(--stone);margin:-6px 0 14px}
+.tile{background:var(--surface);border:1px solid var(--grout);border-radius:4px;padding:16px;margin-bottom:10px}
+.prod h3{font:600 1.05rem/1.35 var(--body)}
+.prod .ph{display:flex;gap:12px;align-items:flex-start}.prod .ph>div{flex:1;min-width:0}
+.prod .pimg{flex:none;width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--grout);border-radius:4px}
+.prod .meta{color:var(--stone);font-size:.93rem;margin-top:2px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.prodhd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}.prodhd h2{margin:0!important}
+.vatsw{display:inline-flex;border:1px solid var(--grout);border-radius:999px;padding:3px;background:var(--surface)}
+.vatsw button{font:600 .9rem var(--body);color:var(--stone);background:transparent;border:0;border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer}
+.vatsw button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink)}
+.prod .meta .unitp{font-size:.88rem}
+.sumrow.sm{padding-top:6px;font-weight:400;color:var(--stone)}
+.sumrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 2px 0;font-weight:600}
+.sumrow .big{font:400 1.7rem var(--display)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--grout)}
+.kv:last-child{border-bottom:0}
+.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:32px}
+.fine-print{color:var(--stone);font-size:.86rem;margin:8px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:3px;border:1px solid var(--grout);background:var(--surface);color:inherit;font:600 1rem var(--body);cursor:pointer;text-decoration:none}
+.btn.brass{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.55;cursor:default}
+.msg{margin:10px 0 0;font-weight:600}.msg.ok{color:var(--ok)}.msg.err{color:var(--due)}
+footer{margin-top:30px;padding:26px 0 calc(30px + env(safe-area-inset-bottom));border-top:1px solid var(--grout);color:var(--stone);font-size:.92rem}
+footer .acts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+footer .acts .btn{flex:1;min-width:150px}
+footer nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+
+.gate{min-height:100dvh;background:var(--wall);color:var(--wall-ink);display:grid;place-items:center;padding:24px}
+.gate .box{width:min(380px,100%);text-align:center}
+.gate b.z{font:400 1.6rem/1 var(--display);letter-spacing:.3em;direction:ltr;display:block;margin-bottom:34px}
+.gate h1{font-size:1.9rem;line-height:1.15}
+.gate p{color:var(--wall-mute);margin:10px 0 22px}
+.gate input{width:100%;min-height:62px;text-align:center;font:400 2rem var(--display);letter-spacing:.5em;direction:ltr;background:transparent;color:var(--wall-ink);border:1px solid rgba(255,255,255,.28);border-radius:3px;padding-inline-start:.5em}
+.gate .btn{margin-top:12px;background:var(--gold);border-color:var(--gold);color:#1a1610}
+.gate .msg{color:#f0a89b;min-height:1.6em}
+.demo{background:var(--gold);color:#1a1610;text-align:center;font-weight:600;font-size:.9rem;padding:6px 12px}
+.room3d{position:relative;padding:0;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#fbfaf7,#e7e3dc);border-color:var(--grout)}
+@media (prefers-color-scheme:dark){.room3d{background:radial-gradient(120% 90% at 70% 10%,#2a2d31,#141619)}}
+.room{height:clamp(300px,62vw,460px);touch-action:none;cursor:grab}.room:active{cursor:grabbing}
+.room canvas{display:block;outline:none}
+.cap{position:absolute;inset-inline:12px;bottom:12px;display:flex;align-items:center;gap:10px;justify-content:space-between;pointer-events:none}
+.cap span{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--grout);border-radius:999px;padding:7px 14px;font-size:.92rem;max-width:calc(100% - 60px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .25s}
+.cap span b{font-weight:700}
+.cap button{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--grout);background:var(--surface);color:var(--graphite);font-size:1.2rem;cursor:pointer;flex:none}
+.rkey{display:flex;gap:18px;flex-wrap:wrap;color:var(--stone);font-size:.9rem;margin:10px 2px 0}
+.rkey i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px;background:var(--brass)}
+.rkey i.way{background:transparent;border:1.5px dashed var(--gold)}
+.room-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--stone);font-size:.95rem}
+.prod.in3d{cursor:pointer}.prod.lit{outline:2px solid var(--gold);outline-offset:2px;transition:outline-color .3s}
+.notin{color:var(--stone);font-size:.86rem;margin:6px 2px 0}
+@media (prefers-reduced-motion:reduce){.course i{transition:none}.live::before{animation:none}}
+@media (min-width:760px){body{font-size:18px}.wall{padding-bottom:46px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cols .tile{margin:0}}
+
+/* ---------- the quote (Aviv 9.12.2026): descriptions, quantities and prices only, never SKUs; prints as a clean A4 ---------- */
+.qmeta{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;color:var(--wall-mute);font-size:.95rem}
+.qmeta b{color:var(--wall-ink);font-weight:600}
+.qt{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--grout);border-radius:4px;overflow:hidden}
+.qt th,.qt td{padding:12px 12px;text-align:start;vertical-align:top;border-bottom:1px solid var(--grout)}
+.qt th{font-size:.85rem;font-weight:600;color:var(--stone);background:color-mix(in srgb,var(--grout) 35%,transparent)}
+.qt td.n,.qt th.n{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.qt tr:last-child td{border-bottom:0}
+.qt .d{font-weight:600}.qt .s{display:block;color:var(--stone);font-size:.9rem;font-weight:400}
+.qt .pimg{float:inline-start;width:52px;height:52px;object-fit:contain;background:#fff;border:1px solid var(--grout);border-radius:4px;margin-inline-end:10px}
+@media (max-width:560px){.qt thead{display:none}.qt,.qt tbody,.qt tr,.qt td{display:block;width:100%}.qt tr{padding:12px;border-bottom:1px solid var(--grout)}.qt td{border:0;padding:2px 0}.qt td.n{text-align:start}.qt td.u::before{content:"מחיר ליחידה: ";color:var(--stone)}.qt td.t{font-weight:700;margin-top:4px}.qt td.q::before{content:"כמות: ";color:var(--stone)}.qt td.q,.qt td.u{display:inline-block;width:auto;margin-inline-end:16px}}
+.terms{margin:14px 0 0;padding:0 18px;color:var(--stone);font-size:.92rem}.terms li{margin:4px 0}
+.acts2{display:grid;gap:10px;margin-top:6px}
+@media (min-width:560px){.acts2{grid-template-columns:1fr 1fr}}
+.okbox{background:var(--ok-soft);border-color:transparent;color:var(--ok);font-weight:600}
+.rise{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff;color:#111;font-size:12pt}
+  .wall{background:#fff;color:#111;padding:0 0 8mm;border-bottom:2px solid #111}
+  .mark span,.hero .sub,.qmeta{color:#333}.qmeta b{color:#111}.hero .hi{color:#8a6a35}
+  #sec3d,.acts2,footer .acts,.vatsw,.noprint,#closeMe{display:none!important}
+  .tile,.qt{border-color:#bbb}.qt th{background:#f2f2f2;color:#333}
+  main section{padding:6mm 0 0}
+  .qt{break-inside:auto}.qt tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="gate" class="gate hidden">
+  <form class="box" id="pinForm" novalidate>
+    <b class="z" aria-hidden="true">ZISO</b>
+    <h1>הצעת המחיר שלכם מחכה כאן</h1>
+    <p>כדי לשמור על הפרטיות שלכם: 4 הספרות האחרונות של הטלפון שנתתם לנו.</p>
+    <p class="fine-print" style="opacity:.8">הדף אישי ומיועד רק לכם. <a href="../privacy.html" style="color:inherit">פרטיות</a></p>
+    <label class="sr" for="pin">4 הספרות האחרונות של הטלפון</label>
+    <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-describedby="gMsg">
+    <button class="btn wide" id="pinGo">כניסה</button>
+    <p class="msg" id="gMsg" role="alert"></p>
+  </form>
+</div>
+
+<div id="page" class="hidden">
+  <div class="demo hidden" id="demoBar">הצעה לדוגמה. הפרטים כאן אינם של לקוח אמיתי.</div>
+  <header class="wall"><div class="wrap">
+    <div class="mark"><b aria-label="זיסו קרמיקה">ZISO</b><span>זיסו קרמיקה בע״מ · ח.פ. 517079661</span></div>
+    <div class="hero">
+      <p class="hi" id="hi"></p>
+      <h1>הצעת מחיר</h1>
+      <div class="qmeta"><span>מספר <b class="ltr" id="qNo"></b></span><span>תאריך <b id="qDate"></b></span><span>בתוקף עד <b id="qUntil"></b></span></div>
+    </div>
+  </div></header>
+
+  <main class="wrap">
+    <section aria-labelledby="h3d" id="sec3d" class="rise">
+      <h2 id="h3d">ככה זה ייראה אצלכם</h2>
+      <p class="lead">הדמיה שנבנית מהמוצרים בהצעה. מסובבים באצבע, ולחיצה על מוצר מציגה מה הוא.</p>
+      <div class="tile room3d"><div id="room" class="room" role="img" aria-label="הדמיה תלת ממדית של החדר עם המוצרים שבהצעה"><div class="room-load" id="roomLoad">בונה את ההדמיה...</div></div>
+        <div class="cap"><span id="cap">לחצו על מוצר בהדמיה</span><button type="button" id="roomHome" aria-label="חזרה לזווית ההתחלה">↺</button></div></div>
+      <p class="notin" id="notIn"></p>
+      <p class="fine-print">הדמיה להמחשה בלבד. הגוונים, המידות והמיקום בחדר משוערים לפי תיאור המוצרים, ואינם חלק מההצעה.</p>
+    </section>
+
+    <section aria-labelledby="hProd" class="rise">
+      <div class="prodhd"><h2 id="hProd">המוצרים בהצעה</h2>
+        <div class="vatsw" role="group" aria-label="הצגת המחירים"><button type="button" data-vat="1" aria-pressed="true">כולל מע"מ</button><button type="button" data-vat="0" aria-pressed="false">לפני מע"מ</button></div></div>
+      <table class="qt"><thead><tr><th>מוצר</th><th class="n">כמות</th><th class="n">מחיר ליחידה</th><th class="n">סה"כ</th></tr></thead><tbody id="rows"></tbody></table>
+      <div id="exVat" class="hidden"><div class="sumrow sm"><span>סה"כ לפני מע"מ</span><span class="num" id="totEx"></span></div><div class="sumrow sm"><span>מע"מ 18%</span><span class="num" id="totVat"></span></div></div>
+      <div class="sumrow"><span>סה"כ להצעה, כולל מע"מ</span><span class="big num" id="total"></span></div>
+      <ul class="terms">
+        <li id="tValid"></li>
+        <li id="tDest"></li>
+        <li>המחירים כוללים מע"מ כחוק, אלא אם צוין אחרת. מוצר שמחירו משוער מסומן, והמחיר הסופי שלו יאושר לפני ההזמנה.</li>
+        <li><a href="../terms.html">תנאים, ביטולים והחזרות</a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="hNext" class="rise noprint">
+      <h2 id="hNext">מה הלאה?</h2>
+      <div class="acts2">
+        <button type="button" class="btn brass wide" id="yes">מאשרים את ההצעה</button>
+        <button type="button" class="btn wide" id="print">להדפיס או לשמור כ-PDF</button>
+      </div>
+      <p class="msg" id="yesMsg" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer><div class="wrap">
+    <div class="acts"><a class="btn" href="https://wa.me/972504770040" target="_blank" rel="noopener noreferrer">שאלה בוואטסאפ</a><a class="btn" href="tel:0504770040">חיוג 050-4770040</a></div>
+    <div>זיסו קרמיקה, עוצמה 5, טירת כרמל. א׳ עד ה׳ 08:00 עד 18:00, ו׳ 08:00 עד 13:30. info@zisoceramics.com</div>
+    <nav aria-label="מידע משפטי"><a href="../accessibility.html">הצהרת נגישות</a><a href="../privacy.html">פרטיות</a><a href="../terms.html">תנאים</a></nav>
+  </div></footer>
+</div>
+
+<div id="dead" class="gate hidden"><div class="box"><b class="z" aria-hidden="true">ZISO</b><h1 id="deadT">הקישור לא בתוקף</h1><p id="deadP">בקשו מאיתנו קישור חדש ונשלח מיד.</p>
+  <a class="btn wide" href="https://wa.me/972504770040" style="background:var(--gold);border-color:var(--gold);color:#1a1610">וואטסאפ לזיסו קרמיקה</a></div></div>
+
+<script>
+(function () {
+'use strict';
+var SB = 'https://ppnjosyraosrdephsksu.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var token = decodeURIComponent((location.hash || '').replace(/^#/, '')), demo = token === 'demo', pin = '', data = null;
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var VAT = 1.18, withVat = true; try { withVat = localStorage.getItem('ziso-my-vat') !== '0'; } catch (e) { }
+var px = function (n) { return withVat ? Number(n) || 0 : (Number(n) || 0) / VAT; };
+var nis = function (n) { return '₪' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('he-IL', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
+var dayL = function (d) { return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' }); };
+var VALID_DAYS = 14;
+/* standing rule 28.11.2026: a quote never shows SKUs. Supplier codes typed into a description (509904, K402, RF-123) are left out;
+   sizes and measures (60/120, 8 ממ, 1.30) stay. */
+function noSku(t) {
+  return String(t || '').split(/\s+/).filter(function (w) {
+    return !/^\(?[A-Za-z]{0,4}-?\d{5,}[A-Za-z]?\)?$/.test(w) && !/^\(?[A-Za-z]+-?\d+[A-Za-z0-9-]*\)?$/.test(w) && !/^\(?\d+[A-Za-z]+\d*\)?$/.test(w);
+  }).join(' ').replace(/\s+([,.])/g, '$1').trim();
+}
+var store = { get: function () { try { return localStorage.getItem('ziso-my-' + token.slice(0, 10)) || ''; } catch (e) { return ''; } }, set: function (v) { try { v ? localStorage.setItem('ziso-my-' + token.slice(0, 10), v) : localStorage.removeItem('ziso-my-' + token.slice(0, 10)); } catch (e) { } } };
+function show(id) { ['gate', 'page', 'dead'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function rpc(fn, body) {
+  return fetch(SB + fn, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.ok ? r.json() : { ok: false, error: 'net' }; }, function () { return { ok: false, error: 'net' }; });
+}
+document.querySelectorAll('[data-vat]').forEach(function (b) {
+  b.setAttribute('aria-pressed', String((b.dataset.vat === '1') === withVat));
+  b.addEventListener('click', function () {
+    withVat = b.dataset.vat === '1'; try { localStorage.setItem('ziso-my-vat', withVat ? '1' : '0'); } catch (e) { }
+    document.querySelectorAll('[data-vat]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); if (data) draw(data);
+  });
+});
+
+function sample() {
+  return { ok: true, deal: { no: 'D0042', name: 'דנה כהן', status: 'open', total: 12852, deliver_to: 'customer', address: 'הגפן 12, חיפה' },
+    lines: [
+      { desc: 'אריח פורצלן אפור מט 509904', size: '60/120', unit: 'מ"ר', qty: 42, sell: 189 },
+      { desc: 'ארון אמבטיה תלוי אגוז K402', size: '80 ס"מ', unit: 'יח\'', qty: 1, sell: 3290 },
+      { desc: 'סוללה סמויה 3 דרך שחור מט', unit: 'יח\'', qty: 1, sell: 1840 },
+      { desc: 'מראה עגולה מוארת', size: '80 ס"מ', unit: 'יח\'', qty: 1, sell: 890 },
+      { desc: 'אסלה תלויה ללא שפה', unit: 'יח\'', qty: 1, sell: 1192, est: true },
+      { desc: 'דבק לבן C2TE, שק 25 ק"ג', unit: 'יח\'', qty: 12, sell: 0 } ] };
+}
+
+var shown3d = [], pics = {};
+function draw(j) {
+  data = j; var d = j.deal, L = j.lines || [];
+  var first = String(d.name || '').trim().split(/\s+/)[0];
+  $('hi').textContent = first ? 'עבור ' + d.name : '';
+  $('qNo').textContent = d.no || '';
+  var today = new Date(), until = new Date(Date.now() + VALID_DAYS * 864e5);
+  $('qDate').textContent = dayL(today); $('qUntil').textContent = dayL(until);
+  $('rows').innerHTML = L.map(function (l, i) {
+    var q = Number(l.qty) || 0, u = Number(l.sell) || 0;
+    return '<tr data-li="' + i + '"><td>' + (pics[i] ? '<img class="pimg" alt="" loading="lazy" src="' + esc(pics[i]) + '">' : '') + '<span class="d">' + esc(noSku(l.desc)) + '</span>' +
+      (l.size ? '<span class="s"><bdi>' + esc(l.size) + '</bdi></span>' : '') + (l.est ? '<span class="s">מחיר משוער</span>' : '') + '</td>' +
+      '<td class="n q">' + q.toLocaleString('he-IL') + (l.unit ? ' ' + esc(l.unit) : '') + '</td>' +
+      '<td class="n u">' + (u ? nis(px(u)) : 'כלול') + '</td><td class="n t">' + (u ? nis(px(u * q)) : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="4">עוד אין מוצרים בהצעה.</td></tr>';
+  $('total').textContent = nis(d.total);
+  $('exVat').classList.toggle('hidden', withVat || !Number(d.total)); $('totEx').textContent = nis(Number(d.total) / VAT); $('totVat').textContent = nis(Number(d.total) - Number(d.total) / VAT);
+  $('tValid').textContent = 'ההצעה בתוקף ' + VALID_DAYS + ' יום, עד ' + dayL(until) + ', בכפוף למלאי אצל הספקים.';
+  $('tDest').textContent = d.deliver_to === 'customer' ? 'אספקה לכתובת: ' + (d.address || 'נתאם איתכם') + '.' : 'איסוף מאולם התצוגה בטירת כרמל, או אספקה בתיאום.';
+  document.title = 'הצעת מחיר ' + (d.no || '') + ' | זיסו קרמיקה';
+  show('page'); room(L);
+}
+
+/* the 3D room: every product of a quote is shown solid (nothing is on its way yet) */
+var R3D_SRC = 'room3d.js?v=0812', room3d = null, r3State = 0, r3Lines = null;
+var LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'];
+function loadJs(u) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function room(L) {
+  r3Lines = L.map(function (l) { return Object.assign({}, l, { desc: noSku(l.desc), stage: 'ready' }); });
+  if (room3d) { room3d.update(r3Lines); return; }
+  if (r3State) return; r3State = 1;
+  var go = function () {
+    (window.THREE ? Promise.resolve() : loadJs(LIBS[0])).then(function () { return window.THREE.OrbitControls ? 0 : loadJs(LIBS[1]); }).then(function () { return window.ZisoRoom3D ? 0 : loadJs(R3D_SRC); }).then(function () {
+      $('roomLoad').remove();
+      room3d = ZisoRoom3D.mount($('room'), r3Lines, {
+        onShown: function (s) {
+          shown3d = s;
+          var out = (r3Lines || []).filter(function (l, i) { return s.indexOf(i) < 0; }).map(function (l) { return l.desc; });
+          $('notIn').textContent = out.length ? 'לא מופיעים בהדמיה: ' + out.join(', ') + '.' : '';
+        },
+        onPick: function (i) { var l = i == null ? null : (r3Lines || [])[i]; $('cap').innerHTML = l ? '<b>' + esc(l.desc) + '</b>' : 'לחצו על מוצר בהדמיה'; } });
+      if (!room3d) $('sec3d').classList.add('hidden');
+    }).catch(function () { $('sec3d').classList.add('hidden'); });
+  };
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }) : null;
+  io ? io.observe($('sec3d')) : go();
+}
+$('roomHome').addEventListener('click', function () { if (room3d) room3d.home(); });
+
+function load(first) {
+  if (demo) { $('demoBar').classList.remove('hidden'); draw(sample()); return; }
+  rpc('crm_my', { p_token: token, p_pin: pin || null }).then(function (j) {
+    if (j.ok) { store.set(pin); draw(j); getPics(); return; }
+    if (j.error === 'net') { if (first && !data) { $('deadT').textContent = 'אין חיבור כרגע'; $('deadP').textContent = 'בדקו את האינטרנט ונסו שוב בעוד רגע.'; show('dead'); } return; }
+    if (j.error === 'not_found') { show('dead'); return; }
+    store.set('');
+    $('gMsg').textContent = j.error === 'locked' ? 'יותר מדי ניסיונות. אפשר לנסות שוב בעוד רבע שעה.' : j.error === 'pin_wrong' ? 'הספרות לא תואמות. נשארו ' + (j.tries_left || 0) + ' ניסיונות.' : '';
+    $('pinGo').disabled = j.error === 'locked'; $('pin').value = ''; pin = ''; show('gate'); $('pin').focus();
+  });
+}
+var PIC_FN = 'https://ppnjosyraosrdephsksu.supabase.co/functions/v1/crm-my-pics';
+function getPics() {
+  if (demo) return;
+  fetch(PIC_FN, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY }, body: JSON.stringify({ token: token, pin: pin }) })
+    .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok || !(j.pics || []).length) return; pics = {}; j.pics.forEach(function (p) { pics[p.i] = p.url; }); if (data) draw(data); }, function () { });
+}
+$('pinForm').addEventListener('submit', function (e) {
+  e.preventDefault(); var v = $('pin').value.replace(/\D/g, '');
+  if (v.length !== 4) { $('gMsg').textContent = 'צריך 4 ספרות.'; return; }
+  pin = v; $('gMsg').textContent = ''; load(true);
+});
+$('print').addEventListener('click', function () { window.print(); });
+/* approving sends one line to the team (a task on the order); nothing is charged here */
+$('yes').addEventListener('click', function () {
+  var b = $('yes'), m = $('yesMsg');
+  if (demo) { m.className = 'msg ok'; m.textContent = 'בהצעה אמיתית האישור מגיע מיד לצוות.'; return; }
+  b.disabled = true; b.textContent = 'שולח...';
+  rpc('crm_my_note', { p_token: token, p_pin: pin, p_kind: 'question', p_text: 'מאשרים את הצעת המחיר ' + (data && data.deal.no || '') + '. נשמח שתחזרו אלינו להמשך.' }).then(function (j) {
+    if (j.ok) { b.textContent = '✓ ההצעה אושרה'; m.className = 'msg ok'; m.textContent = 'תודה! הצוות קיבל את האישור ויחזור אליכם לתיאום התשלום וההזמנה.'; return; }
+    b.disabled = false; b.textContent = 'מאשרים את ההצעה'; m.className = 'msg err'; m.textContent = 'האישור לא נשלח. נסו שוב, או כתבו לנו בוואטסאפ.';
+  });
+});
+
+if (!token) show('dead');
+else if (demo) load(true);
+else { pin = store.get(); load(true); }
+})();
+</script>
+</body>
+</html>

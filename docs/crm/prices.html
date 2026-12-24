@@ -200,7 +200,7 @@ ul.pick{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);bo
 (function () {
 'use strict';
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
-var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } });
+var sb = supabase.createClient(SB_URL, 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV', { auth: { persistSession: true, autoRefreshToken: true } , global: { headers: { 'X-Client-Info': 'ziso-crm/prices' } } });
 var FN = SB_URL + '/functions/v1/supplier-upload';
 var LINK = location.origin + '/supplier/?t=';
 var $ = function (id) { return document.getElementById(id); };
@@ -769,7 +769,7 @@ function drawTpl(j) {
   box.innerHTML = html; box.classList.toggle('hidden', !html);
 }
 function checkTpl() {
-  if (tplChecked || !session || (session.user || {}).email !== 'avivziso70@gmail.com') return;
+  if (tplChecked || !session || ['avivziso70@gmail.com', 'avivziso@zisoceramics.com'].indexOf(String((session.user || {}).email || '').toLowerCase()) < 0) return;
   if (!Object.keys(suppliers).some(function (k) { return isWa(suppliers[k]); })) return;
   tplChecked = true; tplCall(false).then(drawTpl, function () { tplChecked = false; });
 }
@@ -798,6 +798,6 @@ sessionSure(4).then(function (r) {
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>

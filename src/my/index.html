@@ -310,11 +310,12 @@ function draw(j) {
   if (!payOpen) $('payBox').innerHTML = pay.map(function (p, i) { return '<div class="tile"><div class="kv" style="border:0;padding-top:0"><span>' + esc(p.what || 'תשלום') + '</span><b class="num">' + nis(p.amount) + '</b></div>' + (p.token && window.ZisoPay ? '<button type="button" class="btn brass wide" data-pay="' + i + '">לתשלום מאובטח ' + nis(p.amount) + '</button>' : '<a class="btn brass wide" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">לתשלום מאובטח ' + nis(p.amount) + '</a>') + '</div>'; }).join('');
   $('bal').classList.toggle('hidden', !m.known);
   if (m.known) {
-    var b = Math.abs(m.balance) < 10 ? 0 : Number(m.balance);
+    // money we already received that the documents do not show yet comes off the balance, so nobody sees a debt they paid
+    var pend = Math.max(0, Number(m.pending) || 0), raw = Number(m.balance) - pend, b = Math.abs(raw) < 10 ? 0 : raw;
     $('bal').className = 'tile bal ' + (b > 0 ? 'due' : 'fine');
     $('balLab').textContent = b > 0 ? 'יתרה לתשלום' : b < 0 ? 'שולם מראש, לזכותכם' : 'החשבון מאוזן';
     $('balSum').textContent = b ? nis(Math.abs(b)) : 'אין יתרה פתוחה';
-    $('balAs').textContent = 'לפי חשבוניות וקבלות שהופקו' + (m.as_of ? ', נכון ל-' + new Date(m.as_of).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') + '. תשלום שנעשה עכשיו יופיע אחרי העדכון הבא.';
+    $('balAs').textContent = 'לפי חשבוניות וקבלות שהופקו' + (m.as_of ? ', נכון ל-' + new Date(m.as_of).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') + (pend ? '. היתרה כבר אחרי ' + nis(pend) + ' שהתקבלו אצלנו, והמסמך עליהם בדרך.' : '. תשלום שנעשה עכשיו יופיע אחרי העדכון הבא.');
   }
   $('paidBox').innerHTML = paid.length ? '<div class="tile">' + paid.map(function (p) { return '<div class="kv"><span>✓ שולם · ' + esc(p.what || '') + ' <span class="d">' + dayS(p.at) + '</span></span><b class="num">' + nis(p.amount) + '</b></div>'; }).join('') + '</div>' : '';
   var docs = function (t, a) { return a && a.length ? '<details><summary>' + t + ' (' + a.length + ')</summary><ul class="docs">' + a.map(function (x) { return '<li><span><span class="ltr">' + esc(x.doc) + '</span> <span class="d">· ' + dayS(x.date) + (x.method ? ' · ' + esc(x.method) : '') + '</span></span><span class="dr"><b class="num">' + nis(x.amount) + '</b>' + (/^ON/.test(x.doc) ? '' : '<button type="button" class="pdf" data-doc="' + esc(x.doc) + '"' + (pdfSt[x.doc] ? ' disabled' : '') + '>' + (pdfSt[x.doc] || 'PDF ↓') + '</button>') + '</span></li>'; }).join('') + '</ul></details>' : ''; };

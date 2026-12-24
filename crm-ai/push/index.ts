@@ -3,9 +3,12 @@
 //                       { action: "subscribe", sub: PushSubscriptionJSON } / { action: "unsubscribe", endpoint } / { action: "test" }
 // Database trigger on wa_messages (header x-hook-token = crm_push_keys.hook_token): { action: "notify", phone, name, type, text }
 //   Optional on notify: "to" (a staff email: only that person's devices get it, used by the system health alerts for the owner)
-//   and "url" (the screen the alert opens).
+//   and "url" (the screen the alert opens). "for" = the name of the person who handles it, when they have no device of their own.
+//   "quiet": true (every incoming WhatsApp, Aviv 24.12.2026: too many alerts) = no alert, only the visit check below.
+//   Who gets what is decided in the database: crm_alert_who (crm-ai/crm_alerts_focus.sql).
 //   When the customer's text sounds like a showroom visit ("אגיע מחר ב-17:00"), Claude reads the last messages and,
-//   if a day and hour are set, the visit is saved in crm_visits and every device gets "נקבעה פגישה באולם".
+//   if a day and hour are set, the visit is saved in crm_visits and the person who handles meetings gets "נקבעה פגישה באולם".
+//   Until a person confirms it the alert says "מחכה לאישור" (crm-ai/crm_meeting_confirm.sql, 23.12.2026).
 // pg_cron every 5 min (same header): { action: "remind_due" } -> one alert per visit that starts within the hour.
 // The VAPID private key lives only in crm_push_keys (no RLS policies, service role only); nothing is logged.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -35,12 +38,15 @@ async function keys() {
   return again!;
 }
 
-async function sendAll(payload: Record<string, unknown>, email?: string) {
+async function sendAll(payload: Record<string, unknown>, email?: string, everywhere = false) {
   const k = await keys();
   webpush.setVapidDetails("mailto:info@zisoceramics.com", k.public_key, k.private_key);
-  let q = admin.from("crm_push_subs").select("endpoint, p256dh, auth");
+  let q = admin.from("crm_push_subs").select("endpoint, p256dh, auth, ua");
   if (email) q = q.ilike("staff_email", email);
-  const { data: subs } = await q;
+  const { data: all } = await q;
+  // one person = one buzz: when they have a phone registered, their computers stay quiet
+  const phones = email && !everywhere ? (all || []).filter((s) => /Android|iPhone|iPad/.test(s.ua || "")) : [];
+  const subs = phones.length ? phones : all;
   let ok = 0;
   await Promise.all((subs || []).map(async (s) => {
     try {
@@ -56,8 +62,13 @@ async function sendAll(payload: Record<string, unknown>, email?: string) {
 }
 
 /* ---------- showroom visits ---------- */
+// to the one person who handles meetings (or whoever has a device, and then it says who it is for)
+async function sendVisit(payload: Record<string, unknown>) {
+  const { data: w } = await admin.rpc("crm_alert_body", { p_kind: "meeting" });
+  return await sendAll({ ...payload, body: payload.body + (w?.for ? " · לטיפול: " + w.for : "") }, w?.to || undefined);
+}
 const TZ = "Asia/Jerusalem";
-const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const VISIT_RE = /(אגיע|נגיע|אבוא|נבוא|מגיע|מגיעה|מגיעים|להגיע|לבוא|אקפוץ|נקפוץ|לקפוץ|קופץ|קופצת|קופצים|נקבע|לקבוע|פגישה|נפגש|ניפגש|נתראה|באולם|לאולם|לחנות|אצלכם|לבטל|מבטל|\d{1,2}:\d{2}|בשעה)/;
 const local = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleString("he-IL", { timeZone: TZ, ...o });
 const when = (d: Date) => local(d, { weekday: "short", day: "numeric", month: "numeric" }) + " בשעה " + local(d, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -96,9 +107,10 @@ async function detectVisit(phone: string, name: string) {
   let out: { visit?: boolean; at?: string | null; cancel?: boolean; note?: string } = {};
   try {
     const res = await new Anthropic().messages.create({
-      model: MODEL, max_tokens: 200, system: VISIT_SYSTEM, output_config: { effort: "low" },
+      model: MODEL, max_tokens: 4000, system: VISIT_SYSTEM, output_config: { effort: "low" },
       messages: [{ role: "user", content: `עכשיו: ${nowLocal()}\n\nהשיחה (מהישנה לחדשה):\n${convo}\n\nהחזר/י JSON.` }],
     } as any);
+    if (res.stop_reason !== "end_turn") { console.error("detectVisit stopped:", res.stop_reason); return; }
     const txt = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
     out = JSON.parse((txt.match(/\{[\s\S]*\}/) || ["{}"])[0]);
   } catch (_) { return; }
@@ -109,7 +121,7 @@ async function detectVisit(phone: string, name: string) {
   if (out.cancel && cur) {
     const { error } = await admin.from("crm_visits").update({ cancelled_at: new Date().toISOString(), cancelled_by: "auto" }).eq("id", cur.id);
     if (error) return;
-    await sendAll({ title: "❌ פגישה באולם בוטלה", body: `${who} (היה ${when(new Date(cur.at))})`, tag: "visit-" + tail9, url: "./#card/" + tail9 });
+    await sendVisit({ title: "❌ פגישה באולם בוטלה", body: `${who} (היה ${when(new Date(cur.at))})`, tag: "visit-" + tail9, url: "./#card/" + tail9 });
     return;
   }
   if (!out.visit || !out.at) return;
@@ -120,7 +132,12 @@ async function detectVisit(phone: string, name: string) {
   const { error } = cur ? await admin.from("crm_visits").update(row).eq("id", cur.id)
     : await admin.from("crm_visits").insert({ ...row, tail9, phone, name: name || null, by: "auto" });
   if (error) return;
-  await sendAll({ title: cur ? "📅 פגישה באולם עודכנה" : "📅 נקבעה פגישה באולם", body: `${who} · ${when(at)}${row.note ? " · " + row.note : ""}`, tag: "visit-" + tail9, url: "./#card/" + tail9 });
+  // Understood from the chat is not confirmed: while the request is open, or when no person has written to the customer, the
+  // alert says that it waits for us. A new request was already announced by the database (crm_meeting_put).
+  const { data: open } = await admin.from("crm_meeting_requests").select("id").eq("tail9", tail9).is("closed_at", null).limit(1);
+  const waits = !!(open || []).length || !rows.some((m) => m.dir === "out" && (m.source === "phone-app" || m.source === "crm"));
+  if (waits && !cur && (open || []).length) return;
+  await sendVisit({ title: waits ? (cur ? "📅 הלקוח שינה שעה, מחכה לאישור" : "📅 בקשה לפגישה, מחכה לאישור") : cur ? "📅 פגישה באולם עודכנה" : "📅 נקבעה פגישה באולם", body: `${who} · ${when(at)}${row.note ? " · " + row.note : ""}`, tag: "visit-" + tail9, url: "./#card/" + tail9 });
 }
 
 async function remindDue() {
@@ -130,7 +147,7 @@ async function remindDue() {
     .select("id,tail9,phone,name,at,note");
   let sent = 0;
   for (const v of due || []) {
-    const r = await sendAll({ title: "⏰ בעוד שעה: פגישה באולם", body: `${v.name || v.phone || v.tail9} מגיע/ה ב-${hhmm(new Date(v.at))}${v.note ? " · " + v.note : ""}`, tag: "visit-" + v.id, renotify: true, url: "./#card/" + v.tail9 });
+    const r = await sendVisit({ title: "⏰ בעוד שעה: פגישה באולם", body: `${v.name || v.phone || v.tail9} מגיע/ה ב-${hhmm(new Date(v.at))}${v.note ? " · " + v.note : ""}`, tag: "visit-" + v.id, renotify: true, url: "./#card/" + v.tail9 });
     sent += r.sent;
   }
   return { visits: (due || []).length, sent };
@@ -151,7 +168,8 @@ Deno.serve(async (req: Request) => {
     const text = String(body.text || "").trim() || media[String(body.type)] || "הודעה חדשה";
     const to = String(body.to || "").trim().toLowerCase() || undefined;
     const url = /^\.\/[\w.#/?=&%-]*$/.test(String(body.url || "")) ? String(body.url) : "./#chat/" + encodeURIComponent(phone);
-    const r = await sendAll({ title: who, body: text.slice(0, 120), tag: "wa-" + phone, renotify: true, url }, to);
+    const r = body.quiet ? { sent: 0, devices: 0 }
+      : await sendAll({ title: who, body: text.slice(0, 120) + (body.for ? " · לטיפול: " + String(body.for).slice(0, 30) : ""), tag: "wa-" + phone, renotify: true, url }, to);
     if (!to && String(body.type) === "text" && VISIT_RE.test(text) && /^0\d{8,9}$/.test(phone)) await detectVisit(phone, String(body.name || "").trim()).catch(() => {});
     return json(req, { ok: true, ...r });
   }
@@ -179,6 +197,6 @@ Deno.serve(async (req: Request) => {
     await admin.from("crm_push_subs").delete().eq("endpoint", String(body.endpoint || "")).ilike("staff_email", email);
     return json(req, { ok: true });
   }
-  if (action === "test") return json(req, { ok: true, ...(await sendAll({ title: "זיסו צוות", body: "ההתראות עובדות במכשיר הזה ✓", tag: "test", url: "./" }, email)) });
+  if (action === "test") return json(req, { ok: true, ...(await sendAll({ title: "זיסו צוות", body: "ההתראות עובדות במכשיר הזה ✓", tag: "test", url: "./" }, email, true)) });
   return json(req, { ok: false, error: "action לא מוכר" }, 400);
 });
