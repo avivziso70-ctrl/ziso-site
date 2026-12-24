@@ -30,7 +30,7 @@ No secrets are stored in these files: keys and tokens live in Supabase secrets o
 | social-onboard | 15 | no |
 | social-sign | 8 | no |
 | social-webhook | 21 | no |
-| sumit-docs | 12 (21.12.2026) | yes |
+| sumit-docs | 13 (24.12.2026) | yes |
 | sumit-sync | 8 | yes |
 | tranzila-ping | 13 | yes |
 | wa-bootstrap | 18 | no |
