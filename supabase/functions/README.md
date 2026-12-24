@@ -8,6 +8,8 @@ first and deploy from it, so this folder never falls behind.
 Do not deploy `wa-webhook` from here before pull request 326 is merged: the live version (37) answers WhatsApp with one
 fixed line only, and this copy is older and would turn the AI answers back on.
 
+`sumit-docs` has tests next to it (mocked SUMIT, dummy data): `node --test --experimental-strip-types supabase/functions/sumit-docs/index.test.mjs`.
+
 No secrets are stored in these files: keys and tokens live in Supabase secrets or in database tables.
 
 | function | version copied | verify JWT |
@@ -28,7 +30,7 @@ No secrets are stored in these files: keys and tokens live in Supabase secrets o
 | social-onboard | 15 | no |
 | social-sign | 8 | no |
 | social-webhook | 21 | no |
-| sumit-docs | 6 | yes |
+| sumit-docs | 13 (24.12.2026) | yes |
 | sumit-sync | 8 | yes |
 | tranzila-ping | 13 | yes |
 | wa-bootstrap | 18 | no |
