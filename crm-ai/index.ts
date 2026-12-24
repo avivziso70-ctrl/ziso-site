@@ -232,6 +232,7 @@ function bizMinutes(from: number, to: number) {
   for (let t = Math.max(from, to - 7 * 864e5); t < to; t += 5 * 6e4) if (openAt(t)) n += 5;
   return n;
 }
+// 24.12.2026: the "crm-ai-alerts" job that runs this pass is switched off; crm_wait_alerts_run (crm-ai/crm_alerts_focus.sql) replaced it.
 // 9.11 Aviv: "too many pushes". Every incoming WhatsApp already pushes (crm-push), so this pass only escalates what really matters:
 // a HOT customer (score >= 80) left without a human reply for 30+ business minutes, once per customer per day,
 // plus one morning digest. Hard cap: 3 pushes per day, 1 per run. Hot leads / stuck chats stay on the Today tab, not on the phone.

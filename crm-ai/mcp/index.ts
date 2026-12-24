@@ -15,7 +15,8 @@
 //                    through the same tables, functions and RLS as the CRM page's "אשר" (src/crm/index.html askDo), so
 //                    everything lands in the CRM exactly as if pressed there. A card is done once, only by the person
 //                    it was prepared for, within 24 hours, and only if its kind is on the business list below.
-//   my_open_items  - what is waiting for this person: tasks handed to them, and open loops (the reminders' list).
+//   my_open_items  - what is waiting for this person: what is urgent now (meeting requests, customers without an answer,
+//                    suppliers who did not confirm: crm_urgent_for), tasks handed to them, and open loops (the reminders' list).
 //   share_media    - a photo or a video for marketing (Aviv 17.12.2026: "שכולם יוכלו לשתף אותך גם בתמונות ובחומר
 //                    שיווקי"). A connector cannot carry the file itself, so the tool keeps the note and the answers
 //                    (product, customer, are people seen, did they agree) and returns a one-file upload link to
@@ -102,7 +103,7 @@ const TOOLS = [
   {
     name: "my_open_items",
     title: "מה מחכה לי",
-    description: "מה מחכה לאיש הצוות שמחובר: משימות פתוחות שהוקצו לו (גם כאלה שאנשי צוות אחרים או הסוכנים שלהם העבירו לו), ומעגלים שלא נסגרו (קבלה שעוד לא יצאה, הובלה שלא נקבעה, סחורה שלא הגיעה).",
+    description: "מה מחכה לאיש הצוות שמחובר, הדחוף קודם: פגישות שמחכות לאישור ולקוחות שמחכים לתשובה (אצל מי שמטפל בהם), משימות פתוחות שהוקצו לו (גם כאלה שאנשי צוות אחרים או הסוכנים שלהם העבירו לו), ומעגלים שלא נסגרו (קבלה שעוד לא יצאה, הובלה שלא נקבעה, סחורה שלא הגיעה).",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -833,19 +834,25 @@ async function shareMedia(me: Me, a: any) {
     (d.people && !d.consent ? "\nשימו לב: הקובץ יישמר מסומן \"צריך הסכמה\" ולא יתפרסם עד שתירשם הסכמה של מי שמופיע בו." : ""));
 }
 
-async function myOpen(me: Me) {
+async function myOpen(me: Me, ua: string) {
   const news = await linkSweep(me).catch(() => "");
   const day = (t: string) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric" }).format(new Date(t));
-  const [loops, tasks, staff] = await Promise.all([
+  const [urgent, loops, tasks, staff] = await Promise.all([
+    admin.rpc("crm_urgent_for", { p_email: me.email }),
     admin.rpc("crm_chase_items_for", { p_email: me.email }),
     admin.from("crm_tasks").select("id,text,short,due,by,at").is("done_at", null).ilike("assigned_to", me.email).gte("at", new Date(Date.now() - 60 * 86400000).toISOString()).order("due", { ascending: true, nullsFirst: false }).limit(40),
     admin.from("crm_staff").select("email,name")]);
-  if (loops.error && tasks.error) return text("לא הצלחתי לקרוא את הרשימה כרגע.", true);
+  // which app asked is written down, to see that a scheduled run (Duet) really read the list from here
+  await audit(me, "mcp_open", { urgent: urgent.data?.length ?? null, loops: loops.data?.length ?? null, tasks: tasks.data?.length ?? null, ua: clean(ua, 80) });
+  // a list that could not be read is never shown as "nothing is waiting"
+  if (urgent.error || loops.error || tasks.error) return text("לא הצלחתי לקרוא את כל הרשימה כרגע, אז אי אפשר לומר מה פתוח. לנסות שוב בעוד רגע.", true);
   const nameOf = (e: string) => (staff.data || []).find((s: any) => String(s.email).toLowerCase() === String(e || "").toLowerCase())?.name || "";
   const T = (tasks.data || []).map((t: any) => "• משימה" + (t.by && String(t.by).toLowerCase() !== me.email && nameOf(t.by) ? " מ" + nameOf(t.by) : "") + ": " + clean(t.short || t.text, 160) + (t.due ? " (עד " + day(t.due) + ")" : ""));
   const L = ((loops.data || []) as any[]).filter((x) => x.kind !== "task").map((x) => "• " + clean(x.label, 40) + ": " + clean(x.title, 140) + " (פתוח מ-" + day(x.opened_at) + ")" + paperLink(x));
-  if (!T.length && !L.length) return text("אין כרגע שום דבר פתוח שמחכה לך. 👏" + news);
-  return text((T.length ? "משימות שלך (" + T.length + "):\n" + T.slice(0, 20).join("\n") + "\n\n" : "") + (L.length ? "מעגלים פתוחים אצלך (" + L.length + "):\n" + L.slice(0, 20).join("\n") + (L.length > 20 ? "\n…ועוד " + (L.length - 20) : "") + "\n\n" : "") +
+  const U = ((urgent.data || []) as any[]).map((x) => "• " + clean(x.label, 40) + ": " + clean(x.title, 140) + " (מ-" + day(x.opened_at) + ")");
+  if (!U.length && !T.length && !L.length) return text("אין כרגע שום דבר פתוח שמחכה לך. 👏" + news);
+  return text((U.length ? "דחוף עכשיו (" + U.length + "):\n" + U.slice(0, 10).join("\n") + (U.length > 10 ? "\n…ועוד " + (U.length - 10) : "") + "\n\n" : "") +
+    (T.length ? "משימות שלך (" + T.length + "):\n" + T.slice(0, 20).join("\n") + "\n\n" : "") + (L.length ? "מעגלים פתוחים אצלך (" + L.length + "):\n" + L.slice(0, 20).join("\n") + (L.length > 20 ? "\n…ועוד " + (L.length - 20) : "") + "\n\n" : "") +
     "הרשימה המלאה עם כפתורים: https://www.zisoceramics.com/crm/status.html" + news);
 }
 
@@ -877,7 +884,7 @@ Deno.serve(async (req: Request) => {
       try {
         if (name === "ask_crm") return rpc(m.id, await askCrm(me, args));
         if (name === "confirm_action") return rpc(m.id, await confirmAction(me, args));
-        if (name === "my_open_items") return rpc(m.id, await myOpen(me));
+        if (name === "my_open_items") return rpc(m.id, await myOpen(me, req.headers.get("user-agent") || ""));
         if (name === "share_media") return rpc(m.id, await shareMedia(me, args));
       } catch (_) { return rpc(m.id, text("משהו נתקע בדרך ל-CRM. לנסות שוב.", true)); }
       return rpcErr(m.id, -32602, "unknown tool");
