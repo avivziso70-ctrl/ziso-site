@@ -655,23 +655,28 @@ $('cGo').addEventListener('click', function () {
 $('cNo').addEventListener('click', closeAsk);
 $('cYes').addEventListener('click', function () {
   var b = $('cYes'); b.disabled = true; b.textContent = 'שולח...';
+  /* one mark per cart: pressing again after a lost answer asks for the same order, and crm-po never sends it twice */
+  if (!cart.key) { cart.key = 'cart:' + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); saveCart(); }
   fetch(PO_FN, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token },
-    body: JSON.stringify({ action: 'create', supplier_id: cart.sup, note: cart.note || '',
+    body: JSON.stringify({ action: 'create', key: cart.key, supplier_id: cart.sup, note: cart.note || '',
       customer: cart.cu.stock ? { stock: true } : { name: cart.cu.name.trim(), tail9: cart.cu.tail9 || null },
       deliver: cart.dv.to === 'customer' ? { to: 'customer', name: cart.dv.name, phone: cart.dv.phone, address: cart.dv.address, note: cart.dv.note || '', tail9: cart.cu.tail9 || null } : { to: 'business' },
       lines: cartList().map(function (it) { return { price_id: it.r.id, qty: Number(it.qty) }; }) }) })
-    .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'תקלה בשרת' }; }); })
+    .then(function (r) { return r.json(); })
     .then(function (j) {
+      if (!j || typeof j.ok !== 'boolean') throw new Error('no answer');
       b.disabled = false; b.textContent = 'כן, לשלוח';
-      if (!j.ok) { $('cMsg').textContent = 'לא נשלח: ' + (j.error || 'שגיאה'); $('cMsg').className = 'err'; if (j.po) loadOrders(); return; }
+      if (!j.ok) {
+        if (j.why === 'other' || j.why === 'cancelled') { delete cart.key; saveCart(); }   // said on the screen; the next press is a new order
+        $('cMsg').textContent = (j.unknown || j.repeated ? '' : 'לא נשלח: ') + (j.error || 'שגיאה'); $('cMsg').className = 'err'; if (j.po) loadOrders(); return; }
       var ch = j.po.channel, who = contact();
       cart = emptyCart(); saveCart(); closeAsk(); drawCart(); drawSearch();
-      $('cHint').textContent = 'הזמנה ' + j.po.po_no + (ch === 'whatsapp' ? ' נשלחה ל' + who + ' בוואטסאפ.'
+      $('cHint').textContent = 'הזמנה ' + j.po.po_no + (j.repeated ? ' כבר נקלטה קודם, ולא נשלחה שוב.' : ch === 'whatsapp' ? ' נשלחה ל' + who + ' בוואטסאפ.'
         : ch === 'both' ? (j.warn ? ': הוואטסאפ ל' + who + ' לא יצא (' + j.warn + '), המייל יוצא בדקות הקרובות.' : ' נשלחה ל' + who + ' בוואטסאפ, והמייל יוצא בדקות הקרובות.')
         : ' נקלטה. המייל יוצא בדקות הקרובות.');
       $('cHint').className = j.warn ? 'err' : 'ok';
       loadOrders();
-    }, function () { b.disabled = false; b.textContent = 'כן, לשלוח'; $('cMsg').textContent = 'אין חיבור. נסו שוב.'; $('cMsg').className = 'err'; });
+    }, function () { b.disabled = false; b.textContent = 'כן, לשלוח'; $('cMsg').textContent = 'אין תשובה, ולא ידוע אם ההזמנה יצאה. אפשר ללחוץ שוב: הזמנה שכבר יצאה לא תישלח פעם שנייה.'; $('cMsg').className = 'err'; loadOrders(); });
 });
 
 var ST = { queued: ['grey', 'יוצא בדקות הקרובות'], sending: ['grey', 'נשלח עכשיו'], sent: ['yellow', 'ממתין לאישור'], confirmed: ['green', 'אושר'],
@@ -693,7 +698,8 @@ function loadOrders() {
       if (o.channel === 'both' && o.status === 'failed' && (o.email_state === 'queued' || o.email_state === 'sending')) st = ['grey', 'המייל יוצא בדקות הקרובות']; // WhatsApp failed, the email still goes
       var rep = (o.replies || []).filter(function (x) { return !x.ignored; }).slice(-1)[0];
       var acts = '', live = o.status !== 'cancelled' && o.status !== 'sending' && o.status !== 'queued';
-      if (live) acts = (o.status !== 'confirmed' ? '<button class="btn small" data-po="confirmed" data-id="' + o.id + '">סמן אושר</button> ' : '') +
+      if (o.status === 'failed' && o.channel === 'whatsapp') acts = '<button class="btn small brass" data-po="resend" data-id="' + o.id + '">לשלוח שוב בוואטסאפ</button> ';
+      if (live) acts += (o.status !== 'confirmed' ? '<button class="btn small" data-po="confirmed" data-id="' + o.id + '">סמן אושר</button> ' : '') +
         (o.status !== 'attention' ? '<button class="btn small" data-po="attention" data-id="' + o.id + '">סמן לבדוק</button> ' : '') +
         '<a class="btn small" href="receive.html?po=' + o.id + '" style="display:inline-flex;align-items:center;text-decoration:none">' + (o.received_at ? 'לצלם עוד מסמך' : 'הגיעה סחורה? לצלם') + '</a> ';
       if (o.cancel_ack === 'waiting' || o.cancel_ack === 'attention') acts += '<button class="btn small" data-po="cancel_confirmed" data-id="' + o.id + '">הספק אישר בטלפון שבוטל</button> ';
@@ -730,7 +736,7 @@ $('ordList').addEventListener('click', function (e) {
   var b = e.target.closest('[data-po]'); if (!b) return;
   if (b.dataset.po === 'askcancel' || b.dataset.po === 'nocancel') { askCancel = b.dataset.po === 'askcancel' ? Number(b.dataset.id) : null; b.blur(); loadOrders(); return; }
   if (b.dataset.po === 'cancel') askCancel = null;
-  var a = b.dataset.po, body = a === 'cancel' ? { action: 'cancel', id: Number(b.dataset.id) } : { action: 'mark', id: Number(b.dataset.id), status: a };
+  var a = b.dataset.po, body = a === 'cancel' || a === 'resend' ? { action: a, id: Number(b.dataset.id) } : { action: 'mark', id: Number(b.dataset.id), status: a };
   b.disabled = true;
   fetch(PO_FN, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) { b.disabled = false; b.textContent = j.error || 'לא הצליח'; return; } b.blur(); loadOrders(); if (a === 'cancel') { tplChecked = false; checkTpl(); } }, function () { b.disabled = false; });

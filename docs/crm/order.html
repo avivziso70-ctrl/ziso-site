@@ -247,6 +247,7 @@ body.cx #newRow,body.cx #adv,body.cx #payBtn,body.cx #oStep1,body.cx #cxRow,body
 
   <section id="v-deal" class="hidden">
     <p class="row toprow"><button class="btn small" id="back" type="button">→ כל ההזמנות</button><span class="mute" id="saved" role="status" aria-live="polite"></span></p>
+    <div id="saveWarn" role="alert"></div>
 
     <div class="cxb hidden" id="cxBanner" role="status"></div>
     <div class="nx hidden" id="nx" role="status" aria-live="polite"></div>
@@ -627,7 +628,7 @@ function openDeal(id) { sb.from('crm_deals').select('*').eq('id', id).single().t
 Object.defineProperty(window, 'crmCtx', { configurable: true, get: function () { return deal && !$('v-deal').classList.contains('hidden') ? { screen: 'הזמנה', label: 'הזמנה ' + deal.deal_no + (deal.customer_name ? ' · ' + deal.customer_name : ''), deal_id: deal.id, deal_no: deal.deal_no, tail9: deal.customer_tail9 || null, cust_name: deal.customer_name || null } : { screen: 'רשימת ההזמנות' }; } });
 window.crmRefresh = function () { if (deal && !$('v-deal').classList.contains('hidden')) { if (!dirty) openDeal(deal.id); } else if (deal == null && !$('startDeal').open) showList(); };
 function setDeal(d) {
-  base = snap(d); stamp = d.updated_at || null; clearTimeout(redrawT); dqSaid = {};
+  base = snap(d); stamp = d.updated_at || null; clearTimeout(redrawT); dqSaid = {}; if (!deal || deal.id !== d.id) { warns = []; drawWarns(); }
   if (!deal || deal.id !== d.id) { histLid = null; $('secHist').open = false; $('histSum').textContent = ''; } else if ($('secHist').open) setTimeout(histLoad, 0);
   deal = d; deal.lines = deal.lines || []; deal.deliver = deal.deliver || {}; cases = []; pasks = []; paOpen = null; paDraft = null; openMore = null; caseOpen = null; cust = null; takings = []; dlvs = [];
   deal.lines.forEach(function (l) { if (!l.lid) { l.lid = newLid(); dirty = true; } if (!l.cat) { l.cat = classify((l.desc || '') + ' ' + (l.size || '')); dirty = true; } });
@@ -644,13 +645,15 @@ function setDeal(d) {
 /* ---------- save (debounced) ----------
    This page holds the whole order and saves it whole, while other screens change the same order (the till writes what was
    taken, a delivery is finished, a supplier order is recorded). A page that was open for an hour would write its old copy
-   over all of that. So, where the database says it can (crm_caps), a save first reads the order as it is now. If someone
+   over all of that. So a save first reads the order as it is now. If someone
    changed it since this page read it, their changes are taken in, field by field and line by line (a line is known by its
    lid): what this page did not touch is theirs. Then it is written only if nobody changed it again in that moment
    (updated_at still the one just read); otherwise the next round reads it again. "Delivered" on a line that both sides
    changed stays as the other screen wrote it, and the page says so: a quantity that left is never overwritten quietly.
-   Where the database cannot yet, the save is the one it always was. */
-var saveT = null, dirty = false, safeSave = false, base = null, stamp = null, saving = null, redrawT = null, dqSaid = {};
+   "base" is always what the database held at the last read or write, never the screen: what was typed while a save was on
+   its way is still this page's own change in the next one. Whatever could not be kept as both sides wrote it is said in
+   #saveWarn, by name and value, and stays there until somebody closes it (24.12.2026). */
+var saveT = null, dirty = false, warns = [], base = null, stamp = null, saving = null, redrawT = null, dqSaid = {};
 function snap(o) { return JSON.parse(JSON.stringify(o)); }
 function nz(v) { return v == null || v === '' ? null : v; }
 function same(a, b) { a = nz(a); b = nz(b); return a === b || JSON.stringify(a) === JSON.stringify(b); }
@@ -664,13 +667,6 @@ function saveRow() {
 function flush() {
   clearTimeout(saveT);
   if (!deal || !dirty) return saving || Promise.resolve();
-  if (!safeSave) {
-    dirty = false;
-    return sb.from('crm_deals').update(saveRow()).eq('id', deal.id).then(function (r) {
-      $('saved').textContent = r.error ? 'השמירה לא הצליחה. בדקו חיבור.' : 'נשמר';
-      if (r.error) dirty = true;
-    });
-  }
   if (saving) return saving.then(flush);   // one save at a time: the next one starts from what the first one wrote
   var mine = saving = flushSafe(0).then(function () { if (saving === mine) saving = null; }, function () { if (saving === mine) saving = null; });
   return mine;
@@ -680,25 +676,45 @@ function flushSafe(round) {
   return sb.from('crm_deals').select('*').eq('id', id).single().then(function (q) {
     if (q.error || !q.data) throw new Error('read');
     if (!deal || deal.id !== id) return;
-    var now = q.data, took = now.updated_at === stamp ? null : mergeIn(now);
+    var now = q.data, took = null;
+    if (now.updated_at !== stamp) { took = mergeIn(now); base = snap(now); stamp = now.updated_at; drawWarns(); }
     /* the rows on the screen point at lines by their place, and a "delivered" on the screen must be the one that is kept:
        when a line went away or a quantity was not taken, the screen is drawn again at once, even under the fingers */
     if (took && (took.moved || took.dq.length)) { clearTimeout(redrawT); draw(); drawNotes(); drawDv(); }
-    return sb.from('crm_deals').update(saveRow()).eq('id', id).eq('updated_at', now.updated_at).select('updated_at').then(function (r) {
+    var row = snap(saveRow()), sent = snap(deal);
+    return sb.from('crm_deals').update(row).eq('id', id).eq('updated_at', now.updated_at).select('updated_at').then(function (r) {
+      if (r.error && r.error.code === 'P0409' && deal && deal.id === id && round < 3 && backDelivered(now)) return flushSafe(round + 1);
       if (r.error) throw new Error('save');
       if (!deal || deal.id !== id) return;
       if (!r.data || !r.data.length) {                         // changed again in this very moment: nothing was written, read again
         if (round < 3) return flushSafe(round + 1);
         dirty = true; $('saved').textContent = 'ההזמנה משתנה עכשיו במסך אחר, והשינוי כאן עוד לא נשמר. לנסות שוב בעוד רגע.'; return;
       }
-      stamp = r.data[0].updated_at; base = snap(deal);
+      stamp = r.data[0].updated_at; sent.markup = row.markup; base = sent;
       $('saved').textContent = !took ? 'נשמר' : took.dq.length ? 'נשמר. "נמסר" ב' + took.dq.join(', ') + ' עודכן ממסך אחר ונשאר כמו שנרשם שם. לבדוק את הכמות.' : took.n ? 'נשמר, יחד עם עדכון שנעשה במסך אחר' : 'נשמר';
       if (took && took.n && !took.moved && !took.dq.length) redrawSoon();
     });
   }).catch(function () { if (deal && deal.id === id) { $('saved').textContent = 'השמירה לא הצליחה. בדקו חיבור.'; dirty = true; } });
 }
+function warn(t) { if (warns.indexOf(t) < 0) warns.push(t); }
+function drawWarns() {
+  $('saveWarn').innerHTML = warns.length ? '<div class="ask"><b>שני מסכים שינו את ההזמנה יחד</b>' + warns.map(function (t) { return '<p style="margin:6px 0 0">' + esc(t) + '</p>'; }).join('') + '<p style="margin:8px 0 0"><button type="button" class="btn small" id="saveWarnX">ראיתי</button></p></div>' : '';
+}
+$('saveWarn').addEventListener('click', function (e) { if (e.target.id === 'saveWarnX') { warns = []; drawWarns(); } });
+function lname(l) { return '"' + String(l.desc || 'שורה').slice(0, 40) + '"'; }
+function val(x) { x = nz(x); return x == null ? 'ריק' : x === true ? 'כן' : x === false ? 'לא' : String(x).slice(0, 160); }
+/* the database refused to drop a line that was already delivered (crm_two_screens.sql): the line comes back, and it is said */
+function backDelivered(now) {
+  var here = {}, back = 0; deal.lines.forEach(function (l) { here[l.lid] = 1; });
+  (now.lines || []).forEach(function (f) { if (!here[f.lid] && (f.delivered_at || Number(f.delivered_qty) > 0)) { deal.lines.push(snap(f)); back++; warn(lname(f) + ' כבר נמסר ללקוח (' + val(f.delivered_qty) + '), ולכן השורה לא הוסרה. סחורה שחוזרת רושמים כהחזרה.'); } });
+  if (back) { draw(); drawWarns(); }
+  return back;
+}
 /* someone else changed the order: take their changes into this page's copy. Returns how many things were taken (n) and
    the lines whose "delivered" both sides changed (dq). */
+var F_HE = { qty: 'הכמות', sell: 'המחיר ללקוח', desc: 'התיאור', size: 'המידה', note: 'ההערה', eta: 'צפי ההגעה', stock: '"מהמלאי"', sku: 'המק״ט',
+  customer_name: 'שם הלקוח', customer_tail9: 'הלקוח', customer_phone: 'טלפון הלקוח', public_note: 'ההערה ללקוח', internal_note: 'ההערה הפנימית', deliver_to: 'יעד האספקה' };
+var THEIRS = { delivered_qty: 1, delivered_at: 1, po_id: 1, po_no: 1 };   // what left, and which supplier order a line is on, are facts written elsewhere
 var MINE = ['customer_name', 'customer_tail9', 'customer_phone', 'cust_no', 'public_note', 'internal_note', 'deliver_to', 'deliver', 'status'];
 function mergeIn(now) {
   var took = { n: 0, dq: [], moved: false }, B = base || {}, k;
@@ -706,7 +722,9 @@ function mergeIn(now) {
     if (!/^(updated_at|total_cost|total_sell)$/.test(k) && !same(deal[k], now[k])) took.n++;
     deal[k] = now[k];
   }
-  MINE.forEach(function (f) { if (same(deal[f], B[f]) && !same(now[f], B[f])) { deal[f] = now[f]; took.n++; } });
+  MINE.forEach(function (f) { if (same(now[f], B[f]) || same(deal[f], now[f])) return;
+    if (same(deal[f], B[f])) { deal[f] = now[f]; took.n++; }
+    else if (F_HE[f]) warn(F_HE[f] + ': במסך אחר נרשם "' + val(now[f]) + '". נשמר מה שנרשם כאן: "' + val(deal[f]) + '".'); });
   var mkB = B.markup == null ? 40 : Number(B.markup);
   if ((Number($('mk').value) || 0) === mkB && now.markup != null && Number(now.markup) !== mkB) { $('mk').value = now.markup; deal.markup = now.markup; took.n++; }
   var keyed = function (a) { return (a || []).every(function (l) { return l && l.lid; }); };
@@ -716,11 +734,16 @@ function mergeIn(now) {
   deal.lines.forEach(function (l) {
     var b = bl[l.lid], f = fl[l.lid], keys = {}, x, both = false;
     if (!b) { out.push(l); return; }                                            // a line this page added
-    if (!f) { if (same(l, b)) { took.n++; took.moved = true; } else out.push(l); return; }   // removed elsewhere: gone, unless this page changed it
+    if (!f) {                                                                   // removed elsewhere: gone, and what was typed here meanwhile is said
+      took.n++; took.moved = true;
+      if (!same(l, b)) warn(lname(l) + ' הוסר מההזמנה במסך אחר, ולכן מה ששונה בו כאן לא נשמר (כמות ' + val(l.qty) + ', מחיר ' + val(l.sell) + '). אם הוא עדיין צריך להיות בהזמנה, להוסיף אותו מחדש.');
+      return;
+    }
     for (x in l) keys[x] = 1; for (x in b) keys[x] = 1; for (x in f) keys[x] = 1;
     Object.keys(keys).forEach(function (x) {
-      var i = !same(l[x], b[x]), they = !same(f[x], b[x]), out_ = x === 'delivered_qty' || x === 'delivered_at';
-      if (!they || same(l[x], f[x]) || (i && !out_)) return;
+      var i = !same(l[x], b[x]), they = !same(f[x], b[x]);
+      if (!they || same(l[x], f[x])) return;
+      if (i && !THEIRS[x]) { if (x === 'cost') warn(lname(l) + ': העלות שונתה גם במסך אחר. נשמר מה שנרשם כאן.'); else if (F_HE[x]) warn(lname(l) + ', ' + F_HE[x] + ': במסך אחר נרשם ' + val(f[x]) + '. נשמר מה שנרשם כאן: ' + val(l[x]) + '.'); return; }
       if (i && x === 'delivered_qty') { both = true; took.dq.push('"' + String(l.desc || 'שורה').slice(0, 30) + '"'); dqSaid[l.lid] = Number(f[x]) || 0; }
       if (f[x] === undefined) delete l[x]; else l[x] = f[x];
       took.n++;
@@ -728,7 +751,13 @@ function mergeIn(now) {
     if (both) { if (f.delivered_at === undefined) delete l.delivered_at; else l.delivered_at = f.delivered_at; }   // the quantity is theirs, so is "all delivered"
     out.push(l);
   });
-  now.lines.forEach(function (f) { if (!bl[f.lid] && !ll[f.lid]) { out.push(f); took.n++; } });   // a line added elsewhere
+  now.lines.forEach(function (f) {
+    if (ll[f.lid]) return;
+    if (!bl[f.lid]) { out.push(f); took.n++; return; }                          // a line added elsewhere
+    if (same(f, bl[f.lid])) return;                                             // removed here, untouched there
+    out.push(f); took.n++; took.moved = true;                                   // removed here, but it changed there meanwhile
+    warn(lname(f) + ' הוסר כאן, אבל בינתיים השתנה במסך אחר' + (Number(f.delivered_qty) > 0 ? ' (נמסר ' + val(f.delivered_qty) + ')' : f.po_no ? ' (הוזמן מהספק, ' + val(f.po_no) + ')' : '') + '. השורה נשארה. אם בכל זאת צריך להסיר אותה, להסיר שוב.');
+  });
   deal.lines = out;
   return took;
 }
@@ -742,7 +771,7 @@ function redrawSoon() {
 /* the page is closing: there may be time for one request only. Where the save reads first, write straight away, and only
    if the order is still as this page last saw it; if another screen changed it meanwhile, nothing is written over it. */
 window.addEventListener('pagehide', function () {
-  if (!safeSave || !deal || !dirty || saving || !stamp) { flush(); return; }
+  if (!deal || !dirty || saving || !stamp) { flush(); return; }
   clearTimeout(saveT); dirty = false;
   sb.from('crm_deals').update(saveRow()).eq('id', deal.id).eq('updated_at', stamp).then(function () {}, function () {});
 });
@@ -1444,31 +1473,40 @@ $('oGo').addEventListener('click', function () {
   if (!(deal.customer_name || '').trim()) { m.textContent = 'קודם בוחרים לקוח להזמנה.'; $('cuQ').focus(); return; }
   if (dv.to === 'customer' && (!dv.name || digits(dv.phone).length < 9 || dv.address.length < 5)) { m.textContent = 'לאספקה לבית הלקוח צריך שם, טלפון וכתובת מלאה.'; $('secDv').open = true; $('dvAddr').focus(); return; }
   m.textContent = '';
+  var told = [].concat.apply([], auto.map(function (g) { return g.lines; })).filter(function (l) { return l.sup_order; });
   $('oAsk').innerHTML = '<b>לשלוח עכשיו ' + auto.length + (auto.length === 1 ? ' הזמנה' : ' הזמנות') + '?</b><br>' + auto.map(function (g) { return esc((suppliers[g.sid] || {}).name) + ': ' + g.lines.length + ' מוצרים, ' + esc(how(g.sid)); }).join('<br>') +
-    '<br>עבור ' + esc(deal.customer_name) + ' · ' + (dv.to === 'customer' ? 'אספקה ישירות ללקוח: ' + esc(dv.address) : 'אספקה לבית העסק') + '. התשובות של הספקים יסומנו כאן אוטומטית.';
+    '<br>עבור ' + esc(deal.customer_name) + ' · ' + (dv.to === 'customer' ? 'אספקה ישירות ללקוח: ' + esc(dv.address) : 'אספקה לבית העסק') + '. התשובות של הספקים יסומנו כאן אוטומטית.' + (told.length ? '<p class="warn" style="margin:6px 0 0">כבר סומן שהוזמן במסך "מה להזמין": ' + told.map(function (l) { return esc(lname(l)); }).join(', ') + '. לשלוח רק אם זה עוד לא הוזמן.</p>' : '');
   $('oStep1').classList.add('hidden'); $('oStep2').classList.remove('hidden'); $('oYes').focus();
 });
 $('oNo').addEventListener('click', closeAsk);
 $('oYes').addEventListener('click', function () {
-  var auto = groups().filter(function (g) { return g.ok; }), b = $('oYes'), m = $('oMsg'), msgs = [], bad = false;
+  var auto = groups().filter(function (g) { return g.ok; }), b = $('oYes'), m = $('oMsg'), msgs = [], bad = false, lost = [];
   b.disabled = true; b.textContent = 'שולח...';
   var cu = { name: deal.customer_name.trim(), tail9: deal.customer_tail9 || '' }, dv = dvBody();
   flush().then(function () {
     return auto.reduce(function (chain, g) {
       return chain.then(function () {
         return fetch(PO_FN, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token },
-          body: JSON.stringify({ action: 'create', supplier_id: g.sid, deal_id: deal.id, lines: g.lines.map(function (l) { return { price_id: l.price_id, qty: Number(l.qty) }; }), customer: cu, deliver: dv, note: 'עסקה ' + deal.deal_no }) })
-          .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'תקלה בשרת' }; }); }, function () { return { ok: false, error: 'אין חיבור' }; })
+          body: JSON.stringify({ action: 'create', supplier_id: g.sid, deal_id: deal.id, lines: g.lines.map(function (l) { return { price_id: l.price_id, qty: Number(l.qty), lid: l.lid }; }), customer: cu, deliver: dv, note: 'עסקה ' + deal.deal_no }) })
+          .then(function (r) { return r.json(); }).then(function (j) { return j && typeof j.ok === 'boolean' ? j : null; }, function () { return null; })
           .then(function (j) {
             var name = (suppliers[g.sid] || {}).name || 'ספק';
-            if (j.po && j.po.id) { g.lines.forEach(function (l) { l.po_id = j.po.id; l.po_no = j.po.po_no; }); pos[j.po.id] = j.po; }
-            if (j.ok) msgs.push(name + ': הזמנה ' + j.po.po_no + ' יצאה' + (j.warn ? ' (הוואטסאפ לא יצא, המייל בדרך)' : ''));
-            else { bad = true; msgs.push(name + ': לא נשלח. ' + (j.error || '')); }
+            /* the database already wrote the order number on these lines, together with the order itself (crm_po_once.sql).
+               No answer = nobody knows; the save below reads the order again and takes the number in if it went out. */
+            if (!j) { lost.push({ g: g, name: name }); dirty = true; return flush(); }
+            if (j.po && j.po.id) { if (j.why !== 'other') g.lines.forEach(function (l) { l.po_id = j.po.id; l.po_no = j.po.po_no; }); pos[j.po.id] = j.po; }
+            if (j.ok) msgs.push(name + ': הזמנה ' + j.po.po_no + (j.repeated ? ' כבר יצאה קודם, ולא נשלחה שוב' : ' יצאה') + (j.warn ? ' (הוואטסאפ לא יצא, המייל בדרך)' : ''));
+            else { bad = true; msgs.push(name + ': ' + (j.unknown || j.repeated || j.why === 'deal' ? '' : 'לא נשלח. ') + (j.error || '')); }
             dirty = true; return flush();
           });
       });
     }, Promise.resolve());
   }).then(function () {
+    lost.forEach(function (x) {
+      var no = x.g.lines[0] && (deal.lines.filter(function (l) { return l.lid === x.g.lines[0].lid; })[0] || {}).po_no;
+      if (no) msgs.push(x.name + ': הזמנה ' + no + ' נפתחה, אבל התשובה לא חזרה. לבדוק בהזמנות לספקים שהיא יצאה');
+      else { bad = true; msgs.push(x.name + ': אין תשובה מהמערכת, ולא ידוע אם ההזמנה יצאה. אפשר ללחוץ שוב על שליחה: הזמנה שכבר יצאה לא תישלח פעם שנייה'); }
+    });
     b.disabled = false; b.textContent = 'כן, לשלוח';
     if (deal.lines.some(function (l) { return l.po_no; })) deal.status = 'ordered';
     dirty = true; flush(); closeAsk(); draw();
@@ -2097,8 +2135,7 @@ sessionSure(4).then(function (r) {
   Promise.all([
     sb.from('sp_suppliers').select('id,name,order_email,order_wa_phone,order_contact,order_paused,price_by_ask').then(function (x) { (x.data || []).forEach(function (s) { suppliers[s.id] = s; }); }),
     sb.from('crm_staff').select('email,name').ilike('email', me.email).maybeSingle().then(function (x) { me.name = (x.data || {}).name || me.email; }),
-    /* can the database take a save that reads first? asked once; with no answer the page saves as it always did */
-    sb.rpc('crm_caps').then(function (x) { safeSave = !!(x && !x.error && x.data && x.data.safe_save); missCols = !!(x && !x.error && x.data && x.data.mark_out >= 2); histOn = !!(x && !x.error && x.data && x.data.journal >= 1 && window.ZisoHist); $('secHist').classList.toggle('hidden', !histOn); }, function () {})
+    sb.rpc('crm_caps').then(function (x) { missCols = !!(x && !x.error && x.data && x.data.mark_out >= 2); histOn = !!(x && !x.error && x.data && x.data.journal >= 1 && window.ZisoHist); $('secHist').classList.toggle('hidden', !histOn); }, function () {})
   ]).then(function () {
     var id = Number(new URLSearchParams(location.search).get('d'));
     var wantQ = /[?&]quote=1/.test(location.search), sp = new URLSearchParams(location.search);
