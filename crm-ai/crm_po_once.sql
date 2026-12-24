@@ -47,3 +47,15 @@ revoke all on function public.crm_po_deal_link() from public, anon, authenticate
 create or replace trigger crm_po_deal_link after insert on public.crm_po for each row
   when (new.deal_id is not null and jsonb_typeof(new.deal_lines) = 'array' and new.status <> 'cancelled')
   execute function public.crm_po_deal_link();
+
+-- An order nobody knows whether it reached the supplier is said in those words, not as "check the supplier's answer".
+do $patch$
+declare d text; n text;
+begin
+  select pg_get_functiondef('public.crm_po_notify()'::regprocedure) into d;
+  if position('לבדוק מול ' in d) > 0 then return; end if;
+  n := replace(d, 'txt := ''לבדוק תשובה של '' ||', 'txt := case when new.summary is null and new.error is not null then ''לבדוק מול '' else ''לבדוק תשובה של '' end ||');
+  n := replace(n, '''text'', coalesce(new.summary, case when', '''text'', coalesce(new.summary, case when new.status = ''attention'' then new.error end, case when');
+  if n = d or position('then new.error end' in n) = 0 or position('לבדוק מול ' in n) = 0 then raise exception 'unexpected text in crm_po_notify'; end if;
+  execute n;
+end $patch$;
