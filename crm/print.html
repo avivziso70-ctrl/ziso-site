@@ -213,7 +213,7 @@ function pack() {
 }
 /* the office worker usually takes a page within seconds; the page says what really happened */
 function follow(job, n) {
-  sb.rpc('crm_print_job', { p_id: job }).then(function (r) {
+  sb.rpc('crm_print_state', { p_id: job }).then(function (r) {
     if (r.data === 'done') return say('המדפסת במשרד קיבלה את זה. הדף מחכה שם.', true);
     if (r.data === 'failed' || r.data === 'blocked' || r.data === 'cancelled') { say('ההדפסה נכשלה. לבדוק שהמדפסת דלוקה ולנסות שוב.'); $('again').classList.remove('hidden'); return; }
     if (n > 20) return say('זה בתור למדפסת ויודפס לבד. לא צריך לשלוח שוב.', true);
