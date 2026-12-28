@@ -88,12 +88,19 @@ revoke all on function public.crm_print_file_add(jsonb) from public, anon;
 grant execute on function public.crm_print_file_add(jsonb) to authenticated;
 
 -- where the print stands, for the page: only the person's own job
-create or replace function public.crm_print_job(p_id uuid) returns text
+-- (28.12.2026: first released as crm_print_job(uuid). The office print already has crm_print_job(p_id bigint), and the API cannot
+-- choose between two functions with the same name and argument, so the page got no answer. The name is now its own.)
+do $ren$ begin
+  if to_regprocedure('public.crm_print_job(uuid)') is not null and to_regprocedure('public.crm_print_state(uuid)') is null then
+    alter function public.crm_print_job(uuid) rename to crm_print_state;
+  end if;
+end $ren$;
+create or replace function public.crm_print_state(p_id uuid) returns text
 language sql stable security definer set search_path to 'public' as $$
   select status from priority_jobs where id = p_id and requested_by = 'crm-print:' || lower(crm_me()) and idempotency_key like 'crm\_print\_free:%'
 $$;
-revoke all on function public.crm_print_job(uuid) from public, anon;
-grant execute on function public.crm_print_job(uuid) to authenticated;
+revoke all on function public.crm_print_state(uuid) from public, anon;
+grant execute on function public.crm_print_state(uuid) to authenticated;
 
 -- two days after the print its content is emptied (title, time and result stay); returns the old files still in the bucket
 create or replace function public.crm_print_sweep() returns text[]
