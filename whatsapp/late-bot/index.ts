@@ -28,7 +28,7 @@ const HOLD_TYPES = ["text", "button", "interactive", "image", "video", "document
 const META_TYPES = "(reaction,edit,revoke,unsupported,sticker,contacts)";
 const PEGISHA = "https://www.zisoceramics.com/pegisha.html";
 const PRICELIST_WORDS = /מחירון|קטלוג|price\s*-?\s*list|pricelist|catalog/i;
-const DISCLOSURE = "היי, כאן העוזר הדיגיטלי (אוטומטי) של זיסו קרמיקה. הצוות רואה את השיחה ויחזור אליך בשעות הפעילות, ובינתיים אשמח לעזור.";
+const DISCLOSURE = "היי, כאן העוזר האוטומטי של זיסו קרמיקה. הצוות רואה את השיחה."; // shortened 7.12 (Aviv: קצר ולעניין)
 const DISCLOSURE_SHORT = "היי, כאן העוזר הדיגיטלי (אוטומטי) של זיסו קרמיקה.";
 const ESCALATE = /שבור|שבר|טעות|לא מה שהזמנתי|ביטול|לבטל|זיכוי|בושה|חלודה|חוק המכר|תלונה|כתב כמויות|רשימת כמויות/;
 const AD_TAG = /\s*\(([a-z0-9-]{2,12})\)\s*$/i;
@@ -37,7 +37,7 @@ Answer {"simple":true} ONLY if the customer's latest message is a short factual 
 Everything else is {"simple":false}: prices or quotes, product availability or stock, delivery, installation, order or payment status, complaints, cancellation, asking for a specific person, scheduling a meeting, photos, thanks/ok/emoji-only messages, anything personal, medical, legal, or unclear.
 Reply with the JSON only.`;
 const HOLD_CLASSIFIER = `You look at the latest WhatsApp message a customer sent to a tile and bathroom showroom (Ziso Ceramics, Tirat Carmel, Israel) while the staff have not answered yet. Reply with JSON only: {"reply":true|false,"meeting":true|false}.
-"reply" is true when the message still waits for an answer from the business: a question, a request, an answer to a staff question (a number, a size, yes/no, a choice), details, a photo, a voice note or a file, "are you there?". It is false when nothing needs answering: thanks, ok, emoji only, "got it", "see you", "I'm on my way", "I sent it", a goodbye, or the customer says they will get back to us.
+"reply" is true when the message still waits for an answer from the business: a question, a request, an answer to a staff question (a number, a size, yes/no, a choice), details, a photo, a voice note or a file, "are you there?". It is false when nothing needs answering: thanks, ok, emoji only, "got it", "see you", "I'm on my way", "I sent it", a goodbye, small talk (traffic, weather, "on the way", a greeting), a thanks with a comment, or the customer says they will get back to us.
 "meeting" is true only when the writer looks like a private customer planning or shopping for tiles, bathroom, kitchen or renovation products (asking about products, prices, availability, design, sizes, a quote, a visit), so an invitation to a free design meeting in the showroom fits. It is false for an existing order, delivery, installation, payment, invoice or receipt, a complaint or a fault, a supplier, installer, driver or contractor talking shop, a personal chat, or anything unclear.`;
 
 const countRows = async (q: any) => ((await q) as { count: number | null }).count ?? 0;
@@ -164,7 +164,7 @@ function whenBack(): { open: boolean; line: string } {
   return { open: false, line: "נחזור אליך מחר בבוקר." };
 }
 function holdText(meeting: boolean, priorBot: number) {
-  const body = `קיבלנו את ההודעה שלך 🙏 ${whenBack().line}` + (meeting ? `\nרוצים בינתיים לקבוע פגישת עיצוב חינם באולם? ${PEGISHA}` : "");
+  const body = `קיבלנו. ${whenBack().line}` + (meeting ? `\nרוצים בינתיים לקבוע פגישת עיצוב חינם באולם? ${PEGISHA}` : "");
   return priorBot ? body + "\n(הודעה אוטומטית)" : DISCLOSURE_SHORT + "\n\n" + body;
 }
 
@@ -178,7 +178,9 @@ function isAck(text: string) {
   if (!norm) return true;
   if (ACK_PHRASES.has(norm)) return true;
   const words = norm.split(" ").filter((w) => !FILLER.has(w));
-  return words.length <= 4 && words.every((w) => ACK_WORDS.has(w));
+  if (words.length <= 4 && words.every((w) => ACK_WORDS.has(w))) return true;
+  // 7.12 (case 6.12 "מעולה תודה כבישים עמוסים" got a hold message): a short message with a thanks word and no question is an ack.
+  return words.length <= 7 && !/[?？]/.test(text) && !words.some((w) => /^(כמה|מה|איך|מתי|איפה|למה|האם|יש|אפשר|צריך|צריכה|רוצה|רוצים|מחיר|תשלחו|שלחו)$/.test(w)) && words.some((w) => /^(תודה|תודות|thanks|thx|מעולה|סבבה|אחלה)$/.test(w));
 }
 
 async function holdDecide(cfg: any, m: any, summary: string[], dry: boolean, dryOut: any[]) {
