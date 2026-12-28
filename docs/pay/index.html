@@ -50,6 +50,14 @@ main{flex:1;padding:18px 0 28px}
 .ok dl div{display:flex;justify-content:space-between;gap:12px;padding:11px 2px;border-bottom:1px solid var(--grout)}
 .ok dt{color:var(--stone)}.ok dd{margin:0;font-weight:600}
 @media (prefers-reduced-motion:no-preference){.ok .tick{animation:pop .5s cubic-bezier(.2,.9,.3,1.3)}@keyframes pop{from{transform:scale(.4);opacity:0}}}
+/* after the payment: the same two doors as /rate/, offered to every payer alike and with nothing in return */
+.rate{margin-top:14px;padding:18px 16px}
+.rate h2{font-size:1.5rem;line-height:1.15}
+.rate p{color:var(--stone);margin:4px 0 0}
+.rate .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.rate .btn{margin-top:0;gap:8px;padding:0 12px;text-align:center}
+@media (max-width:360px){.rate .two{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){#done:not(.hidden) .rate{animation:rise .6s .35s cubic-bezier(.16,1,.3,1) both}@keyframes rise{from{opacity:0;transform:translateY(10px)}}}
 .load{display:grid;place-items:center;gap:12px;padding:44px 0;color:var(--stone)}
 .spin{width:34px;height:34px;border:3px solid var(--grout);border-top-color:var(--brass);border-radius:50%;animation:r 1s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -90,6 +98,14 @@ footer a{white-space:nowrap}
       </dl>
       <p class="fine">כדאי לשמור צילום מסך של האישור. הכול אצלנו מסודר, אין צורך לעשות שום דבר נוסף.</p>
     </div>
+    <section class="tile rate" aria-labelledby="rateT">
+      <h2 id="rateT">נהניתם מהשירות?</h2>
+      <p>דירוג קצר עוזר למשפחות אחרות למצוא אותנו.</p>
+      <div class="two">
+        <a class="btn brass" href="https://g.page/r/CewpRPPNS-JNEAE/review" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/></svg>לדרג בגוגל</a>
+        <a class="btn" href="https://www.facebook.com/zisoceramics/reviews" target="_blank" rel="noopener noreferrer">להמליץ בפייסבוק</a>
+      </div>
+    </section>
   </div>
 </main>
 

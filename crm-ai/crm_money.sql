@@ -6,6 +6,8 @@
 -- their private names never leave the database; the owner sees a short label, sees_bank staff a neutral one.
 -- supplier_due of the snapshot is not returned (the finance thread says it is only partly up to date).
 -- No REVOKE here: the guard is inside the function (a caller with no staff email gets 42501).
+-- 22.12.2026: 'bank' = how fresh the bank's own data is: fin_fresh_check() (the finance sync's check, watched every 10 minutes)
+-- plus the day of the last bank line. as_of is only the day the snapshot was written.
 create or replace function public.crm_money()
 returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare own boolean; ok boolean; c record; r jsonb;
@@ -20,6 +22,7 @@ begin
   r := jsonb_build_object(
     'full', own, 'as_of', c.as_of, 'updated_at', c.updated_at, 'source', c.source,
     'balance', c.balance, 'credit_limit', c.credit_limit,
+    'bank', public.fin_fresh_check() || jsonb_build_object('through', (select max(tx_date) from public.fin_bank_tx where account = 'checking')),
     'receipts_mtd', c.receipts_mtd, 'receipts_per_workday', c.receipts_per_workday, 'receipts_prev', c.receipts_prev_month_per_workday,
     'days', coalesce((
         select jsonb_agg(case when own then d else jsonb_build_object('date', d -> 'date', 'close', d -> 'close') end order by d ->> 'date')

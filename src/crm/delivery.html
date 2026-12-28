@@ -173,7 +173,7 @@ details.old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;
 var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
 var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
 var FN = SB_URL + '/functions/v1/';
-var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } });
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } } , global: { headers: { 'X-Client-Info': 'ziso-crm/delivery' } } });
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var money = function (n) { return '₪' + Number(n).toLocaleString('he-IL', { maximumFractionDigits: 0 }); };
@@ -428,6 +428,6 @@ $('fPart').addEventListener('click', function () { fin(false); });
 })();
 </script>
 <script src="station.js?v=2311"></script>
-<script src="nav.js?v=3018"></script>
+<script src="nav.js?v=3019"></script>
 </body>
 </html>

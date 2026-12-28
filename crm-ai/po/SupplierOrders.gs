@@ -10,7 +10,8 @@
  * Install: paste this file, then run setupSupplierOrders() once from the editor (creates the 5-minute trigger).
  */
 var CRM_PO_URL = 'https://ppnjosyraosrdephsksu.supabase.co/functions/v1/crm-po';
-var PO_TEAM = ['eilatziso50@gmail.com', 'shirziso1605@gmail.com'];
+// Work mailboxes, plus the private ones until the move to work mail is complete. Same list as TEAM_CC in crm-ai/po/index.ts.
+var PO_TEAM = ['eilat@zisoceramics.com', 'info@zisoceramics.com', 'eilatziso50@gmail.com', 'shirziso1605@gmail.com'];
 
 function supplierOrders() {
   var lock = LockService.getScriptLock();

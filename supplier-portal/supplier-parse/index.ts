@@ -22,7 +22,7 @@ import { Buffer } from "node:buffer";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const ai = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 2 });
-const MODEL = Deno.env.get("SP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-5";
+const MODEL = Deno.env.get("SP_MODEL") || Deno.env.get("BOT_MODEL") || "claude-sonnet-5-6";
 const PAGES = 5; // pages per request
 const DIRECT_MAX = 3; // a PDF this short is read in one direct call (about 20 seconds a dense page)
 const MAX_PAGES = 600;
@@ -73,7 +73,7 @@ const doc = (data: string) => ({ type: "document" as const, source: { type: "bas
 function params(data: string, a: number, b: number, total: number, notes: string) {
   const where = total ? `עמודים ${a} עד ${b} מתוך ${total} עמודי המסמך המלא` : "המסמך כולו";
   return {
-    model: MODEL, max_tokens: MAX_TOKENS, system: SYS, output_config: { format: { type: "json_schema" as const, schema: ROWS_SCHEMA } },
+    model: MODEL, max_tokens: MAX_TOKENS, system: SYS, output_config: { effort: "high" as const, format: { type: "json_schema" as const, schema: ROWS_SCHEMA } },
     messages: [{ role: "user" as const, content: [doc(data), { type: "text" as const, text: `הקובץ המצורף: ${where}.${notes ? ` מה שידוע על מבנה המחירון מהעמודים הראשונים שלו: ${notes}` : ""}` }] }],
   };
 }
@@ -238,7 +238,7 @@ async function start(u: Upload, job: Job) {
   try {
     const head = await part(src, 1, Math.min(n, PAGES));
     if (head.length > PART_MAX) throw new Error("heavy head");
-    const m = await ai.messages.create({ model: MODEL, max_tokens: 4000, system: SYS_NOTES, output_config: { format: { type: "json_schema", schema: NOTES_SCHEMA } }, messages: [{ role: "user", content: [doc(b64(head)), { type: "text", text: "JSON." }] }] });
+    const m = await ai.messages.create({ model: MODEL, max_tokens: 8000, system: SYS_NOTES, output_config: { effort: "high", format: { type: "json_schema", schema: NOTES_SCHEMA } }, messages: [{ role: "user", content: [doc(b64(head)), { type: "text", text: "JSON." }] }] });
     notes = str(JSON.parse(textOf(m)).notes, 700) || "";
   } catch { notes = ""; }
   const ranges: Range[] = []; for (let a = 1; a <= n; a += per) ranges.push([a, Math.min(n, a + per - 1)]);

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eceff0">
+<title>תמונה לשיווק · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>
+/* "תמונה לשיווק" (Aviv 17.12.2026: "שכולם יוכלו לשתף אותך גם בתמונות ובחומר שיווקי"). One photo or one video, a short
+   note, and one question: are people seen in it. The file goes to the private bucket marketing-media under staff/ and joins
+   the same line that WhatsApp media uses on its way to the marketing folder in Drive (crm_media_add). A picture with people
+   and no consent is saved marked "צריך הסכמה" and is not to be published. Opened from the staff member's Claude
+   (share_media gives a link with #c=<card>, already filled in) or by itself. Goods and finished work; never a bulk upload. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--line:#cdd3d6;--ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid var(--brass)}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.muted{color:var(--mute)}.small{font-size:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--red);font-weight:700;font-size:18px;background:var(--red-soft);border:2px solid var(--red);border-radius:12px;padding:12px 14px}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer;transition:transform .12s ease,opacity .16s ease}
+.go:active{transform:scale(.985)}
+.go[disabled]{opacity:.45;cursor:default}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+ul.can{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+ul.can li{display:flex;gap:10px;align-items:flex-start}
+ul.can li::before{content:"✓";flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;background:var(--green-soft);color:var(--green)}
+ul.can li.no::before{content:"✕";background:var(--red-soft);color:var(--red)}
+.who{font-weight:700}
+.rise{animation:rise .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}.go{transition:none}}
+
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:92px;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.pick{display:grid;place-items:center;gap:6px;min-height:170px;border:2px dashed var(--brass);border-radius:16px;background:var(--brass-soft);font-weight:700;font-size:22px;cursor:pointer;text-align:center;padding:14px;overflow:hidden}
+.pick:focus-within{outline:3px solid var(--brass);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick img,.pick video{max-width:100%;max-height:260px;border-radius:10px}
+.pick small{font-weight:400;font-size:16px;color:var(--mute)}
+.q{font-weight:700}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips button{font:inherit;font-weight:700;font-size:20px;min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.chips button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.note{background:var(--amber-soft);border-radius:12px;padding:12px 14px;font-size:17px}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--brass);transition:width .2s linear}
+.okbig{display:grid;place-items:center;gap:10px;text-align:center;font-size:22px;font-weight:700}
+.okbig span{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--green-soft);color:var(--green);font-size:40px;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.chips button,.bar i{transition:none}.okbig span{animation:none}}
+</style>
+</head>
+<body>
+<header><img src="../img/logo.jpg" alt=""><h1>תמונה לשיווק</h1></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box rise" autocomplete="on">
+    <h2>כניסה עם החשבון של ה-CRM</h2>
+    <p class="muted small">אותו אימייל וסיסמה כמו במערכת. פעם אחת בלבד.</p>
+    <div><label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr"></div>
+    <div><label for="lPw">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr"></div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"></main>
+
+<main id="form" class="hidden">
+  <section class="box rise">
+    <label class="pick" id="pick"><input id="file" type="file" accept="image/*,video/*"><span id="pickText">לבחור תמונה או סרטון<br><small>קובץ אחד. מוצרים, פרויקט גמור, אולם התצוגה</small></span></label>
+    <div><label for="note">מה רואים כאן?</label><textarea id="note" maxlength="300" placeholder="למשל: אמבטיה חופשית שהותקנה אצל לקוח בחיפה"></textarea></div>
+    <div><p class="q" id="qPeople">רואים בתמונה לקוחות או אנשים?</p><div class="chips" role="group" aria-labelledby="qPeople"><button type="button" data-people="0" aria-pressed="false">לא, רק מוצרים</button><button type="button" data-people="1" aria-pressed="false">כן, רואים אנשים</button></div></div>
+    <div id="consentBox" class="hidden"><p class="q" id="qConsent">הם הסכימו שנפרסם?</p><div class="chips" role="group" aria-labelledby="qConsent"><button type="button" data-consent="1" aria-pressed="false">כן, הסכימו</button><button type="button" data-consent="0" aria-pressed="false">עוד לא</button></div></div>
+    <p class="note hidden" id="needNote">נשמור את הקובץ מסומן "צריך הסכמה". הוא לא יתפרסם עד שתירשם הסכמה של מי שמופיע בו.</p>
+    <div class="bar hidden" id="bar"><i id="barI"></i></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="go" id="send" type="button">לשלוח</button>
+  </section>
+</main>
+
+<main id="msg" class="hidden">
+  <section class="box rise"><div class="okbig hidden" id="okBig"><span aria-hidden="true">✓</span></div><p id="msgText" role="status"></p><button class="go line hidden" id="again" type="button">לשלוח עוד אחד</button></section>
+</main>
+
+<script src="lib/supabase-2.120.0.js"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+var $ = function (id) { return document.getElementById(id); };
+var VIEWS = ['login', 'wait', 'form', 'msg'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function say(t, ok) { $('msgText').textContent = t; $('okBig').classList.toggle('hidden', !ok); $('again').classList.toggle('hidden', !ok); show('msg'); }
+/* the card the staff member's Claude prepared: its id rides in the hash (never sent to a server by the browser) */
+var CARD = (/^#c=([0-9a-f-]{36})$/i.exec(location.hash) || [])[1] || null;
+var me = null, busy = false, file = null, people = null, consent = null, slot = null;
+var MAX = 95 * 1024 * 1024;
+
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    loginBusy(false);
+    if (r.error) { $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+
+function press(attr, v) { document.querySelectorAll('[' + attr + ']').forEach(function (b) { b.setAttribute('aria-pressed', String(v !== null && b.getAttribute(attr) === (v ? '1' : '0'))); }); }
+function sync() {
+  press('data-people', people); press('data-consent', consent);
+  $('consentBox').classList.toggle('hidden', people !== true);
+  $('needNote').classList.toggle('hidden', !(people === true && consent === false));
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b || busy) return;
+  if (b.dataset.people) { people = b.dataset.people === '1'; if (!people) consent = null; $('err').textContent = ''; sync(); }
+  else if (b.dataset.consent) { consent = b.dataset.consent === '1'; $('err').textContent = ''; sync(); }
+});
+
+function signedIn(session) {
+  if (me && me.id === session.user.id) return;
+  me = session.user; show('wait');
+  sb.rpc('crm_me').then(function (r) {
+    if (r.error || !r.data) { say('החשבון ' + (me.email || '') + ' לא פעיל ב-CRM. לבקש מאביב.'); return; }
+    if (!CARD) return show('form');
+    return sb.rpc('crm_media_slot', { p_id: CARD }).then(function (q) {
+      slot = q.data || null;
+      if (!slot) { CARD = null; show('form'); return; }   // used or old: the page still works by itself
+      $('note').value = slot.note || '';
+      if (typeof slot.people === 'boolean') { people = slot.people; consent = people ? slot.consent === true : null; }
+      sync(); show('form');
+    });
+  }).catch(function () { say('אין חיבור כרגע. לנסות שוב בעוד רגע.'); });
+}
+
+$('file').addEventListener('change', function () {
+  var f = this.files && this.files[0]; $('err').textContent = '';
+  if (!f) return;
+  var img = String(f.type).indexOf('image/') === 0, vid = String(f.type).indexOf('video/') === 0;
+  if (!img && !vid) { this.value = ''; $('err').textContent = 'אפשר לבחור רק תמונה או סרטון.'; return; }
+  if (f.size > MAX) { this.value = ''; $('err').textContent = 'הקובץ גדול מדי (עד 95 מ״ב). לקצר את הסרטון ולנסות שוב.'; return; }
+  file = f;
+  var t = $('pickText'), el = document.createElement(img ? 'img' : 'video'), url = URL.createObjectURL(f);
+  el.src = url; el.alt = 'הקובץ שנבחר'; if (vid) { el.muted = true; el.playsInline = true; el.controls = true; }
+  t.textContent = ''; t.appendChild(el);
+  var s = document.createElement('small'); s.textContent = 'להחלפה: נגיעה'; t.appendChild(document.createElement('br')); t.appendChild(s);
+});
+
+var EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp' };
+function uuid() { return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+/* the upload itself, with a moving bar: straight to Storage with the person's own sign-in (policy mm_staff_ins) */
+function put(path, f, token) {
+  return new Promise(function (ok, bad) {
+    var x = new XMLHttpRequest();
+    x.open('POST', SB_URL + '/storage/v1/object/marketing-media/' + path);
+    x.setRequestHeader('authorization', 'Bearer ' + token); x.setRequestHeader('apikey', SB_KEY);
+    x.setRequestHeader('content-type', f.type); x.setRequestHeader('x-upsert', 'false');
+    x.upload.onprogress = function (e) { if (e.lengthComputable) $('barI').style.width = Math.round(e.loaded / e.total * 100) + '%'; };
+    x.onload = function () { x.status >= 200 && x.status < 300 ? ok() : bad(new Error('upload ' + x.status)); };
+    x.onerror = x.ontimeout = function () { bad(new Error('net')); };
+    x.send(f);
+  });
+}
+$('send').addEventListener('click', function () {
+  if (busy) return;
+  var note = $('note').value.trim();
+  if (!file) { $('err').textContent = 'קודם לבחור תמונה או סרטון.'; return; }
+  if (note.length < 2) { $('err').textContent = 'לכתוב במשפט קצר מה רואים.'; $('note').focus(); return; }
+  if (people === null) { $('err').textContent = 'לסמן אם רואים בתמונה אנשים.'; return; }
+  if (people && consent === null) { $('err').textContent = 'לסמן אם הם הסכימו לפרסום.'; return; }
+  busy = true; $('err').textContent = ''; $('send').disabled = true; $('send').textContent = 'שולח…'; $('bar').classList.remove('hidden'); $('barI').style.width = '0';
+  var path = 'staff/' + uuid() + '.' + (EXT[file.type] || (String(file.type).indexOf('video/') === 0 ? 'mp4' : 'jpg'));
+  var back = function (m) { busy = false; $('send').disabled = false; $('send').textContent = 'לשלוח'; $('bar').classList.add('hidden'); $('err').textContent = m; };
+  sb.auth.getSession().then(function (s) { return put(path, file, s.data.session.access_token); }).then(function () {
+    var p = { path: path, note: note, people: people, consent: people ? consent === true : null, sku: slot && slot.sku || null, cust: slot && slot.cust || null };
+    if (CARD) p.card = CARD;
+    return sb.rpc('crm_media_add', { p: p });
+  }).then(function (r) {
+    if (r.error || !r.data) return back('הקובץ עלה, אבל לא נרשם. לנסות שוב.');
+    if (r.data.refused) return back(r.data.refused);
+    busy = false; CARD = null; slot = null;
+    if (navigator.vibrate) navigator.vibrate(120);
+    say(r.data.need_consent ? 'נשמר, מסומן "צריך הסכמה". הוא לא יתפרסם עד שתירשם הסכמה.' : 'נשלח לשיווק. תודה!', true);
+  }).catch(function () { back('השליחה נכשלה. לבדוק שיש אינטרנט ולנסות שוב.'); });
+});
+$('again').addEventListener('click', function () { history.replaceState(null, '', location.pathname); location.reload(); });
+
+sb.auth.getSession().then(function (r) { if (r.data && r.data.session) signedIn(r.data.session); else show('login'); });
+sb.auth.onAuthStateChange(function (ev, session) { if (ev === 'SIGNED_IN' && session) setTimeout(function () { signedIn(session); }, 0); });
+})();
+</script>
+</body>
+</html>

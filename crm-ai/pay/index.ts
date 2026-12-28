@@ -3,6 +3,13 @@
 //   { action: "status" }                     -> { configured, auth }
 //   { action: "check" }   (Aviv only)        -> read-only auth test on /v1/transactions, remembers scheme A/B
 //   { action: "create", tail9, amount, description?, payments?, test? } -> { pr_link, pr_id, payments, id, pay_token, page_link? }
+//   { action: "send_link", id, phone }       -> { ok, how: "text" | "template" } or { ok: false, code, error, link, text }
+//     Aviv 22.12.2026 ("פשוט תזין לו את מספר הוואטסאפ וישלח לינק"): sends the link of an open request from the business
+//     WhatsApp to the number the staff member gave. Within 24 hours of the customer's last message it goes as a regular
+//     message (through wa-send, with its own rules); otherwise only as the template Meta approved (ziso_pay_link). While that
+//     template is not approved the answer is code "no_window" with the text ready, and the staff member sends it themselves.
+// Before a request is opened crm_pay_gate is asked (crm_pay_ways.sql): a payment the terminal holds now, or took and nobody
+// wrote or checked yet, gets no second way to be paid.
 // Keys come only from TRANZILA_APP_KEY / TRANZILA_SECRET (edge secrets). Nothing customer-related is logged.
 // A payment request only creates a link; nobody is charged until the customer pays. Tranzila's copy email goes to
 // our own mailbox; the link comes back to the CRM and staff send it on WhatsApp. test=true: ₪5 (issuers decline ₪1) to Aviv's own email, Aviv only.
@@ -21,6 +28,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const url = Deno.env.get("SUPABASE_URL")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, { auth: { autoRefreshToken: false, persistSession: false } });
 const TERMINAL = "avivziso", OWNER = "avivziso70@gmail.com", BIZ_EMAIL = "info@zisoceramics.com";
+// The owner signs in with the work address; the old private one is accepted until the move is complete.
+const OWNERS = [OWNER, "avivziso@zisoceramics.com"];
+const isOwner = (e: unknown) => OWNERS.includes(String(e || "").trim().toLowerCase());
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
@@ -62,6 +72,48 @@ export function frameUrl(row: { id: number; pay_token: string; amount: number | 
     zpay: String(row.id), zk: row.pay_token, success_url_address: SITE + "/pay/done.html", fail_url_address: SITE + "/pay/done.html?fail=1" });
   return `https://direct.tranzila.com/${TERMINAL}/iframenew.php?` + q.toString();
 }
+// The words that go with a link: the same as payText in the CRM chat (src/crm/index.html).
+const money = (n: unknown) => "₪" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+export const payText = (amount: unknown, link: string) => "סכום לתשלום: " + money(amount) + "\nלתשלום מאובטח בכרטיס אשראי, דרך טרנזילה:\n" + link +
+  "\nאחרי התשלום תקבלו מאיתנו אישור. לשאלות: 050-4770040\nנהניתם מהשירות? נשמח לדירוג קצר: " + SITE + "/rate/";
+const GRAPH = "https://graph.facebook.com/v23.0", PAY_TPL = "ziso_pay_link";
+async function sendLink(req: Request, body: Record<string, unknown>, jwt: string, email: string, staffName: string) {
+  const { data: row } = await admin.from("crm_pay_requests").select("id, tail9, amount, description, status, payments, pay_token, pr_link").eq("id", Number(body.id) || 0).maybeSingle();
+  if (!row || !row.pr_link) return json(req, { ok: false, code: "not_found", error: "בקשת התשלום לא נמצאה" }, 404);
+  if (row.status !== "created") return json(req, { ok: false, code: row.status, error: row.status === "paid" ? "הבקשה הזו כבר שולמה" : "הבקשה הזו כבר סגורה" }, 409);
+  let d = String(body.phone || "").replace(/\D/g, ""); if (d.startsWith("972")) d = "0" + d.slice(3);
+  if (!/^05\d{8}$/.test(d)) return json(req, { ok: false, code: "bad_phone", error: "זה לא מספר נייד ישראלי תקין" }, 400);
+  const t9 = d.slice(1), to = "972" + t9;
+  const { data: set } = await admin.from("crm_settings").select("pay_frame_on, send_enabled").eq("id", 1).maybeSingle();
+  const link = set?.pay_frame_on && Number(row.payments) === 1 ? SITE + "/pay/?t=" + row.pay_token : String(row.pr_link), text = payText(row.amount, link);
+  const log = (how: string, detail: Record<string, unknown> = {}) => admin.from("crm_audit").insert({ who: email, action: "pay_link_send", tail9: t9, detail: { id: row.id, how, ...detail } }).then(() => {}, () => {});
+  const w = await fetch(url + "/functions/v1/wa-send", { method: "POST", headers: { authorization: "Bearer " + jwt, "content-type": "application/json" }, body: JSON.stringify({ phone: d, text }), signal: AbortSignal.timeout(20000) }).catch(() => null);
+  const j: any = w ? await w.json().catch(() => null) : null;
+  if (j?.ok) { await log("text"); return json(req, { ok: true, how: "text", link }); }
+  // no answer at all: it may have gone out, so nothing is sent a second time from here
+  if (!j) { await log("unknown"); return json(req, { ok: false, code: "unknown", error: "לא ידוע אם ההודעה יצאה. לבדוק בשיחה עם הלקוח ב-CRM לפני ששולחים שוב", link, text }, 502); }
+  const outside = j.window === "closed" || String(j.error || "").startsWith("שולחים רק ללקוחות");
+  if (!outside || !set?.send_enabled) { await log("refused", { error: String(j.error || "").slice(0, 160) }); return json(req, { ok: false, code: "wa", error: String(j.error || "ההודעה לא נשלחה"), link, text }, 502); }
+  const { data: cfg } = await admin.from("wa_config").select("token, waba_id, phone_number_id").eq("id", 1).maybeSingle();
+  const h = { authorization: `Bearer ${cfg?.token}` };
+  const tp = cfg?.token ? await (await fetch(`${GRAPH}/${cfg.waba_id}/message_templates?name=${PAY_TPL}&fields=name,status`, { headers: h })).json().catch(() => ({})) : {};
+  if ((tp?.data || []).find((x: any) => x.name === PAY_TPL)?.status !== "APPROVED") {
+    await log("no_window");
+    return json(req, { ok: false, code: "no_window", error: "הלקוח לא כתב לנו בוואטסאפ ב-24 השעות האחרונות, ואז מותר לשלוח רק נוסח שמטא אישרה מראש", link, text }, 409);
+  }
+  const { data: cu } = await admin.from("crm_customers").select("name").eq("tail9", row.tail9).is("deleted_at", null).maybeSingle();
+  const one = (s: unknown, n: number) => String(s || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const params = [one(cu?.name, 40) || "לקוח יקר", Number(row.amount).toLocaleString("en-US", { maximumFractionDigits: 2 }), one(row.description, 60) || "הזמנה", link];
+  const sr = await fetch(`${GRAPH}/${cfg!.phone_number_id}/messages`, { method: "POST", headers: { ...h, "content-type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to, type: "template", template: { name: PAY_TPL, language: { code: "he" }, components: [{ type: "body", parameters: params.map((t) => ({ type: "text", text: t })) }] } }) }).catch(() => null);
+  const sj: any = sr ? await sr.json().catch(() => ({})) : null, wamid = sj?.messages?.[0]?.id;
+  if (!sr) { await log("unknown"); return json(req, { ok: false, code: "unknown", error: "לא ידוע אם ההודעה יצאה. לבדוק בשיחה עם הלקוח ב-CRM לפני ששולחים שוב", link, text }, 502); }
+  if (!sr.ok || !wamid) { await log("failed", { error: String(sj?.error?.message || sr.status).slice(0, 160) }); return json(req, { ok: false, code: "wa", error: "וואטסאפ לא קיבל את ההודעה", link, text }, 502); }
+  await admin.from("wa_messages").upsert({ id: wamid, ts: new Date().toISOString(), phone: d, dir: "out", type: "template", text: `שלום ${params[0]}, כאן זיסו קרמיקה. קישור לתשלום ${params[1]} ₪ עבור ${params[2]}: ${link}`,
+    name: staffName || null, source: "crm", biz_phone: "972504770040", raw: { template: PAY_TPL, crm: { by: email, pay_request: row.id } } }, { onConflict: "id", ignoreDuplicates: true });
+  await log("template");
+  return json(req, { ok: true, how: "template", link });
+}
 async function publicAction(req: Request, body: Record<string, unknown>) {
   const t = String(body.t || "").toLowerCase();
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(t)) return json(req, { ok: false, error: "קישור התשלום לא תקין" }, 400);
@@ -83,16 +135,17 @@ Deno.serve(async (req: Request) => {
   const { data: u } = await admin.auth.getUser(jwt);
   const email = u?.user?.email?.toLowerCase();
   if (!email) return json(req, { ok: false, error: "לא מחובר" }, 401);
-  const { data: staff } = await admin.from("crm_staff").select("email").eq("active", true).ilike("email", email).maybeSingle();
+  const { data: staff } = await admin.from("crm_staff").select("email, name").eq("active", true).ilike("email", email).maybeSingle();
   if (!staff) return json(req, { ok: false, error: "לא מורשה" }, 403);
   const configured = !!(Deno.env.get("TRANZILA_APP_KEY") && Deno.env.get("TRANZILA_SECRET"));
   const action = String(body.action || "");
 
   if (action === "status") return json(req, { ok: true, configured, auth: await getScheme() });
+  if (action === "send_link") return await sendLink(req, body, jwt, email, String(staff.name || ""));
   if (!configured) return json(req, { ok: false, error: "מפתחות טרנזילה עוד לא הוגדרו" }, 503);
 
   if (action === "check") {
-    if (email !== OWNER) return json(req, { ok: false, error: "רק אביב" }, 403);
+    if (!isOwner(email)) return json(req, { ok: false, error: "רק אביב" }, 403);
     const d = ilDate(), q = { terminal_name: TERMINAL, transaction_start_date: d, transaction_end_date: d, page: 1 };
     const out: Record<string, unknown> = {};
     for (const s of ["A", "B"] as const) {
@@ -110,9 +163,14 @@ Deno.serve(async (req: Request) => {
     const tail9 = String(body.tail9 || "").replace(/\D/g, "");
     if (tail9.length !== 9) return json(req, { ok: false, error: "tail9 חסר" }, 400);
     const test = body.test === true;
-    if (test && email !== OWNER) return json(req, { ok: false, error: "בדיקה רק לאביב" }, 403);
+    if (test && !isOwner(email)) return json(req, { ok: false, error: "בדיקה רק לאביב" }, 403);
     const amount = test ? 5 : Math.round(Number(body.amount) * 100) / 100;
     if (!(amount >= 1 && amount <= 200000)) return json(req, { ok: false, error: "סכום לא תקין" }, 400);
+    if (!test) {
+      // no answer from the gate never stops a payment: it is then opened as it always was
+      const { data: gate } = await admin.rpc("crm_pay_gate", { p_tail9: tail9, p_amount: amount, p_deal: Number(body.deal_id) || null });
+      if (gate?.refused) return json(req, { ok: false, code: "terminal", error: String(gate.refused) }, 409);
+    }
     const asked = test ? 1 : Math.min(12, Math.max(1, Math.round(Number(body.payments) || 1)));
     const desc = String(body.description || "תשלום לזיסו קרמיקה").slice(0, 80);
     const [c1, c2] = await Promise.all([

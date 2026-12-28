@@ -1,0 +1,4 @@
+-- applied 9.12.2026 as migration crm_auto_doc_send (see the comments inside the function in the database)
+-- crm_settings.auto_docs_tail9 text[] default '{}' (trial allow-list) + crm_auto_doc_send(p_taking_id, p_doc, p_kind, p_path)
+-- security definer, service_role only: inserts crm_docs (source 'robot', label 'SUMIT auto') and crm_doc_requests
+-- (channel 'wa-bot', status 'done', deliver_to '972'||tail9, requested_by 'auto:till') for wa-doc-deliver.

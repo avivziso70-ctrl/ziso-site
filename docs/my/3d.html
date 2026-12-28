@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#25292c">
+<title>ההזמנה שלכם | זיסו קרמיקה</title>
+<meta property="og:title" content="ההזמנה שלכם בזיסו קרמיקה">
+<meta property="og:description" content="מצב ההזמנה, מועדי אספקה, תשלומים ומסמכים. מתעדכן חי.">
+<meta property="og:image" content="https://www.zisoceramics.com/img/logo.jpg">
+<link rel="icon" href="../img/logo.jpg">
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* A dark showroom wall up top, porcelain below. Brass marks only what you can act on. Each product advances along four tiles. */
+:root{--porcelain:#f3f2ef;--surface:#fff;--graphite:#22262a;--stone:#5f5d58;--grout:#dfdcd6;--brass:#8a6a35;--brass-ink:#fff;--brass-soft:#efe7da;
+  --wall:#25292c;--wall-ink:#f2efe8;--wall-mute:#c9c3b7;--gold:#cfae74;--ok:#2e7d4f;--ok-soft:#e3f1e8;--due:#a23b2a;--due-soft:#f8e6e1;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root{--porcelain:#15171a;--surface:#1d2024;--graphite:#ecebe7;--stone:#a8a49d;--grout:#30343a;--brass:#cfae74;--brass-ink:#1a1610;--brass-soft:#2d271d;
+  --wall:#0f1113;--ok:#8fc9a0;--ok-soft:#1c2c23;--due:#ec9183;--due-soft:#36201c;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--porcelain);color:var(--graphite);font:17px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wrap{max-width:720px;margin-inline:auto;padding-inline:18px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.num{font-variant-numeric:tabular-nums}
+
+.wall{background:var(--wall);color:var(--wall-ink);padding:calc(14px + env(safe-area-inset-top)) 0 34px}
+.mark{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mark b{font:400 1.5rem/1 var(--display);letter-spacing:.3em;direction:ltr}
+.mark span{font-size:.85rem;color:var(--wall-mute)}
+.hero{margin-top:30px}
+.hero .hi{color:var(--gold);font-weight:600;font-size:.95rem;margin:0 0 6px}
+.hero h1{font-size:clamp(2rem,8.4vw,3rem);line-height:1.1}
+.hero .sub{color:var(--wall-mute);margin:10px 0 0;max-width:46ch}
+.course{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:26px 0 8px;padding:0;list-style:none}
+.course li{height:10px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+.course i{display:block;height:100%;width:0;background:var(--gold);transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;font-size:.78rem;color:var(--wall-mute);text-align:center}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:.82rem;color:var(--wall-mute);margin-top:18px}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#7fd39b;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.teamnote{margin-top:22px;border-inline-start:3px solid var(--gold);padding:4px 14px;color:var(--wall-ink)}
+.teamnote small{display:block;color:var(--wall-mute)}
+
+main section{padding:30px 0 6px}
+main h2{font-size:1.75rem;line-height:1.15;margin-bottom:12px}
+.lead{color:var(--stone);margin:-6px 0 14px}
+.tile{background:var(--surface);border:1px solid var(--grout);border-radius:4px;padding:16px;margin-bottom:10px}
+.prod h3{font:600 1.05rem/1.35 var(--body)}
+.prod .ph{display:flex;gap:12px;align-items:flex-start}.prod .ph>div{flex:1;min-width:0}
+.prod .pimg{flex:none;width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid var(--grout);border-radius:4px}
+.prod .meta{color:var(--stone);font-size:.93rem;margin-top:2px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0 6px;padding:0;list-style:none}
+.steps li{height:6px;border-radius:2px;background:var(--grout)}
+.steps li.on{background:var(--brass)}.steps li.half{background:linear-gradient(to left,var(--brass) 50%,var(--grout) 50%)}
+.state{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.95rem}
+.state b{font-weight:700}.state .eta{color:var(--stone)}
+.prod.done{opacity:.75}
+.case{margin-top:10px;padding:8px 12px;border-inline-start:3px solid var(--due);background:var(--due-soft);font-size:.93rem;border-radius:0 3px 3px 0}
+.case.closed{border-color:var(--ok);background:var(--ok-soft)}.case .d{color:var(--stone)}
+.prodhd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}.prodhd h2{margin:0!important}
+.vatsw{display:inline-flex;border:1px solid var(--grout);border-radius:999px;padding:3px;background:var(--surface)}
+.vatsw button{font:600 .9rem var(--body);color:var(--stone);background:transparent;border:0;border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer}
+.vatsw button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink)}
+.prod .meta .unitp{font-size:.88rem}
+.sumrow.sm{padding-top:6px;font-weight:400;color:var(--stone)}
+.sumrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 2px 0;font-weight:600}
+.sumrow .big{font:400 1.7rem var(--display)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--grout)}
+.kv:last-child{border-bottom:0}
+.bal .lab{color:var(--stone);font-size:.93rem}.bal .sum{font:400 2.2rem/1.1 var(--display)}
+.bal.due .sum{color:var(--due)}.bal.fine .sum{color:var(--ok)}
+.ordh{font-size:.95rem;font-weight:600;color:var(--stone);margin:18px 2px 8px}
+.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:32px}
+.fine-print{color:var(--stone);font-size:.86rem;margin:8px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:3px;border:1px solid var(--grout);background:var(--surface);color:inherit;font:600 1rem var(--body);cursor:pointer;text-decoration:none}
+.btn.brass{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.55;cursor:default}
+.payform{--zp-ink:var(--graphite);--zp-mute:var(--stone);--zp-line:var(--grout);--zp-accent:var(--brass);--zp-surface:var(--surface);margin-top:6px}
+.payform + .linkbtn{color:var(--stone);margin-top:6px}
+.paying .kv{display:none}
+.payok{background:var(--ok-soft);border-color:transparent}.payok h3{font:600 1.1rem var(--body);color:var(--ok);margin:0 0 4px}.payok p{margin:0}
+.payok .code{display:inline-block;margin-top:8px;padding:4px 10px;border:1px solid var(--ok);border-radius:3px;font-weight:600}
+.payerr{color:var(--due);font-weight:600;margin:10px 0 0}
+details{border-top:1px solid var(--grout)}
+details summary{cursor:pointer;padding:14px 2px;font-weight:600;min-height:48px;list-style:none;display:flex;justify-content:space-between}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";color:var(--stone);font-size:1.2rem}details[open] summary::after{content:"–"}
+.docs{margin:0 0 10px;padding:0;list-style:none;font-size:.95rem}
+.docs li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 2px;border-top:1px dashed var(--grout)}
+.docs .dr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.docs .pdf{min-height:40px;padding:0 12px;border:1px solid var(--grout);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
+.docs .pdf:disabled{opacity:.7;cursor:default}
+.docs .d{color:var(--stone)}
+.thread{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.thread li{max-width:88%;padding:10px 14px;border-radius:4px;background:var(--surface);border:1px solid var(--grout);white-space:pre-wrap;overflow-wrap:anywhere}
+.thread li.team{justify-self:end;background:var(--brass-soft);border-color:transparent}
+.thread small{display:block;color:var(--stone);font-size:.8rem;margin-top:3px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:0;border:0}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0}
+.chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--grout);border-radius:999px;background:var(--surface);cursor:pointer;font-size:.95rem}
+.chips input:checked+span{background:var(--graphite);color:var(--porcelain);border-color:var(--graphite)}
+.chips input:focus-visible+span{outline:2px solid var(--gold);outline-offset:3px}
+textarea{width:100%;min-height:110px;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--grout);border-radius:4px;padding:12px;resize:vertical}
+.msg{margin:10px 0 0;font-weight:600}.msg.ok{color:var(--ok)}.msg.err{color:var(--due)}
+.review{background:var(--wall);color:var(--wall-ink);border:0;text-align:center;padding:28px 18px}
+.review h2{margin-bottom:6px}.review p{color:var(--wall-mute);margin:0 0 16px}
+.review .btn{background:var(--gold);border-color:var(--gold);color:#1a1610}
+footer{margin-top:30px;padding:26px 0 calc(30px + env(safe-area-inset-bottom));border-top:1px solid var(--grout);color:var(--stone);font-size:.92rem}
+footer .acts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+footer .acts .btn{flex:1;min-width:150px}
+footer nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+
+.gate{min-height:100dvh;background:var(--wall);color:var(--wall-ink);display:grid;place-items:center;padding:24px}
+.gate .box{width:min(380px,100%);text-align:center}
+.gate b.z{font:400 1.6rem/1 var(--display);letter-spacing:.3em;direction:ltr;display:block;margin-bottom:34px}
+.gate h1{font-size:1.9rem;line-height:1.15}
+.gate p{color:var(--wall-mute);margin:10px 0 22px}
+.gate input{width:100%;min-height:62px;text-align:center;font:400 2rem var(--display);letter-spacing:.5em;direction:ltr;background:transparent;color:var(--wall-ink);border:1px solid rgba(255,255,255,.28);border-radius:3px;padding-inline-start:.5em}
+.gate .btn{margin-top:12px;background:var(--gold);border-color:var(--gold);color:#1a1610}
+.gate .msg{color:#f0a89b;min-height:1.6em}
+.demo{background:var(--gold);color:#1a1610;text-align:center;font-weight:600;font-size:.9rem;padding:6px 12px}
+.room3d{position:relative;padding:0;overflow:hidden;background:radial-gradient(120% 90% at 70% 10%,#fbfaf7,#e7e3dc);border-color:var(--grout)}
+@media (prefers-color-scheme:dark){.room3d{background:radial-gradient(120% 90% at 70% 10%,#2a2d31,#141619)}}
+.room{height:clamp(300px,62vw,460px);touch-action:none;cursor:grab}.room:active{cursor:grabbing}
+.room canvas{display:block;outline:none}
+.cap{position:absolute;inset-inline:12px;bottom:12px;display:flex;align-items:center;gap:10px;justify-content:space-between;pointer-events:none}
+.cap span{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--grout);border-radius:999px;padding:7px 14px;font-size:.92rem;max-width:calc(100% - 60px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .25s}
+.cap span b{font-weight:700}
+.cap button{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--grout);background:var(--surface);color:var(--graphite);font-size:1.2rem;cursor:pointer;flex:none}
+.rkey{display:flex;gap:18px;flex-wrap:wrap;color:var(--stone);font-size:.9rem;margin:10px 2px 0}
+.rkey i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-inline-end:6px;background:var(--brass)}
+.rkey i.way{background:transparent;border:1.5px dashed var(--gold)}
+.room-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--stone);font-size:.95rem}
+.prod.in3d{cursor:pointer}.prod.lit{outline:2px solid var(--gold);outline-offset:2px;transition:outline-color .3s}
+.notin{color:var(--stone);font-size:.86rem;margin:6px 2px 0}
+@media (prefers-reduced-motion:reduce){.course i{transition:none}.live::before{animation:none}}
+@media (min-width:760px){body{font-size:18px}.wall{padding-bottom:46px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cols .tile{margin:0}}
+</style>
+</head>
+<body>
+<div id="gate" class="gate hidden">
+  <form class="box" id="pinForm" novalidate>
+    <b class="z" aria-hidden="true">ZISO</b>
+    <h1 id="gTitle">ההזמנה שלכם מחכה כאן</h1>
+    <p id="gText">כדי לשמור על הפרטיות שלכם: 4 הספרות האחרונות של הטלפון שנתתם לנו.</p>
+    <p class="fine-print" style="opacity:.8">הדף אישי ומיועד רק לכם, אל תעבירו את הקישור הלאה. <a href="../privacy.html" style="color:inherit">פרטיות</a></p>
+    <label class="sr" for="pin">4 הספרות האחרונות של הטלפון</label>
+    <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-describedby="gMsg">
+    <button class="btn wide" id="pinGo">כניסה</button>
+    <p class="msg" id="gMsg" role="alert"></p>
+  </form>
+</div>
+
+<div id="page" class="hidden">
+  <div class="demo hidden" id="demoBar">דף לדוגמה. הפרטים כאן אינם של לקוח אמיתי.</div>
+  <header class="wall"><div class="wrap">
+    <div class="mark"><b aria-label="זיסו קרמיקה">ZISO</b><span id="dealNo"></span></div>
+    <div class="hero">
+      <p class="hi" id="hi"></p>
+      <h1 id="headline" aria-live="polite"></h1>
+      <p class="sub" id="sub"></p>
+      <ol class="course" id="course" aria-hidden="true"><li><i></i></li><li><i></i></li><li><i></i></li><li><i></i></li></ol>
+      <div class="legend" aria-hidden="true"><span>הוזמן</span><span>הספק אישר</span><span>אצלנו</span><span>נמסר</span></div>
+      <div class="teamnote hidden" id="teamNote"><small>עדכון מהצוות</small><span id="teamNoteT"></span></div>
+      <div class="live" id="live">מתעדכן חי</div>
+    </div>
+  </div></header>
+
+  <main class="wrap">
+    <section aria-labelledby="h3d" id="sec3d">
+      <h2 id="h3d">ככה זה ייראה אצלכם</h2>
+      <p class="lead">הדמיה חיה שנבנית מהמוצרים שבחרתם. מה שכבר אצלנו מופיע מלא, ומה שעוד בדרך מופיע שקוף ומתמלא כשהוא מגיע. מסובבים באצבע, ולחיצה על מוצר מציגה מה הוא.</p>
+      <div class="tile room3d"><div id="room" class="room" role="img" aria-label="הדמיה תלת ממדית של חדר הרחצה עם המוצרים שבהזמנה"><div class="room-load" id="roomLoad">בונה את ההדמיה...</div></div>
+        <div class="cap"><span id="cap">לחצו על מוצר בהדמיה</span><button type="button" id="roomHome" aria-label="חזרה לזווית ההתחלה">↺</button></div></div>
+      <div class="rkey" aria-hidden="true"><span><i></i>כבר אצלנו</span><span><i class="way"></i>בדרך אליכם</span></div>
+      <p class="notin" id="notIn"></p>
+      <p class="fine-print">הדמיה להמחשה בלבד. הגוונים, המידות והמיקום בחדר משוערים לפי תיאור המוצרים, ואינם חלק מתנאי ההזמנה.</p>
+    </section>
+
+    <section aria-labelledby="hProd">
+      <div class="prodhd"><h2 id="hProd">המוצרים שלכם</h2>
+        <div class="vatsw" role="group" aria-label="הצגת המחירים"><button type="button" data-vat="1" aria-pressed="true">כולל מע"מ</button><button type="button" data-vat="0" aria-pressed="false">לפני מע"מ</button></div></div>
+      <div id="prods"></div>
+      <div id="exVat" class="hidden"><div class="sumrow sm"><span>סה"כ לפני מע"מ</span><span class="num" id="totEx"></span></div><div class="sumrow sm"><span>מע"מ 18%</span><span class="num" id="totVat"></span></div></div>
+      <div class="sumrow"><span id="totLab">סה"כ העסקה, כולל מע"מ</span><span class="big num" id="total"></span></div>
+      <p class="fine-print" id="dest"></p>
+    </section>
+
+    <section aria-labelledby="hMoney">
+      <h2 id="hMoney">חשבון ותשלומים</h2>
+      <div id="payOk" aria-live="polite"></div>
+      <div id="payBox"></div>
+      <div class="tile bal hidden" id="bal"><div class="lab" id="balLab"></div><div class="sum num" id="balSum"></div><p class="fine-print" id="balAs"></p></div>
+      <div id="paidBox"></div>
+      <div id="docBox"></div>
+      <p class="fine-print">התשלום נעשה בעמוד מאובטח של חברת הסליקה. פרטי הכרטיס לא נשמרים אצלנו. <a href="../terms.html">תנאים, ביטולים והחזרות</a>.</p>
+    </section>
+
+    <section aria-labelledby="hTalk">
+      <h2 id="hTalk">בקשות ושאלות</h2>
+      <p class="lead">שיניתם דעה? צריך לתאם אספקה? משהו הגיע לא כמו שצריך? כותבים כאן וזה מגיע מיד לצוות.</p>
+      <ul class="thread" id="thread" aria-label="ההתכתבות עם הצוות"></ul>
+      <form id="noteForm" novalidate>
+        <fieldset class="chips"><legend class="sr">סוג הפנייה</legend>
+          <label><input type="radio" name="kind" value="question" checked><span>שאלה</span></label>
+          <label><input type="radio" name="kind" value="change"><span>שינוי במוצר</span></label>
+          <label><input type="radio" name="kind" value="delivery"><span>תיאום אספקה</span></label>
+          <label><input type="radio" name="kind" value="problem"><span>בעיה במוצר</span></label>
+        </fieldset>
+        <label class="sr" for="noteT">ההודעה שלכם</label>
+        <textarea id="noteT" maxlength="1000" placeholder="מה תרצו שנדע?"></textarea>
+        <button class="btn brass wide" id="noteGo" style="margin-top:10px">שליחה לצוות</button>
+        <p class="msg" id="noteMsg" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="hidden" id="reviewSec" aria-labelledby="hRev">
+      <div class="tile review"><h2 id="hRev">נהנים מהבית החדש?</h2><p>ביקורת קצרה בגוגל עוזרת למשפחות אחרות למצוא אותנו. תודה מראש.</p>
+        <a class="btn" href="https://g.page/r/CewpRPPNS-JNEAE/review" target="_blank" rel="noopener noreferrer">לכתוב ביקורת בגוגל</a></div>
+    </section>
+  </main>
+
+  <footer><div class="wrap">
+    <div class="acts"><a class="btn" href="https://wa.me/972504770040" target="_blank" rel="noopener noreferrer">וואטסאפ לצוות</a><a class="btn" href="tel:0504770040">חיוג 050-4770040</a></div>
+    <div>זיסו קרמיקה, עוצמה 5, טירת כרמל. א׳ עד ה׳ 08:00 עד 18:00, ו׳ 08:00 עד 13:30.</div>
+    <div>הדף מציג רק את פרטי ההזמנה שלכם, מתוך המערכות של זיסו. לא רוצים את הדף? <button type="button" id="closeMe" class="linkbtn">סגירת הדף שלי</button></div>
+    <nav aria-label="מידע משפטי"><a href="../accessibility.html">הצהרת נגישות</a><a href="../privacy.html">פרטיות</a><a href="../terms.html">תנאים</a></nav>
+  </div></footer>
+</div>
+
+<div id="dead" class="gate hidden"><div class="box"><b class="z" aria-hidden="true">ZISO</b><h1 id="deadT">הקישור לא בתוקף</h1><p id="deadP">בקשו מאיתנו קישור חדש ונשלח מיד.</p>
+  <a class="btn wide" href="https://wa.me/972504770040" style="background:var(--gold);border-color:var(--gold);color:#1a1610">וואטסאפ לזיסו קרמיקה</a></div></div>
+
+<script src="../pay/pay.js?v=1811b"></script>
+<script>
+(function () {
+'use strict';
+var SB = 'https://ppnjosyraosrdephsksu.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var token = decodeURIComponent((location.hash || '').replace(/^#/, '')), demo = token === 'demo', pin = '', data = null, timer = null;
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var VAT = 1.18, withVat = true; try { withVat = localStorage.getItem('ziso-my-vat') !== '0'; } catch (e) { }
+var px = function (n) { return withVat ? Number(n) || 0 : (Number(n) || 0) / VAT; };   // prices are stored including VAT
+document.querySelectorAll('[data-vat]').forEach(function (b) { b.addEventListener('click', function () {
+  withVat = b.dataset.vat === '1'; try { localStorage.setItem('ziso-my-vat', withVat ? '1' : '0'); } catch (e) { }
+  document.querySelectorAll('[data-vat]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); if (data) draw(data);
+}); });
+document.querySelectorAll('[data-vat]').forEach(function (x) { x.setAttribute('aria-pressed', String((x.dataset.vat === '1') === withVat)); });
+var nis = function (n) { return '₪' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('he-IL', { maximumFractionDigits: 2 }); };
+var day = function (d) { return d ? new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' }) : ''; };
+var dayS = function (d) { return d ? new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' }) : ''; };
+var store = { get: function () { try { return localStorage.getItem('ziso-my-' + token.slice(0, 10)) || ''; } catch (e) { return ''; } }, set: function (v) { try { v ? localStorage.setItem('ziso-my-' + token.slice(0, 10), v) : localStorage.removeItem('ziso-my-' + token.slice(0, 10)); } catch (e) { } } };
+function show(id) { ['gate', 'page', 'dead'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function rpc(fn, body) {
+  return fetch(SB + fn, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.ok ? r.json() : { ok: false, error: 'net' }; }, function () { return { ok: false, error: 'net' }; });
+}
+
+/* ---------- sample for #demo ---------- */
+function sample() {
+  var d = function (n) { return new Date(Date.now() + n * 864e5).toISOString(); };
+  return { ok: true, deal: { no: 'D0042', name: 'דנה כהן', status: 'ordered', total: 17600, note: 'הארון הגיע מוקדם מהצפוי. נתאם איתכם אספקה אחת לכל המוצרים.', deliver_to: 'customer', address: 'הגפן 12, חיפה' },
+    lines: [
+      { desc: 'אריח פורצלן אפור מט', size: '60/120', unit: 'מ"ר', qty: 42, sell: 189, stage: 'ready', ordered_at: d(-12), arrived_at: d(-2) },
+      { desc: 'ארון אמבטיה תלוי אגוז', size: '80 ס"מ', unit: 'יח\'', qty: 1, sell: 3290, stage: 'ready', ordered_at: d(-12), arrived_at: d(-1) },
+      { desc: 'סוללה סמויה 3 דרך שחור מט', unit: 'יח\'', qty: 1, sell: 1840, stage: 'confirmed', ordered_at: d(-5), confirmed_at: d(-4), eta: d(6), eta_from: 'stats' },
+      { desc: 'מראה עגולה מוארת', size: '80 ס"מ', unit: 'יח\'', qty: 1, sell: 890, stage: 'ready', ordered_at: d(-12), arrived_at: d(-3) },
+      { desc: 'מקלחון ניצב זכוכית שקופה פרופיל שחור', size: '90 ס"מ', unit: 'יח\'', qty: 1, sell: 2450, stage: 'confirmed', ordered_at: d(-6), confirmed_at: d(-5), eta: d(9), eta_from: 'stats' },
+      { desc: 'אסלה תלויה ללא שפה', unit: 'יח\'', qty: 1, sell: 1192, stage: 'ordered', ordered_at: d(-1), cases: [{ kind: 'defect', status: 'supplier', at: d(-1) }] },
+      { desc: 'דבק לבן C2TE, שק 25 ק"ג', unit: 'יח\'', qty: 12, sell: 0, stage: 'delivered', delivered_at: d(-3) } ],
+    money: { known: true, balance: 9600, as_of: d(0), to_pay: [{ amount: 9600, what: 'יתרה לפני אספקה', link: '#demo' }], paid: [{ amount: 8000, what: 'מקדמה על ההזמנה', at: d(-12) }],
+      invoices: [{ doc: 'IN26001234', date: d(-12), amount: 8000 }], receipts: [{ doc: 'RC26005678', date: d(-12), amount: 8000, method: 'אשראי' }] },
+    notes: [{ side: 'customer', kind: 'delivery', text: 'אפשר לקבל הכול ביום חמישי בבוקר?', at: d(-1) }, { side: 'team', by: 'אילת', text: 'בשמחה. נתאם סופית ברגע שהאסלה מגיעה.', at: d(-1) }] };
+}
+
+/* ---------- draw ---------- */
+var RANK = { chosen: 0, ordered: 1, confirmed: 2, partial: 2.5, ready: 3, delivered: 4 };
+var LABEL = { chosen: 'נבחר, בטיפול אצלנו', ordered: 'הוזמן מהספק', confirmed: 'הספק אישר את ההזמנה', partial: 'חלק כבר הגיע אלינו', ready: 'אצלנו, מוכן בשבילכם', delivered: 'נמסר' };
+var CKIND = { change: 'בקשת שינוי', cancel: 'ביטול', defect: 'דיווח על פגם', 'return': 'החזרה' }, COUT = { replaced: 'הוחלף', credited: 'זוכה בחשבון', refunded: 'הכסף הוחזר', cancelled: 'בוטל', none: 'נסגר' };
+function caseLines(l) {
+  return (l.cases || []).map(function (c) {
+    var st = c.status === 'done' ? (COUT[c.outcome] || 'נסגר') : c.status === 'supplier' ? 'בטיפול מול הספק' : 'בטיפול אצלנו';
+    return '<div class="case' + (c.status === 'done' ? ' closed' : '') + '"><b>' + CKIND[c.kind] + '</b> · ' + st + ' <span class="d">' + dayS(c.at) + '</span></div>';
+  }).join('');
+}
+function stateLine(l) {
+  var when = l.stage === 'delivered' ? l.delivered_at : l.stage === 'ready' || l.stage === 'partial' ? l.arrived_at : l.stage === 'confirmed' ? l.confirmed_at : l.stage === 'ordered' ? l.ordered_at : null;
+  var eta = '';
+  if (RANK[l.stage] < 3) eta = l.eta ? (l.eta_from === 'stats' ? 'צפוי להגיע סביב ' : 'צפוי להגיע ב-') + day(l.eta) : RANK[l.stage] >= 1 ? 'נעדכן כאן כשיהיה מועד הגעה' : '';
+  return '<div class="state"><span><b>' + LABEL[l.stage] + '</b>' + (when ? ' · ' + day(when) : '') + '</span>' + (eta ? '<span class="eta">' + eta + '</span>' : '') + '</div>';
+}
+function draw(j) {
+  data = j; var d = j.deal, L = j.lines || [], n = L.length, m = j.money || {};
+  var first = String(d.name || '').trim().split(/\s+/)[0];
+  $('dealNo').textContent = 'עסקה ' + d.no; $('hi').textContent = first ? 'שלום ' + first : 'שלום';
+  var cnt = function (r) { return L.filter(function (l) { return RANK[l.stage] >= r; }).length; };
+  var del = cnt(4), rdy = cnt(3), ord = cnt(1), h, s;
+  if (d.status === 'cancelled') { h = 'ההזמנה בוטלה'; s = 'אם שילמתם על ההזמנה, נחזור אליכם לגבי ההחזר. לכל שאלה אפשר לכתוב לנו כאן למטה.'; }
+  else if (!n) { h = 'הרשימה שלכם בבנייה'; s = 'ברגע שנבחר יחד את המוצרים, הם יופיעו כאן.'; }
+  else if (del === n) { h = 'הכול נמסר. תתחדשו!'; s = 'כל המוצרים אצלכם. אנחנו כאן לכל שאלה גם אחרי.'; }
+  else if (rdy === n) { h = 'הכול כבר אצלנו ומחכה לכם'; s = d.deliver_to === 'customer' ? 'נתאם איתכם מועד אספקה.' : 'אפשר לתאם איסוף או אספקה.'; }
+  else if (rdy) { h = rdy + ' מתוך ' + n + ' מוצרים כבר הגיעו'; s = 'השאר בדרך. כל שינוי מופיע כאן באותו רגע.'; }
+  else if (ord) { h = 'ההזמנה שלכם בדרך'; s = ord === n ? 'כל המוצרים הוזמנו מהספקים. נעדכן כאן על כל התקדמות.' : ord + ' מתוך ' + n + ' מוצרים כבר הוזמנו מהספקים.'; }
+  else { h = 'הרשימה שלכם מוכנה'; s = 'אנחנו מתחילים להזמין. כל התקדמות תופיע כאן.'; }
+  if ($('headline').textContent !== h) $('headline').textContent = h; $('sub').textContent = s;
+  [1, 2, 3, 4].forEach(function (r, i) { $('course').children[i].firstChild.style.width = (n ? Math.round(cnt(r) / n * 100) : 0) + '%'; });
+  $('teamNote').classList.toggle('hidden', !d.note); $('teamNoteT').textContent = d.note || '';
+  var lastOrd = null, multi = L.some(function (l) { return l.order; });
+  $('prods').innerHTML = L.map(function (l, li) {
+    var head = '';
+    if (multi && (l.order || '') !== lastOrd) { lastOrd = l.order || ''; head = '<h3 class="ordh">' + (l.order ? 'הזמנה <span class="ltr">' + esc(l.order) + '</span>' + (l.order_date ? ' · ' + dayS(l.order_date) : '') : 'מוצרים נוספים') + '</h3>'; }
+    var r = RANK[l.stage], q = Number(l.qty) || 0, tot = (Number(l.sell) || 0) * q;
+    return head + '<article class="tile prod' + (r === 4 ? ' done' : '') + (shown3d.indexOf(li) > -1 ? ' in3d' : '') + '" data-li="' + li + '"><div class="ph">' + (pics[li] ? '<img class="pimg" alt="" loading="lazy" src="' + esc(pics[li]) + '">' : '') + '<div><h3>' + esc(l.desc) + (l.size ? ' <span class="ltr">' + esc(l.size) + '</span>' : '') + '</h3>' +
+      '<div class="meta"><span>' + q.toLocaleString('he-IL') + (l.unit ? ' ' + esc(l.unit) : '') + (Number(l.sell) > 0 ? ' <span class="unitp num">× ' + nis(px(l.sell)) + '</span>' : '') + '</span>' + (tot ? '<span class="num">' + nis(px(tot)) + '</span>' : '') + '</div></div></div>' +
+      '<ol class="steps" aria-hidden="true">' + [1, 2, 3, 4].map(function (k) { return '<li class="' + (r >= k ? 'on' : r > k - 1 ? 'half' : '') + '"></li>'; }).join('') + '</ol>' + stateLine(l) + (l.est ? '<div class="case">מחיר משוער. המחיר הסופי יאושר לפני ההזמנה.</div>' : '') +
+      (Number(l.delivered_qty) > 0 && r < 4 ? '<div class="case closed">נמסרו ' + Number(l.delivered_qty).toLocaleString('he-IL') + ' מתוך ' + q.toLocaleString('he-IL') + '</div>' : '') + caseLines(l) + '</article>';
+  }).join('') || '<p class="lead">עוד אין מוצרים ברשימה.</p>';
+  $('total').textContent = nis(d.total);
+  $('exVat').classList.toggle('hidden', withVat || !Number(d.total)); $('totEx').textContent = nis(Number(d.total) / VAT); $('totVat').textContent = nis(Number(d.total) - Number(d.total) / VAT);
+  var nOrd = {}; L.forEach(function (l) { if (l.order) nOrd[l.order] = 1; }); $('totLab').textContent = Object.keys(nOrd).length > 1 ? 'סה"כ כל ההזמנות, כולל מע"מ' : 'סה"כ העסקה, כולל מע"מ';
+  $('dest').textContent = d.deliver_to === 'customer' ? 'אספקה לכתובת: ' + (d.address || 'נתאם איתכם') + '.' : 'איסוף או אספקה מאולם התצוגה בטירת כרמל.';
+
+  var pay = m.to_pay || [], paid = m.paid || [];
+  // With a pay token the card form opens inside this page (ZisoPay, /pay/pay.js); without one the button is Tranzila's link.
+  // While a form is open the tiles are left alone, so the 45-second refresh does not close it under the customer's hands.
+  if (!payOpen) $('payBox').innerHTML = pay.map(function (p, i) { return '<div class="tile"><div class="kv" style="border:0;padding-top:0"><span>' + esc(p.what || 'תשלום') + '</span><b class="num">' + nis(p.amount) + '</b></div>' + (p.token && window.ZisoPay ? '<button type="button" class="btn brass wide" data-pay="' + i + '">לתשלום מאובטח ' + nis(p.amount) + '</button>' : '<a class="btn brass wide" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">לתשלום מאובטח ' + nis(p.amount) + '</a>') + '</div>'; }).join('');
+  $('bal').classList.toggle('hidden', !m.known);
+  if (m.known) {
+    var b = Math.abs(m.balance) < 10 ? 0 : Number(m.balance);
+    $('bal').className = 'tile bal ' + (b > 0 ? 'due' : 'fine');
+    $('balLab').textContent = b > 0 ? 'יתרה לתשלום' : b < 0 ? 'שולם מראש, לזכותכם' : 'החשבון מאוזן';
+    $('balSum').textContent = b ? nis(Math.abs(b)) : 'אין יתרה פתוחה';
+    $('balAs').textContent = 'לפי חשבוניות וקבלות שהופקו' + (m.as_of ? ', נכון ל-' + new Date(m.as_of).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') + '. תשלום שנעשה עכשיו יופיע אחרי העדכון הבא.';
+  }
+  $('paidBox').innerHTML = paid.length ? '<div class="tile">' + paid.map(function (p) { return '<div class="kv"><span>✓ שולם · ' + esc(p.what || '') + ' <span class="d">' + dayS(p.at) + '</span></span><b class="num">' + nis(p.amount) + '</b></div>'; }).join('') + '</div>' : '';
+  var docs = function (t, a) { return a && a.length ? '<details><summary>' + t + ' (' + a.length + ')</summary><ul class="docs">' + a.map(function (x) { return '<li><span><span class="ltr">' + esc(x.doc) + '</span> <span class="d">· ' + dayS(x.date) + (x.method ? ' · ' + esc(x.method) : '') + '</span></span><span class="dr"><b class="num">' + nis(x.amount) + '</b>' + (/^ON/.test(x.doc) ? '' : '<button type="button" class="pdf" data-doc="' + esc(x.doc) + '"' + (pdfSt[x.doc] ? ' disabled' : '') + '>' + (pdfSt[x.doc] || 'PDF ↓') + '</button>') + '</span></li>'; }).join('') + '</ul></details>' : ''; };
+  var OST = { 'שולמה': 'שולמה', 'ממתין לתשלום': 'ממתינה לתשלום', 'בוצעה': 'סופקה', 'טיוטא': 'בהכנה', 'פתוחה': 'פתוחה', 'מאושרת לבצוע': 'אושרה' };
+  var O = j.orders || [];
+  var oh = O.length ? '<details' + (O.length > 1 ? ' open' : '') + '><summary>ההזמנות שלכם (' + O.length + ')</summary><ul class="docs">' + O.map(function (o) { return '<li><span><span class="ltr">' + esc(o.so) + '</span> <span class="d">· ' + dayS(o.date) + ' · ' + esc(OST[o.status] || o.status || '') + '</span></span><b class="num">' + nis(o.amount) + '</b></li>'; }).join('') + '</ul></details>' : '';
+  var dh = oh + docs('קבלות', m.receipts) + docs('חשבוניות', m.invoices);
+  var dbh = dh ? dh + '<p class="fine-print">כל קבלה וחשבונית אפשר להוריד כ-PDF. מסמך חדש מוכן להורדה עד הבוקר שאחרי. צריכים אותו מיד? כתבו לנו ונשלח עותק.</p>' : (!pay.length && !paid.length && !m.known ? '<p class="lead">תשלומים ומסמכים יופיעו כאן.</p>' : '');
+  if (dbh !== docHtml) { var op = {}; $('docBox').querySelectorAll('details').forEach(function (e, i) { if (e.open) op[i] = 1; }); docHtml = dbh; $('docBox').innerHTML = dbh; $('docBox').querySelectorAll('details').forEach(function (e, i) { if (op[i]) e.open = true; }); }
+  $('thread').innerHTML = (j.notes || []).map(function (x) { return '<li class="' + (x.side === 'team' ? 'team' : 'me') + '">' + esc(x.text) + '<small>' + (x.side === 'team' ? esc(x.by || 'הצוות') : 'אתם') + ' · ' + new Date(x.at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</small></li>'; }).join('');
+  $('reviewSec').classList.toggle('hidden', !(n && del === n));
+  show('page'); room(L);
+}
+
+
+/* ---------- live 3D room from the order's products (room3d.js, three.js loaded only when needed) ---------- */
+var R3D_SRC = 'room3d.js?v=0812';
+var room3d = null, shown3d = [], r3State = 0, r3Lines = null;
+var LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'];
+function loadJs(u) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function room(L) {
+  r3Lines = L;
+  if (room3d) { room3d.update(L); return; }
+  if (r3State) return; r3State = 1;
+  var go = function () {
+    (window.THREE ? Promise.resolve() : loadJs(LIBS[0])).then(function () { return window.THREE.OrbitControls ? 0 : loadJs(LIBS[1]); }).then(function () { return window.ZisoRoom3D ? 0 : loadJs(R3D_SRC); }).then(function () {
+      $('roomLoad').remove();
+      room3d = ZisoRoom3D.mount($('room'), r3Lines, {
+        onShown: function (s) {
+          shown3d = s; document.querySelectorAll('.prod[data-li]').forEach(function (a) { a.classList.toggle('in3d', s.indexOf(Number(a.dataset.li)) > -1); });
+          var out = (r3Lines || []).filter(function (l, i) { return s.indexOf(i) < 0; }).map(function (l) { return l.desc; });
+          $('notIn').textContent = out.length ? 'לא מופיעים בהדמיה: ' + out.join(', ') + '.' : '';
+        },
+        onPick: function (i) {
+          var l = i == null ? null : (r3Lines || [])[i];
+          $('cap').innerHTML = l ? '<b>' + esc(l.desc) + '</b> · ' + esc(LABEL[l.stage] || '') : 'לחצו על מוצר בהדמיה';
+          document.querySelectorAll('.prod.lit').forEach(function (a) { a.classList.remove('lit'); });
+          var a = i == null ? null : document.querySelector('.prod[data-li="' + i + '"]'); if (a) { a.classList.add('lit'); setTimeout(function () { a.classList.remove('lit'); }, 2400); }
+        } });
+      if (!room3d) $('sec3d').classList.add('hidden');
+    }).catch(function () { $('sec3d').classList.add('hidden'); });
+  };
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }) : null;
+  io ? io.observe($('sec3d')) : go();
+}
+$('roomHome').addEventListener('click', function () { if (room3d) room3d.home(); });
+$('prods').addEventListener('click', function (e) {
+  var a = e.target.closest('.prod.in3d'); if (!a || !room3d || e.target.closest('a,button')) return;
+  var i = Number(a.dataset.li), l = (r3Lines || [])[i];
+  $('sec3d').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  room3d.focus(i); $('cap').innerHTML = '<b>' + esc(l.desc) + '</b> · ' + esc(LABEL[l.stage] || '');
+});
+
+/* ---------- pay inside the page ---------- */
+var payOpen = null, PAY_FN = 'https://ppnjosyraosrdephsksu.supabase.co/functions/v1/crm-pay';
+function payClose() { if (payOpen) { payOpen.h.destroy(); payOpen = null; } if (data) draw(data); }
+$('payBox').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-pay]'), x = e.target.closest('[data-payx]');
+  if (x) { payClose(); return; }
+  if (!b || payOpen || !data) return;
+  var p = ((data.money || {}).to_pay || [])[Number(b.dataset.pay)]; if (!p || !p.token) return;
+  var tile = b.parentNode, form = document.createElement('div'), back = document.createElement('button');
+  form.className = 'payform'; back.type = 'button'; back.className = 'linkbtn'; back.dataset.payx = '1'; back.textContent = 'לא עכשיו, לסגור את הטופס';
+  b.remove(); tile.classList.add('paying'); tile.insertAdjacentHTML('afterbegin', '<h3 style="font:600 1rem var(--body);margin:0 0 12px">' + esc(p.what || 'תשלום') + '</h3>'); tile.appendChild(form); tile.appendChild(back);
+  payOpen = { h: ZisoPay.mount(form, { pay: p.token,
+    onPaid: function () {
+      fetch(PAY_FN, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY }, body: JSON.stringify({ action: 'pay_info', t: p.token }) })
+        .then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (r) {
+          $('payOk').innerHTML = '<div class="tile payok"><h3>✓ התשלום התקבל, תודה</h3><p>' + esc(p.what || 'תשלום') + ' · <b class="num">' + nis(r.amount || p.amount) + '</b></p>' +
+            (r.code ? '<span class="code">מספר אישור <span class="ltr num">' + esc(r.code) + '</span></span>' : '') + '<p class="fine-print">כדאי לשמור את מספר האישור. התשלום מופיע גם ברשימה למטה.</p></div>';
+          payOpen.h.destroy(); payOpen = null; load();
+        });
+    },
+    onError: function (msg) {
+      payOpen.h.destroy(); payOpen = null; form.remove(); back.remove(); tile.classList.remove('paying'); tile.querySelector('h3').remove();
+      tile.insertAdjacentHTML('beforeend', '<p class="payerr" role="alert">' + esc(msg || 'טופס התשלום לא נפתח.') + '</p><a class="btn wide" style="margin-top:10px" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">לתשלום בעמוד המאובטח של טרנזילה</a>');
+    } }) };
+  form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+
+/* ---------- load ---------- */
+function load(first) {
+  if (demo) { $('demoBar').classList.remove('hidden'); draw(sample()); return; }
+  rpc('crm_my', { p_token: token, p_pin: pin || null }).then(function (j) {
+    if (j.ok) { store.set(pin); draw(j); getPics(); return; }
+    if (j.error === 'net') { if (first && !data) { $('deadT').textContent = 'אין חיבור כרגע'; $('deadP').textContent = 'בדקו את האינטרנט ונסו שוב בעוד רגע.'; show('dead'); } return; }
+    if (j.error === 'not_found') { show('dead'); return; }
+    store.set(''); clearInterval(timer);
+    $('gMsg').textContent = j.error === 'locked' ? 'יותר מדי ניסיונות. אפשר לנסות שוב בעוד רבע שעה.' : j.error === 'pin_wrong' ? 'הספרות לא תואמות. נשארו ' + (j.tries_left || 0) + ' ניסיונות.' : '';
+    $('pinGo').disabled = j.error === 'locked'; $('pin').value = ''; pin = ''; show('gate'); $('pin').focus();
+  });
+}
+$('pinForm').addEventListener('submit', function (e) {
+  e.preventDefault(); var v = $('pin').value.replace(/\D/g, '');
+  if (v.length !== 4) { $('gMsg').textContent = 'צריך 4 ספרות.'; return; }
+  pin = v; $('gMsg').textContent = ''; load(true); poll();
+});
+$('noteForm').addEventListener('submit', function (e) {
+  e.preventDefault(); var t = $('noteT').value.trim(), m = $('noteMsg'), b = $('noteGo');
+  if (t.length < 2) { m.className = 'msg err'; m.textContent = 'כתבו כמה מילים ואז שלחו.'; $('noteT').focus(); return; }
+  var kind = document.querySelector('input[name=kind]:checked').value;
+  if (demo) { data.notes.push({ side: 'customer', text: t, at: new Date().toISOString() }); $('noteT').value = ''; draw(data); m.className = 'msg ok'; m.textContent = 'בדף אמיתי ההודעה מגיעה מיד לצוות.'; return; }
+  b.disabled = true; b.textContent = 'שולח...';
+  rpc('crm_my_note', { p_token: token, p_pin: pin, p_kind: kind, p_text: t }).then(function (j) {
+    b.disabled = false; b.textContent = 'שליחה לצוות';
+    if (j.ok) { $('noteT').value = ''; m.className = 'msg ok'; m.textContent = 'התקבל. הצוות רואה את זה עכשיו ויחזור אליכם.'; load(); }
+    else { m.className = 'msg err'; m.textContent = j.error === 'too_many' ? 'קיבלנו כבר כמה הודעות היום. דחוף? עדיף בוואטסאפ או בטלפון.' : 'ההודעה לא נשלחה. נסו שוב, או כתבו לנו בוואטסאפ.'; }
+  });
+});
+/* ---------- PDF of a receipt / invoice ---------- */
+var DOC_FN = 'https://ppnjosyraosrdephsksu.supabase.co/functions/v1/crm-my-doc', pdfSt = {}, docHtml = '';
+/* catalog pictures of the products (short-lived links, asked again every 50 minutes) */
+var PIC_FN = 'https://ppnjosyraosrdephsksu.supabase.co/functions/v1/crm-my-pics', pics = {}, picsAt = 0;
+function getPics() {
+  if (demo || Date.now() - picsAt < 50 * 60000) return; picsAt = Date.now();
+  fetch(PIC_FN, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY }, body: JSON.stringify({ token: token, pin: pin }) })
+    .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) return; pics = {}; (j.pics || []).forEach(function (p) { pics[p.i] = p.url; }); if (data && j.pics.length) draw(data); }, function () { picsAt = 0; });
+}
+function pdfLabel(doc, t) { pdfSt[doc] = t; document.querySelectorAll('button.pdf[data-doc="' + doc + '"]').forEach(function (b) { b.textContent = t || 'PDF ↓'; b.disabled = !!t; }); }
+function getPdf(doc, tries) {
+  fetch(DOC_FN, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY }, body: JSON.stringify({ token: token, pin: pin, doc: doc }) })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok && j.state === 'ready' && j.url) { pdfLabel(doc, ''); location.href = j.url; return; }
+      if (j.ok && j.state === 'pending' && tries < 1) { pdfLabel(doc, 'מכין את המסמך...'); setTimeout(function () { getPdf(doc, tries + 1); }, 6000); return; }
+      pdfLabel(doc, j.ok && j.state === 'pending' ? 'יהיה כאן עד מחר בבוקר' : 'לא זמין כרגע, כתבו לנו ונשלח');
+      setTimeout(function () { pdfLabel(doc, ''); }, 10000);
+    }, function () { pdfLabel(doc, 'אין חיבור, נסו שוב'); setTimeout(function () { pdfLabel(doc, ''); }, 5000); });
+}
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button.pdf'); if (!b || b.disabled || !pin) return; getPdf(b.dataset.doc, 0); });
+var closeArm = 0;
+$('closeMe').addEventListener('click', function () {
+  var b = $('closeMe');
+  if (Date.now() - closeArm > 6000) { closeArm = Date.now(); b.textContent = 'בטוחים? לחיצה נוספת סוגרת את הדף'; setTimeout(function () { b.textContent = 'סגירת הדף שלי'; }, 6000); return; }
+  b.disabled = true;
+  rpc('crm_my_close', { p_token: token, p_pin: pin }).then(function (j) {
+    if (j.ok) { store.set(''); clearInterval(timer); $('deadT').textContent = 'הדף נסגר'; $('deadP').textContent = 'הקישור כבר לא פעיל. רוצים אותו שוב? כתבו לנו.'; show('dead'); }
+    else { b.disabled = false; b.textContent = 'לא הצליח, נסו שוב'; }
+  });
+});
+function poll() { clearInterval(timer); if (!demo) timer = setInterval(function () { if (!document.hidden && pin) load(); }, 45000); }
+document.addEventListener('visibilitychange', function () { if (!document.hidden && pin && !demo) load(); });
+window.addEventListener('hashchange', function () { location.reload(); });
+
+if (!token) show('dead');
+else if (demo) load(true);
+else { pin = store.get(); if (pin) { load(true); poll(); } else load(true); }
+})();
+</script>
+</body>
+</html>

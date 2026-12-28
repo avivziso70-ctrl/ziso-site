@@ -15,3 +15,28 @@ jobs:
           node-version: 22
       - name: Scripts, cloud functions and published copies
         run: python3 tools/check.py
+  crm-caps:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: crm_caps_test
+          POSTGRES_PASSWORD: ci-only-disposable
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_caps_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capability migration regression tests (disposable database)
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGDATABASE: crm_caps_test
+          PGUSER: postgres
+          PGPASSWORD: ci-only-disposable
+        run: psql -X -v ON_ERROR_STOP=1 -f tools/test_crm_caps.sql

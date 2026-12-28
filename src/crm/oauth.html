@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eceff0">
+<title>חיבור קלוד ל-CRM · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>
+/* "חיבור קלוד ל-CRM" (Aviv 17.12.2026, the staff Claude project): the one page a staff member sees when they connect the
+   "Ziso CRM" connector in Claude. Supabase's OAuth server sends them here with ?authorization_id=…; they sign in with their
+   usual CRM account (if not signed in on this device yet) and press "לאשר". Claude then acts as THAT person only.
+   Only an active CRM staff account can approve, and only for a return address on claude.ai / claude.com: anything else is
+   shown as "לא לאשר" with the approve button off. Nothing else is read or changed here. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--line:#cdd3d6;--ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid var(--brass)}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.muted{color:var(--mute)}.small{font-size:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--red);font-weight:700;font-size:18px;background:var(--red-soft);border:2px solid var(--red);border-radius:12px;padding:12px 14px}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer;transition:transform .12s ease,opacity .16s ease}
+.go:active{transform:scale(.985)}
+.go[disabled]{opacity:.45;cursor:default}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+ul.can{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+ul.can li{display:flex;gap:10px;align-items:flex-start}
+ul.can li::before{content:"✓";flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;background:var(--green-soft);color:var(--green)}
+ul.can li.no::before{content:"✕";background:var(--red-soft);color:var(--red)}
+.who{font-weight:700}
+.rise{animation:rise .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}.go{transition:none}}
+</style>
+</head>
+<body>
+<header><img src="../img/logo.jpg" alt=""><h1>חיבור קלוד ל-CRM</h1></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box rise" autocomplete="on">
+    <h2>כניסה עם החשבון של ה-CRM</h2>
+    <p class="muted small">אותו אימייל וסיסמה כמו במערכת. פעם אחת בלבד.</p>
+    <div><label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr"></div>
+    <div><label for="lPw">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr"></div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"></main>
+
+<main id="ask" class="hidden">
+  <section class="box rise">
+    <h2 id="askTitle">קלוד מבקש לעבוד בשמך ב-CRM</h2>
+    <p class="muted small">מחובר: <span class="who" id="whoName"></span></p>
+    <p class="warn hidden" id="notClaude" role="alert">הבקשה הזו לא מגיעה מקלוד. לא לאשר. לסגור את הדף ולספר לאביב.</p>
+    <ul class="can">
+      <li>לענות על כל שאלת עבודה מתוך ה-CRM, כמו הצ׳אט "תשאלו את קלוד": לקוחות, הזמנות, הובלות, סחורה, ספקים, קופה ובנק העסק</li>
+      <li>להכין לקוח, הזמנה, משימה או הובלה, ולבצע רק אחרי שאמרת לו "כן"</li>
+      <li>לשלוח חיוב אשראי למסוף בעסק אחרי שאמרת לו "כן". הלקוח מעביר את הכרטיס בעצמו</li>
+      <li>קישור תשלום, החזר והודעות החוצה (וואטסאפ ללקוח, הזמנה לספק) מחכים ללחיצה שלך בצ׳אט של ה-CRM</li>
+      <li class="no">לא יכול לשנות הגדרות, הרשאות, חוקים או מחירונים. זה רק אצל אביב</li>
+    </ul>
+    <div class="err" id="askErr" role="alert"></div>
+    <button class="go" id="yes" type="button">לאשר</button>
+    <button class="go line" id="no" type="button">לא עכשיו</button>
+  </section>
+</main>
+
+<main id="msg" class="hidden">
+  <section class="box rise"><p id="msgText"></p></section>
+</main>
+
+<script src="lib/supabase-2.120.0.js"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+var $ = function (id) { return document.getElementById(id); };
+var VIEWS = ['login', 'wait', 'ask', 'msg'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function say(t) { $('msgText').textContent = t; show('msg'); }
+var ID = (new URLSearchParams(location.search).get('authorization_id') || '').trim();
+/* Claude's connector returns to its own sign-in callback; any other address means someone else asks in Claude's name */
+var OK_HOSTS = /^(claude\.ai|claude\.com|[\w-]+\.claude\.ai|[\w-]+\.claude\.com)$/;
+var me = null, busy = false;
+
+if (!/^[\w-]{8,100}$/.test(ID)) { say('הדף הזה נפתח רק מתוך חיבור של קלוד. לחזור לקלוד ולנסות שוב מהמחבר "Ziso CRM".'); return; }
+
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    loginBusy(false);
+    if (r.error) { $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+
+function signedIn(session) {
+  if (me && me.id === session.user.id) return;
+  me = session.user; show('wait');
+  sb.rpc('crm_me').then(function (r) {
+    if (r.error || !r.data) { say('החשבון ' + (me.email || '') + ' לא פעיל ב-CRM, ולכן אי אפשר לחבר אותו לקלוד. לבקש מאביב.'); deny(true); return; }
+    return sb.auth.oauth.getAuthorizationDetails(ID).then(function (d) {
+      if (d.error || !d.data) { say('הבקשה מקלוד כבר לא בתוקף. לחזור לקלוד וללחוץ שוב "Connect" במחבר.'); return; }
+      var x = d.data;
+      if (x.redirect_url && !x.client) { location.assign(x.redirect_url); return; } // already approved before
+      var host = ''; try { host = new URL(x.redirect_uri || '').hostname; } catch (e) { host = ''; }
+      var good = OK_HOSTS.test(host);
+      $('whoName').textContent = me.email || '';
+      $('askTitle').textContent = good ? 'קלוד מבקש לעבוד בשמך ב-CRM' : 'בקשת חיבור ל-CRM';
+      $('notClaude').classList.toggle('hidden', good);
+      $('yes').disabled = !good;
+      show('ask');
+    });
+  }).catch(function () { say('אין חיבור כרגע. לבדוק אינטרנט ולרענן את הדף.'); });
+}
+function deny(quiet) {
+  if (busy) return; busy = true;
+  sb.auth.oauth.denyAuthorization(ID).then(function (r) {
+    if (r && r.error && !quiet) { busy = false; $('askErr').textContent = 'לא הצליח. לנסות שוב.'; return; }
+    if (!quiet && !(r && r.data && r.data.redirect_url)) say('לא חיברנו. אפשר לסגור את הדף.');
+  }, function () { busy = false; if (!quiet) $('askErr').textContent = 'אין חיבור. לנסות שוב.'; });
+}
+$('yes').addEventListener('click', function () {
+  if (busy || this.disabled) return; busy = true; $('askErr').textContent = ''; this.disabled = true; this.textContent = 'מאשר…';
+  var b = this;
+  sb.auth.oauth.approveAuthorization(ID).then(function (r) {
+    if (r && r.error) { busy = false; b.disabled = false; b.textContent = 'לאשר'; $('askErr').textContent = 'לא הצליח. לנסות שוב, ואם זה חוזר, לחזור לקלוד וללחוץ שוב "Connect".'; return; }
+    say('מחובר ✓ חוזרים לקלוד…');
+  }, function () { busy = false; b.disabled = false; b.textContent = 'לאשר'; $('askErr').textContent = 'אין חיבור. לנסות שוב.'; });
+});
+$('no').addEventListener('click', function () { deny(false); });
+
+sb.auth.getSession().then(function (r) {
+  var s = r && r.data && r.data.session;
+  if (s && s.user) signedIn(s); else show('login');
+}, function () { show('login'); });
+})();
+</script>
+</body>
+</html>

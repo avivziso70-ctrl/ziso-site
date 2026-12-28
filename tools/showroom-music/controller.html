@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מוזיקה באולם</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f2ec;--card:#fff;--ink:#2b2622;--muted:#8a8178;--acc:#b5651d;--acc2:#f1e4d6;}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif}
+body{display:flex;flex-direction:column;padding:14px;gap:10px;overflow-y:auto}
+h1{margin:0;font-size:20px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+h1 small{font-size:13px;color:var(--muted);font-weight:400}
+h2{margin:2px 2px -4px;font-size:13px;font-weight:600;color:var(--muted)}
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.styles.radio{grid-template-columns:1fr 1fr 1fr}
+.st{border:2px solid transparent;background:var(--card);border-radius:14px;padding:10px 8px;font-size:18px;font-weight:600;color:var(--ink);cursor:pointer;min-height:58px;font-family:inherit}
+.st span{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:3px}
+.radio .st{font-size:15px;min-height:46px;padding:6px 4px}
+.st.on{border-color:var(--acc);background:var(--acc2)}
+.st:disabled{opacity:.35}
+.now{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--muted);min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{display:flex;gap:10px}
+.ctrl button{flex:1;border:0;border-radius:14px;background:var(--ink);color:#fff;font-size:22px;min-height:56px;cursor:pointer}
+.ctrl button.sec{background:var(--card);color:var(--ink)}
+.ctrl button:disabled{opacity:.35}
+.vol{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:8px 14px}
+.vol input{flex:1;height:36px;accent-color:var(--acc)}
+.vol b{width:40px;text-align:center;font-size:14px}
+.note{font-size:11px;color:var(--muted);text-align:center;margin-top:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>🎵 מוזיקה באולם <small id="clock"></small></h1>
+<div class="styles" id="styles"></div>
+<h2 id="radioH" hidden>רדיו</h2>
+<div class="styles radio" id="radio" hidden></div>
+<div class="now" id="now">בחרו סגנון</div>
+<div class="ctrl">
+  <button id="play" aria-label="נגן / השהה">⏸</button>
+  <button id="next" class="sec" aria-label="שיר הבא">⏭</button>
+</div>
+<div class="vol"><span aria-hidden="true">🔈</span><input id="vol" type="range" min="0" max="100" step="5" aria-label="עוצמה"><b id="volv"></b><span aria-hidden="true">🔊</span></div>
+<div class="note">הסגנונות: מוזיקה בנחלת הכלל · הרדיו: ברישיון ההשמעה של העסק</div>
+<audio id="a" preload="auto"></audio>
+<script src="tracks.js"></script>
+<script>
+/* Showroom music player (main office PC, Edge app window). Styles = local public-domain tracks.
+   Radio = live streams of the stations themselves; the list comes from the CRM database through crm-sync.js
+   (setStations) and is kept in localStorage, so the player starts on a station even before the first answer. */
+const STYLES=[
+ {k:'piano',  n:'פסנתר רך',  d:'באך, דביסי'},
+ {k:'lofi',   n:'לו-פיי רגוע', d:'מקצב שקט'},
+ {k:'ambient',n:'אמביינט',    d:'מרחבי ונעים'},
+ {k:'classic',n:'קלאסי',      d:'שופן'}
+];
+const T=window.TRACKS||{}; const a=document.getElementById('a');
+const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let style=get('style','piano'), queue=[], cur=-1;
+const shuffle=x=>{x=x.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x};
+const box=document.getElementById('styles'), rbox=document.getElementById('radio'), nowEl=document.getElementById('now'), nextB=document.getElementById('next');
+STYLES.forEach(s=>{const b=document.createElement('button');b.className='st';b.dataset.k=s.k;b.innerHTML=s.n+'<span>'+s.d+'</span>';
+ if(!(T[s.k]||[]).length)b.disabled=true; b.onclick=()=>pick(s.k); box.appendChild(b)});
+
+/* ---- radio ---- */
+const okStation=s=>s&&typeof s.k==='string'&&/^r_[a-z0-9]{2,16}$/.test(s.k)&&typeof s.n==='string'&&s.n&&typeof s.u==='string'&&/^https:\/\//.test(s.u);
+let RADIO=[]; try{RADIO=(JSON.parse(get('stations','[]'))||[]).filter(okStation)}catch(e){RADIO=[]}
+const isR=k=>/^r_/.test(k||''); const station=k=>RADIO.find(s=>s.k===k);
+let rTry=0, rTimer=null, rLast=-1, rStuck=0, held=false;   /* held = paused on purpose (here or from the CRM) */
+function drawRadio(){ rbox.textContent='';
+ RADIO.forEach(s=>{const b=document.createElement('button');b.className='st';b.dataset.k=s.k;b.textContent=s.n;b.onclick=()=>pick(s.k);rbox.appendChild(b)});
+ rbox.hidden=document.getElementById('radioH').hidden=!RADIO.length; mark() }
+function setStations(list){ if(!Array.isArray(list))return; list=list.filter(okStation).map(s=>({k:s.k,n:s.n.slice(0,24),u:s.u}));
+ const j=JSON.stringify(list); if(j===JSON.stringify(RADIO))return;
+ RADIO=list; set('stations',j); drawRadio(); if(isR(style)&&!station(style))pick(get('mstyle','piano')) }
+function tune(){ const s=station(style); if(!s)return; clearTimeout(rTimer); rLast=-1; rStuck=0;
+ a.src=s.u; a.load(); a.play().catch(()=>{}) }                                    /* a fresh connection each time: never an old buffer */
+function retune(){ if(!isR(style))return; clearTimeout(rTimer);
+ if(++rTry>8){ rTry=0; return pick(get('mstyle','piano')) }                          /* the station is down: back to the tracks */
+ rTimer=setTimeout(()=>{ if(isR(style)&&!held)tune() },4000) }
+a.addEventListener('playing',()=>{ if(isR(style))rTry=0 });
+setInterval(()=>{ if(!isR(style)||held){rStuck=0;return}                         /* a live stream that stopped moving for 20 s is reconnected */
+ if(a.currentTime===rLast){ if(++rStuck>=2){rStuck=0;retune()} } else {rLast=a.currentTime;rStuck=0} },10000);
+
+function mark(){document.querySelectorAll('.st').forEach(b=>b.classList.toggle('on',b.dataset.k===style))}
+function nice(u){return decodeURIComponent(u.split('/').pop()).replace(/\.mp3$/i,'').replace(/^.*?__/,'').replace(/[_-]+/g,' ')}
+function playIdx(i){ if(!queue.length)return; cur=i%queue.length; a.src=queue[cur]; a.play().catch(()=>{}); nowEl.textContent='♪ '+nice(queue[cur]) }
+function pick(k){
+ if(isR(k)){ const s=station(k);
+  if(s){ held=false; style=k; set('style',k); mark(); queue=[]; cur=-1; rTry=0; nextB.disabled=true; nowEl.textContent='♪ רדיו '+s.n; return tune() }
+  k=get('mstyle','piano') }
+ if(!(T[k]||[]).length){ const f=STYLES.find(s=>(T[s.k]||[]).length); if(!f)return; k=f.k }
+ clearTimeout(rTimer); held=false; style=k; set('style',k); set('mstyle',k); mark(); nextB.disabled=false; queue=shuffle(T[k]); playIdx(0) }
+function resume(){ held=false; if(!a.src)return pick(style); if(isR(style))return tune(); a.play().catch(()=>{}) }
+function hold(){ held=true; clearTimeout(rTimer); a.pause() }
+const isPaused=()=>isR(style)?held:a.paused;                                         /* a station that is reconnecting is not "paused" */
+a.addEventListener('ended',()=>{ if(isR(style))return retune(); if(cur+1>=queue.length){queue=shuffle(T[style]);playIdx(0)} else playIdx(cur+1) });
+a.addEventListener('error',()=>{ if(isR(style))return retune(); setTimeout(()=>playIdx(cur+1),500) });
+a.addEventListener('play',()=>pb.textContent='⏸'); a.addEventListener('pause',()=>pb.textContent='▶');
+const pb=document.getElementById('play');
+pb.onclick=()=>{ isPaused()?resume():hold() };
+nextB.onclick=()=>playIdx(cur+1);
+const vol=document.getElementById('vol'), vv=document.getElementById('volv');
+vol.value=get('vol','45'); const sv=()=>{a.volume=vol.value/100; vv.textContent=vol.value; set('vol',vol.value)}; vol.oninput=sv; sv();
+document.addEventListener('contextmenu',e=>e.preventDefault());
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})},1000);
+drawRadio();
+pick(style);
+</script>
+<script src="crm-sync.js"></script>
+</body>
+</html>

@@ -11,6 +11,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
 const TERMINAL = "avivziso", OWNER = "avivziso70@gmail.com", BIZ_EMAIL = "info@zisoceramics.com", TEST_SUM = 5;
+// The owner signs in with the work address; the old private one is accepted until the move is complete.
+const OWNERS = [OWNER, "avivziso@zisoceramics.com"];
+const isOwner = (e: unknown) => OWNERS.includes(String(e || "").trim().toLowerCase());
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000", "http://localhost:8765"];
 function cors(req: Request, extra: Record<string, string> = {}) {
   const o = req.headers.get("origin") || "";
@@ -271,7 +274,7 @@ Deno.serve(async (req: Request) => {
   if (action.startsWith("admin_")) {
     const staff = await staffEmail(req);
     if (!staff) return json(req, { ok: false, error: "צריך להתחבר ל-CRM" }, 401);
-    const owner = staff === OWNER, now = new Date().toISOString();
+    const owner = isOwner(staff), now = new Date().toISOString();
     const audit = (what: string, detail: unknown) => admin.from("crm_audit").insert({ who: staff, action: what, detail });
     if (action === "admin_orders") {
       const { data } = await admin.from("shop_orders").select("id, created_at, name, phone, email, delivery, address, city, notes, items, items_total, delivery_fee, total, charged, test, status, mail_state, tracking, courier, staff_note, sent_at, done_at, po_state, po_note, cancel_mail_state, cancelled_at, cancel_wa_state, refund_state, refund_amount, refund_error")

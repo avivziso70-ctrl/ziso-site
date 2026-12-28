@@ -26,6 +26,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
 const TERMINAL = "avivziso", OWNER = "avivziso70@gmail.com";
+// The owner signs in with the work address; the old private one is accepted until the move is complete.
+const OWNERS = [OWNER, "avivziso@zisoceramics.com"];
+const isOwner = (e: unknown) => OWNERS.includes(String(e || "").trim().toLowerCase());
 const ORIGINS = ["https://www.zisoceramics.com", "https://zisoceramics.com", "http://localhost:8000"];
 const REFUND_URL = "https://secure5.tranzila.com/cgi-bin/tranzila71u.cgi";
 function cors(req: Request) {
@@ -172,7 +175,7 @@ Deno.serve(async (req: Request) => {
   if (!staff) return json(req, { ok: false, error: "לא מורשה" }, 403);
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const action = String(body.action || "");
-  const owner = email === OWNER;
+  const owner = isOwner(email);
 
   const { data: st } = await admin.from("crm_settings").select("refunds_on, shop_refunds_on").eq("id", 1).maybeSingle();
   const sec = await secrets();

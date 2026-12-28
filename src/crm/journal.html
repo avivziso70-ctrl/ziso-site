@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#eceff0">
+<title>יומן שינויים · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<style>
+/* "יומן שינויים": who changed what and when, across the business, for the owner only (crm_journal_feed,
+   crm-ai/crm_journal.sql). Read only: nothing is changed from this page. It lists changes; it does not count or rank
+   people. What happened before the journal started was not kept and is said so, never filled in. Tokens as status.html. */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--graphite:#e6eaec;--line:#cdd3d6;--line2:#dfe4e6;--raise:#f4f6f7;
+  --ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--st-y:#8c6200;--st-y-bg:#fbefc9;color-scheme:light;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid var(--brass)}
+main{max-width:760px;margin:0 auto;display:grid;gap:14px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:17px;margin:0;font-weight:700;color:var(--mute)}
+p{margin:0}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--mute)}.small{font-size:15px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:760px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+header [data-zn]{margin-inline-start:auto}
+header .hm{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:16px;text-decoration:none}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px;font-size:15px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:48px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.err{color:var(--red);font-weight:700}.err:empty{display:none}
+.go{font:inherit;font-weight:700;font-size:20px;min-height:60px;width:100%;border-radius:14px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer}
+.go.line{background:transparent;color:var(--ink);border:1px solid var(--line);font-size:17px;min-height:52px}
+.go[disabled]{opacity:.6}
+.filters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:end}
+@media (max-width:560px){.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:1 / -1}}
+.day{display:grid;gap:0}
+.day>h2{padding:6px 2px}
+.list{list-style:none;margin:0;padding:0 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.hrow{padding:12px 0;border-bottom:1px solid var(--line2)}.hrow:last-child{border-bottom:0}
+.hwhat{font-weight:600;overflow-wrap:anywhere}
+.hmeta{margin-top:3px;font-size:15px;color:var(--mute)}
+.hk{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--raise);border:1px solid var(--line2);color:var(--ink)}
+.hk.ai{background:var(--st-y-bg);color:var(--st-y);border-color:transparent}.hk.sync,.hk.system{background:transparent;color:var(--mute)}
+.hlink{color:var(--brass);font-weight:600;text-decoration:none}.hlink:hover{text-decoration:underline}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:15px;color:var(--mute);text-align:center}
+.empty{text-align:center;color:var(--mute);padding:24px 8px}
+.spin{text-align:center;font-weight:700;padding:24px 0}
+</style>
+</head>
+<body>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<header><img src="../img/logo.jpg" alt=""><h1>יומן שינויים</h1><span data-zn><a class="hm" href="home.html">בית</a></span></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box" autocomplete="on">
+    <label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr">
+    <label for="lPw">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr">
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"><div class="box"><p class="spin">טוען…</p></div></main>
+
+<main id="board" class="hidden">
+  <div class="filters">
+    <div><label for="fKind">מי שינה</label><select id="fKind"><option value="">כולם</option><option value="staff">אנשי צוות</option><option value="ai">AI</option><option value="sync">סנכרון</option><option value="system">המערכת</option></select></div>
+    <div><label for="fEnt">מה השתנה</label><select id="fEnt"><option value="">הכול</option><option value="order">הזמנות</option><option value="payment">תשלומים</option><option value="terminal_charge">חיובי מסוף</option><option value="refund">החזרים</option><option value="delivery">אספקות</option><option value="supplier_order">הזמנות לספקים</option><option value="staff">צוות והרשאות</option><option value="setting">הגדרות</option></select></div>
+    <div class="wide"><label for="fDay">יום</label><input id="fDay" type="date"></div>
+  </div>
+  <div id="rows" aria-live="polite"></div>
+  <button class="go line hidden" id="more" type="button">להראות שינויים קודמים</button>
+  <p class="note" id="since"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="histtext.js?v=2212"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, lock: function (name, timeout, fn) { return fn(); } }, global: { headers: { 'X-Client-Info': 'ziso-crm/journal' } } });
+var $ = function (id) { return document.getElementById(id); };
+var H = window.ZisoHist, esc = H.esc;
+var me = null, all = [], last = null, seq = 0, PAGE = 60;
+var VIEWS = ['login', 'wait', 'board'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function dayText(d) { var p = d.split('-'), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), today = H.day(Date.now()); return (d === today ? 'היום, ' : '') + 'יום ' + DAYS[dt.getUTCDay()] + ' ' + (+p[2]) + '.' + (+p[1]) + '.' + p[0]; }
+
+/* ---------- sign-in: the same account as the CRM ---------- */
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; $('loginBtn').disabled = true;
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    $('loginBtn').disabled = false;
+    if (r.error) { $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { $('loginBtn').disabled = false; $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+function signedIn(session) { if (!me || me.email !== session.user.email) { me = session.user; setTimeout(function () { show('wait'); load(true); }, 0); } }
+sb.auth.onAuthStateChange(function (ev, session) { if (session && session.user) signedIn(session); else { me = null; show('login'); } });
+
+/* ---------- the journal ---------- */
+function extra(r) {
+  if (!r.deal_id) return '';
+  return '<p class="hmeta"><a class="hlink" href="order.html?d=' + encodeURIComponent(r.deal_id) + '">הזמנה ' + esc(r.deal_no || '') + (r.customer ? ' · ' + esc(r.customer) : '') + '</a></p>';
+}
+function draw(since) {
+  var h = '', cur = null;
+  all.forEach(function (r) {
+    var d = H.day(r.at);
+    if (d !== cur) { if (cur) h += '</ul></section>'; cur = d; h += '<section class="day"><h2>' + dayText(d) + '</h2><ul class="list">'; }
+    h += H.row(r, { clockOnly: true, extra: extra });
+  });
+  if (cur) h += '</ul></section>';
+  var filtered = $('fKind').value || $('fEnt').value || $('fDay').value;
+  $('rows').innerHTML = h || '<p class="empty">' + (filtered ? 'אין שינויים שמתאימים לסינון הזה.' : 'עוד לא נרשם שום שינוי.') + '</p>';
+  $('since').textContent = since ? 'היומן התחיל ב-' + H.time(since) + '. מה שקרה לפני כן לא נשמר, ולכן לא מוצג.' : '';
+}
+function fail(t) { $('rows').innerHTML = '<div class="box"><p class="err">' + t + '</p></div>'; $('more').classList.add('hidden'); $('since').textContent = ''; show('board'); }
+function load(fresh) {
+  var my = ++seq; if (fresh) { all = []; last = null; }
+  $('more').disabled = true;
+  return sb.rpc('crm_journal_feed', { p_before: fresh ? null : last, p_limit: PAGE, p_kind: $('fKind').value || null, p_entity: $('fEnt').value || null, p_day: $('fDay').value || null }).then(function (r) {
+    if (!me || my !== seq) return;
+    $('more').disabled = false;
+    if (r.error) { fail(/owner only/.test(String(r.error.message)) ? 'הדף הזה פתוח לאביב בלבד.' : 'היומן לא נטען. לבדוק חיבור ולרענן.'); return; }
+    var rows = (r.data && r.data.rows) || [];
+    all = all.concat(rows); if (rows.length) last = rows[rows.length - 1].id;
+    $('more').classList.toggle('hidden', rows.length < PAGE);
+    draw(r.data && r.data.since); show('board');
+  }, function () { if (my === seq) fail('אין חיבור.'); });
+}
+['fKind', 'fEnt', 'fDay'].forEach(function (id) { $(id).addEventListener('change', function () { load(true); }); });
+$('more').addEventListener('click', function () { load(false); });
+})();
+</script>
+<script src="station.js?v=2311"></script>
+<script src="nav.js?v=3019"></script>
+</body>
+</html>
