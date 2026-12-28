@@ -1813,6 +1813,7 @@ const TOOLS = [
   { name: "delivery_message", description: "לשלוח בוואטסאפ את פרטי ההובלה או ההתקנה למוביל / למתקין (to carrier: יום, כתובת, מה מובילים, מי משלם), או להודיע ללקוח על המועד (to customer), לאישור של איש הצוות. הנוסח מוכן מהמערכת.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה D0000"), to: { type: "string", enum: ["carrier", "customer"] }, kind: { type: "string", enum: ["delivery", "install"] } }, required: ["to"] } },
   { name: "delivery_done", description: "לסמן שהובלה נמסרה, שהלקוח אסף, או שהתקנה בוצעה, לאישור של איש הצוות. partial = נמסר רק חלק.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח"), deal_no: str("מספר הזמנה D0000"), kind: { type: "string", enum: ["delivery", "install"] }, partial: { type: "boolean" }, note: str("הערה, אם נאמרה") } } },
   { name: "suggest_task", description: "להכין משימה או תזכורת לאישור של איש הצוות. לא יוצר כלום עד שלוחצים אשר. להשתמש כשמבקשים 'תזכיר לי', 'תרשום משימה', 'שמישהו יתקשר ל'.", input_schema: { type: "object", properties: { text: str("מה צריך לעשות, במשפט קצר וברור"), due: str("מתי להזכיר, בצורה YYYY-MM-DD HH:MM לפי לוח הימים. בלי שעה = 09:00. להשאיר ריק אם לא נאמר מתי"), ref: str("ref של הלקוח שהמשימה נוגעת אליו, אם יש"), for: str("שם איש הצוות שהמשימה בשבילו, אם נאמר. בלי זה, המשימה של מי שביקש") }, required: ["text"] } },
+  { name: "task_done", description: "לסגור משימה פתוחה של איש הצוות שמדבר איתך, רק אחרי שהוא אמר במפורש שהיא נעשתה (\"הפקדתי את המזומן\", \"טיפלתי במשימה 679\"). נרשם מיד, בלי כרטיס אישור. לא לסגור כשהוא רק שואל, מתכוון לעשות או עשה חלק. כשלא ברור איזו משימה, לקרוא בלי id ולקבל את הרשימה שלו.", input_schema: { type: "object", properties: { id: { type: "number", description: "מספר המשימה, אם ידוע" }, said: str("מה הוא אמר שנעשה, במשפט קצר, כולל סכום או תאריך אם אמר") } } },
   { name: "suggest_note", description: "להכין הערה בתיק של לקוח, לאישור של איש הצוות. לא נשמר עד שלוחצים אשר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), text: str("ההערה, כפי שאיש הצוות אמר אותה") }, required: ["ref", "text"] } },
   { name: "suggest_pay_link", description: "להכין חיוב באשראי דרך המסוף שלנו בטרנזילה, לאישור של איש הצוות: אחרי האישור נפתח בתוך הצ׳אט טופס מאובטח להקלדת הכרטיס (לא דף חיצוני), ולמי שלא נמצא יש כפתור שמכין קישור בוואטסאפ (איש הצוות שולח בעצמו). נקשר להזמנה של הלקוח אם יש. הסכום רק כפי שאיש הצוות אמר.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח מ-find_customer"), payer_name: str("רק מתוך Claude של איש צוות, כשאין לקוח במערכת: שם המשלם כפי שנאמר. חובה כשאין ref"), amount: { type: "number", description: "סכום בשקלים כולל מע״מ" }, description: str("עבור מה התשלום, כפי שאיש הצוות אמר. חובה כשאין הזמנה"), payments: { type: "integer", description: "מספר תשלומים, 1 עד 12 (ברירת מחדל 1)" }, deal_no: str("מספר הזמנה D0000, אם נאמר"), goods_taken: { type: "boolean", description: "חובה. לקוח שמשלם מרחוק בקישור ולא נמצא בעסק: false. לקוח שנמצא בעסק: לפי מה שאיש הצוות אמר, ואם לא אמר, לא למלא ולשאול אותו" }, taken: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, qty: { type: "number" } }, required: ["n", "qty"] } }, items: { type: "array", description: "סחורה שנלקחה ואינה בשורות ההזמנה: מק״ט ודאי מכרטיס פריט (מ-item_search) וכמות. סחורה לא נרשמת במילים", items: { type: "object", properties: { code: { type: "string" }, qty: { type: "number" }, price: { type: "number", description: "מחיר ליחידה כולל מע״מ, כפי שאיש הצוות אמר. לא לנחש" } }, required: ["code", "qty"] } }, print_copy: { type: "boolean", description: "רק מתוך Claude של איש צוות: true כשביקש גם להדפיס את המסמך (\"ותדפיס לי\", \"העתק\")" } }, required: ["ref", "amount"] } },
   { name: "suggest_return", description: "החזרת סחורה או זיכוי ללקוח (\"הלקוח מחזיר\", \"להחזיר פריט\", \"זיכוי\", \"חזר פגום\"): מכין כפתור למסך ההחזרות על ההזמנה הנכונה. מה חוזר, למה, לאן הסחורה ואיך הכסף חוזר נבחרים שם בלחיצות.", input_schema: { type: "object", properties: { ref: str("ref של הלקוח, אם ידוע"), deal_no: str("מספר הזמנה D0000, אם נאמר"), reason: { type: "string", enum: ["damaged", "nofit", "regret", "mistake", "extra"], description: "רק אם נאמר: damaged פגום או שבור, nofit לא התאים, regret התחרט, mistake טעות בהזמנה, extra נשאר עודף. נבחר מראש במסך" } } } },
@@ -1851,6 +1852,27 @@ async function forgetTeam(a: any, who: string) {
   if (error) return "המחיקה נכשלה: " + error.message;
   await admin.from("crm_audit").insert({ who, action: "mem_team_forget", detail: { fact: clean(data[0].fact, 300) } });
   return `נמחק מהזיכרון המשותף: "${clean(data[0].fact, 200)}". לומר לו במילה.`;
+}
+// The person says that a task of theirs is done (Aviv 28.12.2026: "תדאג שהדואט של אילת יציק לה": the reminder has to stop when they
+// answer). Only their own task, and only a plain one: a task that belongs to a payment, a meeting or an open loop closes when the
+// thing itself is done, never by word of mouth.
+const TASK_LINKS: [string, string][] = [["crm_takings", "task_id"], ["crm_refunds", "task_id"], ["crm_loop_alerts", "task_id"], ["crm_meeting_requests", "task_id"], ["crm_deal_cases", "task_id"], ["crm_returns", "task_id"], ["crm_deals", "cancel_task_id"], ["crm_po", "task_id"], ["crm_po", "cancel_task_id"], ["crm_po", "nudge_task_id"], ["crm_po", "cancel_nudge_task_id"]];
+async function taskDone(a: any, who: string) {
+  if (!who.includes("@")) return "בבדיקה: לא נסגר.";
+  const id = Number(a.id);
+  const { data, error } = await admin.from("crm_tasks").select("id,text,short,due").is("done_at", null).ilike("assigned_to", who).order("due", { ascending: true, nullsFirst: false }).limit(40);
+  if (error) return "לא הצלחתי לקרוא את המשימות כרגע. לא נסגר כלום.";
+  const line = (t: any) => `- ${t.id}: ${clean(t.short || t.text, 160)}`;
+  if (!Number.isInteger(id) || id <= 0) return (data || []).length ? "המשימות הפתוחות של איש הצוות. לבחור את זו שהוא אמר שנעשתה ולקרוא שוב עם id, ואם לא ברור לשאול אותו איזו:\n" + data!.map(line).join("\n") : "אין לו משימות פתוחות.";
+  const t = (data || []).find((x: any) => x.id === id);
+  if (!t) return "אין לו משימה פתוחה במספר הזה. לא נסגר כלום.";
+  const links = await Promise.all(TASK_LINKS.map(([table, col]) => admin.from(table).select(col).eq(col, id).limit(1)));
+  if (links.some((l: any) => l.error)) return "לא הצלחתי לבדוק את המשימה כרגע. לא נסגר כלום.";
+  if (links.some((l: any) => l.data?.length)) return "המשימה הזו נסגרת לבד כשהדבר עצמו נעשה ונרשם (מסמך, פגישה, החזר, הזמנה מספק), ולא באמירה. לומר לו את זה ולהציע לרשום את מה שחסר.";
+  const { data: ok, error: bad } = await admin.from("crm_tasks").update({ done_at: new Date().toISOString(), done_by: who }).eq("id", id).is("done_at", null).select("id");
+  if (bad || !ok?.length) return "המשימה לא נסגרה. לנסות שוב.";
+  await admin.from("crm_audit").insert({ who, action: "bot_task_done", detail: { task: id, said: clean(a.said, 200) || null } });
+  return `נסגרה משימה ${id}: "${clean(t.short || t.text, 160)}". לומר לו בשורה אחת שנסגר ושלא יתזכרו אותו שוב.`;
 }
 async function rememberFact(a: any, who: string) {
   const fact = clean(a.fact, 300);
@@ -1924,6 +1946,7 @@ async function runTool(R: Refs, name: string, a: any, who = "", C: Ctx = { acts:
     else if (name === "delivery_message") out = await deliveryMessage(R, a || {}, C);
     else if (name === "delivery_done") out = await deliveryDone(R, a || {}, C);
     else if (name === "suggest_task") out = suggestTask(R, a || {}, C);
+    else if (name === "task_done") out = await taskDone(a || {}, who);
     else if (name === "suggest_note") out = suggestNote(R, a || {}, C);
     else if (name === "suggest_pay_link") out = await suggestPay(R, a || {}, C);
     else if (name === "new_customer") out = await newCustomer(R, a || {}, C);
@@ -2166,7 +2189,7 @@ Deno.serve(async (req: Request) => {
       answer = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
       // An answer that says something was prepared while no card exists is a dead end for the staff (they look for a button
       // that is not there). Once, the model is told so and gets its tools back to really prepare it.
-      if (!C.acts.length && !last && !used.includes("_nocard") && (/(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer) || (ASKS_ACT.test(q) && !used.some((u) => /^(suggest_|send_|delivery_|new_customer|offer_choices|remember)/.test(u))))) {
+      if (!C.acts.length && !last && !used.includes("_nocard") && (/(הכנתי|ללחוץ "?אשר|לחץ "?אשר|הכפתור האדום|^\[[^\]]*\])/.test(answer) || (ASKS_ACT.test(q) && !used.some((u) => /^(suggest_|send_|delivery_|new_customer|offer_choices|remember|task_done)/.test(u))))) {
         used.push("_nocard");
         messages.push({ role: "assistant", content: answer }, { role: "user", content: "לא נוצר שום כרטיס: לא קראת לאף כלי שמכין פעולה, אז לאיש הצוות אין על מה ללחוץ. אם התבקשה פעולה, לקרוא עכשיו לכלי המתאים (למשל suggest_cancel עם latest=true והסכום שבשיחה, suggest_delivery עם deal_no). אם אי אפשר, לשאול שאלה אחת עם offer_choices, בלי לומר שהוכן משהו.\n\n(" + HE + ")" });
         continue;
