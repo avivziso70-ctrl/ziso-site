@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eceff0">
+<title>הדפסה במשרד · זיסו</title>
+<link rel="icon" href="../img/logo.jpg">
+<link rel="preconnect" href="https://ppnjosyraosrdephsksu.supabase.co" crossorigin>
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="ui.css?v=1">
+<style>
+/* "הדפסה במשרד" (Aviv 28.12.2026: "אני רוצה שמשה יוכל להדפיס. מה שהוא רוצה מהמדפסת בעסק", "דרך הקלוד שלו"). A PDF, or up
+   to ten pictures, straight to the office Canon. Opened from the link the person's Claude gives (print_page, #c=<card>) or by
+   itself. Pictures are made smaller here, on the phone, and go inside the print job; a PDF goes to the private bucket
+   print-files. Both are removed from the CRM after two days (crm_print_sweep). */
+:root{
+  --wall:#eceff0;--surface:#ffffff;--line:#cdd3d6;--ink:#1b1d1f;--mute:#555b60;--brass:#7a5c2c;--brass-ink:#fff;--brass-soft:#efe7da;
+  --red:#b8432f;--red-soft:#fbe9e5;--green:#2e7d4f;--green-soft:#e3f2e8;--amber:#8c6200;--amber-soft:#fbefc9;
+  --display:"Bellefair","Times New Roman",serif;--body:"Assistant","Segoe UI",Arial,sans-serif;--r:14px;color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font-family:var(--body);font-size:19px;line-height:1.45;padding:0 16px calc(32px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;border-top:4px solid var(--brass)}
+main{max-width:520px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 4px;max-width:520px;margin:0 auto}
+header img{width:44px;height:44px;border-radius:10px}
+h1{font-family:var(--display);font-weight:400;font-size:30px;margin:0}
+h2{font-size:22px;margin:0;font-weight:700}
+p{margin:0}
+.hidden{display:none !important}
+.muted{color:var(--mute)}.small{font-size:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:58px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.err{color:var(--red);font-weight:700;font-size:17px}.err:empty{display:none}
+.warn{color:var(--red);font-weight:700;font-size:18px;background:var(--red-soft);border:2px solid var(--red);border-radius:12px;padding:12px 14px}
+.go{font:inherit;font-weight:700;font-size:24px;min-height:76px;width:100%;border-radius:16px;border:0;background:var(--brass);color:var(--brass-ink);cursor:pointer;transition:transform .12s ease,opacity .16s ease}
+.go:active{transform:scale(.985)}
+.go[disabled]{opacity:.45;cursor:default}
+.go.line{background:transparent;color:var(--ink);border:2px solid var(--line);font-size:20px;min-height:64px}
+ul.can{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+ul.can li{display:flex;gap:10px;align-items:flex-start}
+ul.can li::before{content:"✓";flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;background:var(--green-soft);color:var(--green)}
+ul.can li.no::before{content:"✕";background:var(--red-soft);color:var(--red)}
+.who{font-weight:700}
+.rise{animation:rise .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}.go{transition:none}}
+
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--wall);border:2px solid var(--line);border-radius:12px;padding:14px;min-height:92px;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.pick{display:grid;place-items:center;gap:6px;min-height:170px;border:2px dashed var(--brass);border-radius:16px;background:var(--brass-soft);font-weight:700;font-size:22px;cursor:pointer;text-align:center;padding:14px;overflow:hidden}
+.pick:focus-within{outline:3px solid var(--brass);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick img,.pick video{max-width:100%;max-height:260px;border-radius:10px}
+.pick small{font-weight:400;font-size:16px;color:var(--mute)}
+.q{font-weight:700}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips button{font:inherit;font-weight:700;font-size:20px;min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.chips.three{grid-template-columns:1fr 1fr 1fr}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.pick .thumbs img{width:84px;height:84px;object-fit:cover}.fname{font-size:18px;overflow-wrap:anywhere}
+.chips button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.note{background:var(--amber-soft);border-radius:12px;padding:12px 14px;font-size:17px}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--brass);transition:width .2s linear}
+.okbig{display:grid;place-items:center;gap:10px;text-align:center;font-size:22px;font-weight:700}
+.okbig span{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--green-soft);color:var(--green);font-size:40px;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.chips button,.bar i{transition:none}.okbig span{animation:none}}
+</style>
+</head>
+<body>
+<header><img src="../img/logo.jpg" alt=""><h1>הדפסה במשרד</h1></header>
+
+<main id="login" class="hidden">
+  <form id="loginForm" class="box rise" autocomplete="on">
+    <h2>כניסה עם החשבון של ה-CRM</h2>
+    <p class="muted small">אותו אימייל וסיסמה כמו במערכת. פעם אחת בלבד.</p>
+    <div><label for="lEmail">אימייל</label><input id="lEmail" type="email" name="email" autocomplete="username" required inputmode="email" dir="ltr"></div>
+    <div><label for="lPw">סיסמה</label><input id="lPw" type="password" name="password" autocomplete="current-password" required dir="ltr"></div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="go" id="loginBtn" type="submit">כניסה</button>
+  </form>
+</main>
+
+<main id="wait" class="hidden"></main>
+
+<main id="form" class="hidden">
+  <section class="box rise">
+    <label class="pick" id="pick"><input id="file" type="file" accept="application/pdf,image/*" multiple><span id="pickText">לבחור קובץ או תמונות<br><small>PDF אחד, או עד 10 תמונות</small></span></label>
+    <div><p class="q" id="qCopies">כמה עותקים?</p><div class="chips three" role="group" aria-labelledby="qCopies"><button type="button" data-n="1" aria-pressed="true">1</button><button type="button" data-n="2" aria-pressed="false">2</button><button type="button" data-n="3" aria-pressed="false">3</button></div></div>
+    <div class="bar hidden" id="bar"><i id="barI"></i></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="go" id="send" type="button">להדפיס</button>
+  </section>
+</main>
+
+<main id="msg" class="hidden">
+  <section class="box rise"><div class="okbig hidden" id="okBig"><span aria-hidden="true">✓</span></div><p id="msgText" role="status"></p><button class="go line hidden" id="again" type="button">להדפיס עוד משהו</button></section>
+</main>
+
+<script src="lib/supabase-2.120.0.js"></script>
+<script>
+(function () {
+'use strict';
+var SB_URL = 'https://ppnjosyraosrdephsksu.supabase.co';
+var SB_KEY = 'sb_publishable_yjpTHQkvH5-l4v-HCcEj4w_ofAYpQmV';
+var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+var $ = function (id) { return document.getElementById(id); };
+var VIEWS = ['login', 'wait', 'form', 'msg'];
+function show(id) { VIEWS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+function say(t, ok) { $('msgText').textContent = t; $('okBig').classList.toggle('hidden', !ok); $('again').classList.toggle('hidden', !ok); show('msg'); }
+/* the card the staff member's Claude prepared: its id rides in the hash (never sent to a server by the browser) */
+var CARD = (/^#c=([0-9a-f-]{36})$/i.exec(location.hash) || [])[1] || null;
+var me = null, busy = false, pdf = null, pics = [], copies = 1, slot = null, key = uuid();
+var MAX = 10 * 1024 * 1024, MAX_PICS = 10;
+function uuid() { return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+
+var loginT = null;
+function loginBusy(on) { var b = $('loginBtn'); b.disabled = on; b.textContent = on ? 'מתחבר…' : 'כניסה'; clearTimeout(loginT); if (on) loginT = setTimeout(function () { loginBusy(false); $('loginErr').textContent = 'אין תשובה מהשרת. לבדוק שיש אינטרנט ולנסות שוב.'; }, 15000); }
+$('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault(); $('loginErr').textContent = ''; loginBusy(true);
+  sb.auth.signInWithPassword({ email: e.target.email.value.trim(), password: e.target.password.value }).then(function (r) {
+    loginBusy(false);
+    if (r.error) { $('loginErr').textContent = 'הכניסה נכשלה. לבדוק אימייל וסיסמה.'; return; }
+    if (r.data && r.data.session) signedIn(r.data.session);
+  }).catch(function () { loginBusy(false); $('loginErr').textContent = 'הכניסה נכשלה: אין חיבור'; });
+});
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-n]'); if (!b || busy) return;
+  copies = +b.dataset.n; mark();
+});
+function mark() { document.querySelectorAll('[data-n]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.n === copies)); }); }
+
+function signedIn(session) {
+  if (me && me.id === session.user.id) return;
+  me = session.user; show('wait');
+  sb.rpc('crm_me').then(function (r) {
+    if (r.error || !r.data) { say('החשבון ' + (me.email || '') + ' לא פעיל ב-CRM. לבקש מאביב.'); return; }
+    if (!CARD) return show('form');
+    return sb.rpc('crm_print_slot', { p_id: CARD }).then(function (q) {
+      slot = q.data || null;
+      if (!slot) { say('הקישור הזה כבר שימש להדפסה או שעבר זמנו. אפשר להדפיס גם מכאן, בלי קישור חדש.'); $('again').classList.remove('hidden'); return; }
+      copies = Math.min(Math.max(+slot.copies || 1, 1), 3); mark(); show('form');
+    });
+  }).catch(function () { say('אין חיבור כרגע. לנסות שוב בעוד רגע.'); });
+}
+
+$('file').addEventListener('change', function () {
+  var fs = [].slice.call(this.files || []), err = ''; this.value = ''; $('err').textContent = '';
+  if (!fs.length) return;
+  var isPdf = function (f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); }, isPic = function (f) { return String(f.type).indexOf('image/') === 0; };
+  if (fs.some(function (f) { return /\.(docx?|xlsx?|pptx?|csv|txt)$/i.test(f.name); })) err = 'קובץ וורד או אקסל לא נדפס מכאן. לשמור אותו כ-PDF, או לבקש מקלוד להדפיס את מה שכתוב בו.';
+  else if (!fs.every(function (f) { return isPdf(f) || isPic(f); })) err = 'אפשר להדפיס רק PDF או תמונות.';
+  else if (fs.some(isPdf) && fs.length > 1) err = 'PDF מדפיסים אחד בכל פעם.';
+  else if (isPdf(fs[0]) && fs[0].size > MAX) err = 'הקובץ גדול מדי (עד 10 מ״ב).';
+  else if (fs.length > MAX_PICS) err = 'עד 10 תמונות בכל פעם.';
+  if (err) { $('err').textContent = err; return; }
+  pdf = isPdf(fs[0]) ? fs[0] : null; pics = pdf ? [] : fs; key = uuid();
+  var t = $('pickText'); t.textContent = '';
+  if (pdf) { var n = document.createElement('span'); n.className = 'fname'; n.textContent = pdf.name; t.appendChild(n); }
+  else { var w = document.createElement('span'); w.className = 'thumbs'; pics.forEach(function (f, i) { var im = document.createElement('img'); im.src = URL.createObjectURL(f); im.alt = 'תמונה ' + (i + 1); w.appendChild(im); }); t.appendChild(w); }
+  var s = document.createElement('small'); s.textContent = 'להחלפה: נגיעה'; t.appendChild(document.createElement('br')); t.appendChild(s);
+});
+
+/* a photo, turned the right way and small enough for paper (about 200 dots an inch), always as JPEG */
+function jpeg(f, side) {
+  return new Promise(function (ok, bad) {
+    var im = new Image(), url = URL.createObjectURL(f);
+    im.onload = function () {
+      var k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); var d = c.toDataURL('image/jpeg', 0.82); c.width = c.height = 0;
+      /^data:image\/jpeg;base64,.{100}/.test(d) ? ok(d) : bad(new Error('pic'));
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('pic')); };
+    im.src = url;
+  });
+}
+/* the PDF goes straight to Storage with the person's own sign-in (policy print_files_ins), with a moving bar */
+function put(path, f, token) {
+  return new Promise(function (ok, bad) {
+    var x = new XMLHttpRequest();
+    x.open('POST', SB_URL + '/storage/v1/object/print-files/' + path);
+    x.setRequestHeader('authorization', 'Bearer ' + token); x.setRequestHeader('apikey', SB_KEY);
+    x.setRequestHeader('content-type', 'application/pdf'); x.setRequestHeader('x-upsert', 'false');
+    x.upload.onprogress = function (e) { if (e.lengthComputable) $('barI').style.width = Math.round(e.loaded / e.total * 100) + '%'; };
+    x.onload = function () { x.status >= 200 && x.status < 300 ? ok() : bad(new Error('upload ' + x.status)); };
+    x.onerror = x.ontimeout = function () { bad(new Error('net')); };
+    x.send(f);
+  });
+}
+/* what the page needs to send: one PDF by its link, or the pictures themselves */
+function pack() {
+  if (!pdf) {
+    var side = pics.length > 5 ? 1300 : pics.length > 2 ? 1700 : 2200, out = [];
+    return pics.reduce(function (p, f, i) { return p.then(function () { return jpeg(f, side); }).then(function (d) { out.push(d); $('barI').style.width = Math.round((i + 1) / pics.length * 90) + '%'; }); }, Promise.resolve()).then(function () { return { images: out }; });
+  }
+  return pdf.slice(0, 1024).text().then(function (h) {
+    if (h.indexOf('%PDF') !== 0) throw new Error('notpdf');
+    return sb.auth.getSession();
+  }).then(function (s) {
+    var path = me.id + '/' + uuid() + '.pdf';
+    return put(path, pdf, s.data.session.access_token).then(function () { return sb.storage.from('print-files').createSignedUrl(path, 4 * 3600); }).then(function (u) {
+      if (u.error || !u.data) throw new Error('sign');
+      return { path: path, url: u.data.signedUrl };
+    });
+  });
+}
+/* the office worker usually takes a page within seconds; the page says what really happened */
+function follow(job, n) {
+  sb.rpc('crm_print_job', { p_id: job }).then(function (r) {
+    if (r.data === 'done') return say('המדפסת במשרד קיבלה את זה. הדף מחכה שם.', true);
+    if (r.data === 'failed' || r.data === 'blocked' || r.data === 'cancelled') { say('ההדפסה נכשלה. לבדוק שהמדפסת דלוקה ולנסות שוב.'); $('again').classList.remove('hidden'); return; }
+    if (n > 20) return say('זה בתור למדפסת ויודפס לבד. לא צריך לשלוח שוב.', true);
+    setTimeout(function () { follow(job, n + 1); }, 2000);
+  }).catch(function () { say('נשלח למדפסת. לא הצלחתי לבדוק אם כבר יצא.', true); });
+}
+$('send').addEventListener('click', function () {
+  if (busy) return;
+  if (!pdf && !pics.length) { $('err').textContent = 'קודם לבחור קובץ או תמונה.'; return; }
+  busy = true; $('err').textContent = ''; $('send').disabled = true; $('send').textContent = 'שולח…'; $('bar').classList.remove('hidden'); $('barI').style.width = '0';
+  var back = function (m) { busy = false; $('send').disabled = false; $('send').textContent = 'להדפיס'; $('bar').classList.add('hidden'); $('err').textContent = m; };
+  pack().then(function (what) {
+    what.key = key; what.copies = copies; what.title = slot && slot.title || (pdf ? pdf.name.replace(/\.pdf$/i, '') : pics.length > 1 ? pics.length + ' תמונות' : 'תמונה');
+    if (CARD) what.card = CARD;
+    return sb.rpc('crm_print_file_add', { p: what });
+  }).then(function (r) {
+    if (r.error || !r.data) return back('זה לא נשלח למדפסת. לנסות שוב.');
+    if (r.data.refused) return back(r.data.refused);
+    CARD = null; slot = null; $('barI').style.width = '100%'; $('send').textContent = 'מדפיס…';
+    follow(r.data.job, 0);
+  }).catch(function (e) {
+    back(e.message === 'pic' ? 'התמונה לא נפתחה. לנסות תמונה אחרת או צילום מסך שלה.' : e.message === 'notpdf' ? 'הקובץ הזה הוא לא PDF תקין.' : 'השליחה נכשלה. לבדוק שיש אינטרנט ולנסות שוב.');
+  });
+});
+$('again').addEventListener('click', function () { history.replaceState(null, '', location.pathname); location.reload(); });
+
+sb.auth.getSession().then(function (r) { if (r.data && r.data.session) signedIn(r.data.session); else show('login'); });
+sb.auth.onAuthStateChange(function (ev, session) { if (ev === 'SIGNED_IN' && session) setTimeout(function () { signedIn(session); }, 0); });
+})();
+</script>
+</body>
+</html>
