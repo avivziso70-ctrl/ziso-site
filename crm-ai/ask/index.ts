@@ -639,7 +639,7 @@ async function printStatus() {
   if (error) throw error;
   if (!(data || []).length) return "עוד לא נשלחו מסמכים להדפסה.";
   const JST: Record<string, string> = { queued: "בתור", running: "מדפיס עכשיו", done: "הודפס", failed: "נכשל", blocked: "נכשל", cancelled: "בוטל" };
-  const { data: oj } = await admin.from("priority_jobs").select("title:params->>title,status,created_at,last_note").like("idempotency_key", "crm_print_order:%").order("created_at", { ascending: false }).limit(5);
+  const { data: oj } = await admin.from("priority_jobs").select("title:params->>title,status,created_at,last_note").or("idempotency_key.like.crm_print_order:%,idempotency_key.like.crm_print_free:%").order("created_at", { ascending: false }).limit(8);
   const ol = (oj || []).map((j: any) => `- ${fmt(j.created_at)} · ${cut(j.title || "", 40)} · ${JST[j.status] || j.status}${j.status !== "done" && j.last_note ? " · " + cut(j.last_note, 100) : ""}`);
   return ["בקשות הדפסה אחרונות:", ...(data || []).map((p: any) => `- ${fmt(p.requested_at)} · ${p.kind === "receipt" ? "קבלה" : "חשבונית"} ${p.doc} · ${cut(p.cust_name || "", 30)} · ${PST[p.status] || p.status}${p.printed_at ? " " + fmt(p.printed_at) : ""}${p.note ? " · " + cut(p.note, 100) : ""}`), ...ol].join("\n");
 }
