@@ -6,6 +6,8 @@
 //                             (delivered_at stays empty: nothing was delivered). Office/agent sends the customer never
 //                             asked for: nothing is sent, delivery_error 'not_sent:<status>' (10.11, Kalfa OV case).
 //   still queued after 23h -> delivery_error 'window_expired' (the 24h customer-service window is closing; staff handle it)
+// Since 29.12 a staff member may ask for a copy to their own WhatsApp (crm-mcp send_to_me): deliver_to is then a number in
+// wa_family, and outside the 24h window the same PDF goes on the approved template ziso_document.
 // Only ever sends to deliver_to, the number that wrote in and matched the customer card. Kill switch: wa_config.doc_bot.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -66,13 +68,20 @@ async function deliver(cfg: any, r: any) {
     const { data: d } = await db.from(r.kind === "receipt" ? "priority_receipts" : "priority_invoices").select("date").eq("doc", r.doc).maybeSingle();
     const [y, mo, day] = String(d?.date || "").split("-");
     const filename = `ziso-${r.kind}-${r.doc}.pdf`;
-    const caption = `${await openerFor(phone)}מצורף העתק ${DOC_HE[r.kind] || "מסמך"} ${r.doc}${d?.date ? ` מתאריך ${day}/${mo}/${y}` : ""}. אם צריך מסמך אחר, כתבו לי את התאריך או את מספר המסמך.`;
+    const { data: staff } = await db.from("wa_family").select("name").eq("phone", phone).maybeSingle();
+    const caption = staff ? `${DOC_HE[r.kind] || "מסמך"} ${r.doc}` : `${await openerFor(phone)}מצורף העתק ${DOC_HE[r.kind] || "מסמך"} ${r.doc}${d?.date ? ` מתאריך ${day}/${mo}/${y}` : ""}. אם צריך מסמך אחר, כתבו לי את התאריך או את מספר המסמך.`;
     const up = new FormData();
     up.append("messaging_product", "whatsapp"); up.append("type", "application/pdf"); up.append("file", new File([bytes], filename, { type: "application/pdf" }));
     const ur = await fetch(`${GRAPH}/${cfg.phone_number_id}/media`, { method: "POST", headers: { authorization: `Bearer ${cfg.token}` }, body: up });
     const uj = await ur.json().catch(() => ({}));
     if (!ur.ok || !uj.id) throw new Error("media upload: " + (uj?.error?.message || ur.status));
-    const id = await send(cfg, { to: r.deliver_to, type: "document", document: { id: uj.id, filename, caption } });
+    const { data: last } = staff ? await db.from("wa_messages").select("ts").eq("phone", phone).eq("dir", "in").eq("source", "live").order("ts", { ascending: false }).limit(1) : { data: null };
+    const closed = !!staff && !(last?.length && Date.now() - new Date(last[0].ts).getTime() < 23.5 * 3600_000);
+    const id = await send(cfg, closed
+      ? { to: r.deliver_to, type: "template", template: { name: "ziso_document", language: { code: "he" }, components: [
+        { type: "header", parameters: [{ type: "document", document: { id: uj.id, filename } }] },
+        { type: "body", parameters: [{ type: "text", text: staff!.name }, { type: "text", text: caption }] }] } }
+      : { to: r.deliver_to, type: "document", document: { id: uj.id, filename, caption } });
     await store(id, phone, "document", caption, { doc: r.doc, kind: r.kind, media_id: uj.id, filename, doc_request: r.id });
     await db.from("crm_doc_requests").update({ delivered_at: new Date().toISOString(), delivery_error: null }).eq("id", r.id);
     return "sent";
